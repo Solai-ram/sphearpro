@@ -21,6 +21,7 @@ export function TherapyCreatePage() {
   const [results, setResults] = useState<PatientSearchHit[]>([]);
   const [searching, setSearching] = useState(false);
   const [therapists, setTherapists] = useState<{ id: string; name: string }[]>([]);
+  const [doctorsError, setDoctorsError] = useState<string | null>(null);
   const [packages, setPackages] = useState<TherapyPackage[]>([]);
 
   // Multi-selection state
@@ -45,7 +46,12 @@ export function TherapyCreatePage() {
   };
 
   useEffect(() => {
-    therapyApi.getTherapists().then(setTherapists).catch(console.error);
+    therapyApi
+      .getTherapists()
+      .then(setTherapists)
+      .catch((err) =>
+        setDoctorsError(err instanceof Error ? err.message : 'Failed to load doctors'),
+      );
     therapyApi.getPackages().then((res) => {
       const list = (res.data || []).filter((p) => p.isActive !== false);
       setPackages(list);
@@ -307,7 +313,11 @@ export function TherapyCreatePage() {
             {isDoctorDropdownOpen && (
               <div className="absolute z-30 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-y-auto py-1 divide-y divide-gray-100">
                 {therapists.length === 0 ? (
-                  <p className="p-3 text-xs text-gray-500">No doctors in staff. Add a DOCTOR user first.</p>
+                  doctorsError ? (
+                    <p className="p-3 text-xs text-red-600">Could not load doctors: {doctorsError}</p>
+                  ) : (
+                    <p className="p-3 text-xs text-gray-500">No doctors in staff. Add a DOCTOR user first.</p>
+                  )
                 ) : (
                   therapists.map((doc) => {
                     const isSelected = selectedDoctorIds.includes(doc.id);
