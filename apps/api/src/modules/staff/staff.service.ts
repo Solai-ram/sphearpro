@@ -85,15 +85,10 @@ export class StaffService {
    */
   private async ensureProviderProfiles(clinicId: string) {
     try {
-      const providerUsers = await this.prisma.user.findMany({
-        where: {
-          clinicId,
-          status: { not: 'INACTIVE' },
-          OR: [
-            { staffType: { in: ['DOCTOR', 'THERAPIST'] } },
-            { roles: { some: { role: { name: { in: ['DOCTOR', 'THERAPIST'] } } } } },
-          ],
-        },
+      // Clinics define their own role names ("Doctor", "Sr. Doctor", "Therapist"…), so
+      // classification cannot rely on exact role names from the seeded set.
+      const candidates = await this.prisma.user.findMany({
+        where: { clinicId, status: { not: 'INACTIVE' } },
         select: {
           id: true,
           name: true,
@@ -103,6 +98,20 @@ export class StaffService {
           roles: { select: { role: { select: { name: true } } } },
         },
       });
+
+      const classify = (user: any): 'DOCTOR' | 'THERAPIST' | null => {
+        if (user.staffType === 'DOCTOR' || user.staffType === 'THERAPIST') {
+          return user.staffType;
+        }
+        const roleNames: string[] = user.roles.map((r: any) => String(r.role?.name || ''));
+        if (roleNames.some((name) => /doctor|physician/i.test(name))) return 'DOCTOR';
+        if (roleNames.some((name) => /therapist/i.test(name))) return 'THERAPIST';
+        return null;
+      };
+
+      const providerUsers = candidates
+        .map((user: any) => ({ ...user, providerType: classify(user) }))
+        .filter((user: any) => Boolean(user.providerType));
       if (!providerUsers.length) return;
 
       const userIds = providerUsers.map((u: any) => u.id);
@@ -118,10 +127,7 @@ export class StaffService {
       );
 
       for (const user of providerUsers) {
-        const isDoctor = user.staffType
-          ? user.staffType === 'DOCTOR'
-          : user.roles.some((r: any) => r.role?.name === 'DOCTOR');
-        const staffType = isDoctor ? 'DOCTOR' : 'THERAPIST';
+        const staffType: 'DOCTOR' | 'THERAPIST' = user.providerType;
         const existing =
           byUserId.get(user.id) ||
           (user.email ? byEmail.get(String(user.email).toLowerCase()) : undefined);
