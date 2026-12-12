@@ -30,6 +30,59 @@ export class UsersService {
     private subscriptionService: SubscriptionService,
   ) {}
 
+  /**
+   * Doctors/therapists are selectable as providers (therapy registration, sessions,
+   * appointments) only when a StaffProfile exists for the user. Keep it in sync.
+   */
+  private async syncProviderStaffProfile(user: {
+    id: string;
+    clinicId: string | null;
+    name: string;
+    email: string;
+    mobile?: string | null;
+    staffType: StaffType | null;
+  }) {
+    const staffType = user.staffType;
+    const existing = await this.prisma.staffProfile.findUnique({ where: { userId: user.id } });
+
+    if (staffType !== 'DOCTOR' && staffType !== 'THERAPIST') {
+      if (existing?.isProvider) {
+        await this.prisma.staffProfile.update({
+          where: { id: existing.id },
+          data: { isProvider: false },
+        });
+      }
+      return;
+    }
+    if (!user.clinicId) return;
+
+    if (existing) {
+      await this.prisma.staffProfile.update({
+        where: { id: existing.id },
+        data: {
+          name: user.name,
+          email: user.email,
+          ...(user.mobile ? { phone: user.mobile } : {}),
+          staffType,
+          isProvider: true,
+        },
+      });
+      return;
+    }
+
+    await this.prisma.staffProfile.create({
+      data: {
+        clinicId: user.clinicId,
+        userId: user.id,
+        name: user.name,
+        staffType,
+        email: user.email,
+        phone: user.mobile ?? undefined,
+        isProvider: true,
+      },
+    });
+  }
+
   private async assertNoPlatformOnlyRoles(roleIds: string[] | undefined) {
     if (!roleIds?.length) return;
     const banned = await this.prisma.role.findMany({
@@ -168,6 +221,8 @@ export class UsersService {
       include: { roles: { include: { role: true } } },
     });
 
+    await this.syncProviderStaffProfile(user);
+
     return this.sanitizeUser(user);
   }
 
@@ -247,6 +302,8 @@ export class UsersService {
       },
       include: { roles: { include: { role: true } } },
     });
+
+    await this.syncProviderStaffProfile(updated);
 
     return this.sanitizeUser(updated);
   }

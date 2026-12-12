@@ -4,6 +4,7 @@ import { seedHearingAidCatalog, seedIndianDemoData, seedEntTherapyCatalog, seedE
 import { seedUpcomingTherapyAppointments } from './seed-upcoming-appointments.ts';
 import { seedFortyFiveMinuteSlots } from './seed-slot-templates.ts';
 import { seedSubscriptionCatalog } from './seed-subscription.ts';
+import { seedInitialTherapyTypes } from './seed-therapy-types.ts';
 
 const prisma = new PrismaClient();
 
@@ -461,6 +462,9 @@ async function main() {
       }
     }
   }
+
+  console.log('Seeding initial therapy types...');
+  await seedInitialTherapyTypes(prisma, clinicId);
 
   console.log('Seeding ENT therapy catalog...');
   await seedEntTherapyCatalog(prisma);

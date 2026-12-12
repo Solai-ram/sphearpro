@@ -37,6 +37,12 @@ export function TherapyPackagesPage() {
   });
   const [isUpdating, setIsUpdating] = useState(false);
 
+  // Add therapy type state
+  const [typeModalTarget, setTypeModalTarget] = useState<'create' | 'edit' | null>(null);
+  const [newType, setNewType] = useState({ name: '', description: '' });
+  const [isCreatingType, setIsCreatingType] = useState(false);
+  const [typeError, setTypeError] = useState<string | null>(null);
+
   // Delete state
   const [deletingPkg, setDeletingPkg] = useState<TherapyPackage | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -131,6 +137,41 @@ export function TherapyPackagesPage() {
     }
   };
 
+  const openTypeModal = (target: 'create' | 'edit') => {
+    setNewType({ name: '', description: '' });
+    setTypeError(null);
+    setTypeModalTarget(target);
+  };
+
+  const onCreateType = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = newType.name.trim();
+    if (!name) return;
+    setIsCreatingType(true);
+    setTypeError(null);
+    try {
+      const created = await therapyApi.createType({
+        name,
+        description: newType.description.trim() || undefined,
+      });
+      const typeList = await therapyApi.getTypes();
+      setTypes(typeList);
+      if (typeModalTarget === 'edit') {
+        setEditForm((f) => ({ ...f, therapyTypeId: created.id }));
+      } else {
+        setForm((f) => ({ ...f, therapyTypeId: created.id }));
+      }
+      setTypeModalTarget(null);
+      setNewType({ name: '', description: '' });
+      setSuccessMsg(`Added therapy type "${created.name}"`);
+      setTimeout(() => setSuccessMsg(null), 4000);
+    } catch (err) {
+      setTypeError(err instanceof Error ? err.message : 'Failed to add therapy type');
+    } finally {
+      setIsCreatingType(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -164,9 +205,21 @@ export function TherapyPackagesPage() {
         <form onSubmit={onCreate} className="card p-4 grid grid-cols-1 md:grid-cols-3 gap-3 bg-white border shadow-sm">
           <div>
             <label className="label text-xs">Therapy Type *</label>
-            <select className="input" value={form.therapyTypeId} onChange={(e) => setForm({ ...form, therapyTypeId: e.target.value })} required>
+            <select
+              className="input"
+              value={form.therapyTypeId}
+              onChange={(e) => {
+                if (e.target.value === '__new__') {
+                  openTypeModal('create');
+                  return;
+                }
+                setForm({ ...form, therapyTypeId: e.target.value });
+              }}
+              required
+            >
               <option value="">-- Choose therapy type --</option>
               {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              <option value="__new__">+ Add new therapy type</option>
             </select>
           </div>
           <div>
@@ -198,6 +251,55 @@ export function TherapyPackagesPage() {
         </form>
       )}
 
+      {/* Add Therapy Type Modal */}
+      {typeModalTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                <Plus className="w-5 h-5 text-blue-600" /> Add Therapy Type
+              </h2>
+              <button onClick={() => setTypeModalTarget(null)} className="p-1 text-gray-400 hover:text-gray-600 rounded-lg">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={onCreateType} className="space-y-3">
+              <div>
+                <label className="label text-xs">Type Name *</label>
+                <input
+                  className="input"
+                  autoFocus
+                  placeholder="e.g. Speech Therapy"
+                  value={newType.name}
+                  onChange={(e) => setNewType({ ...newType, name: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <label className="label text-xs">Description</label>
+                <textarea
+                  className="input"
+                  rows={2}
+                  placeholder="Optional notes about this therapy type"
+                  value={newType.description}
+                  onChange={(e) => setNewType({ ...newType, description: e.target.value })}
+                />
+              </div>
+              {typeError && <p className="text-sm text-red-600">{typeError}</p>}
+              <div className="flex justify-end gap-2 pt-3 border-t">
+                <button type="button" className="btn-secondary" onClick={() => setTypeModalTarget(null)} disabled={isCreatingType}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn-primary" disabled={isCreatingType || !newType.name.trim()}>
+                  {isCreatingType ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
+                  Save Therapy Type
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Edit Modal */}
       {editingPkg && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
@@ -213,9 +315,21 @@ export function TherapyPackagesPage() {
             <form onSubmit={onUpdate} className="space-y-3">
               <div>
                 <label className="label text-xs">Therapy Type *</label>
-                <select className="input" value={editForm.therapyTypeId} onChange={(e) => setEditForm({ ...editForm, therapyTypeId: e.target.value })} required>
+                <select
+                  className="input"
+                  value={editForm.therapyTypeId}
+                  onChange={(e) => {
+                    if (e.target.value === '__new__') {
+                      openTypeModal('edit');
+                      return;
+                    }
+                    setEditForm({ ...editForm, therapyTypeId: e.target.value });
+                  }}
+                  required
+                >
                   <option value="">-- Choose therapy type --</option>
                   {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  <option value="__new__">+ Add new therapy type</option>
                 </select>
               </div>
               <div>

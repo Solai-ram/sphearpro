@@ -56,6 +56,10 @@ export const therapyApi = {
     return fetchApi('/therapy/types');
   },
 
+  async createType(data: { name: string; description?: string }): Promise<TherapyType> {
+    return fetchApi('/therapy/types', { method: 'POST', body: JSON.stringify(data) });
+  },
+
   async getPackages(): Promise<Paginated<TherapyPackage>> {
     return fetchApi('/therapy/packages?limit=100');
   },
