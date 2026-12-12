@@ -50,6 +50,12 @@ export class StaffService {
       ];
     }
 
+    // Provider dropdowns (therapy registration, sessions, appointments) must never be
+    // empty just because a doctor user has no staff_profiles row yet. Reconcile first.
+    if (isProvider === true) {
+      await this.ensureProviderProfiles(clinicId);
+    }
+
     if (staffType) where.staffType = staffType as any;
     if (isProvider !== undefined) where.isProvider = isProvider;
 
@@ -70,6 +76,89 @@ export class StaffService {
       data,
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
+  }
+
+  /**
+   * Make sure every active doctor/therapist user of a clinic has a provider staff
+   * profile, so users created before the sync existed still show up as selectable
+   * providers. Idempotent: creates what is missing, realigns what drifted.
+   */
+  private async ensureProviderProfiles(clinicId: string) {
+    try {
+      const providerUsers = await this.prisma.user.findMany({
+        where: {
+          clinicId,
+          status: { not: 'INACTIVE' },
+          OR: [
+            { staffType: { in: ['DOCTOR', 'THERAPIST'] } },
+            { roles: { some: { role: { name: { in: ['DOCTOR', 'THERAPIST'] } } } } },
+          ],
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          mobile: true,
+          staffType: true,
+          roles: { select: { role: { select: { name: true } } } },
+        },
+      });
+      if (!providerUsers.length) return;
+
+      const userIds = providerUsers.map((u: any) => u.id);
+      const [linked, unlinked] = await Promise.all([
+        this.prisma.staffProfile.findMany({ where: { clinicId, userId: { in: userIds } } }),
+        this.prisma.staffProfile.findMany({ where: { clinicId, userId: null } }),
+      ]);
+      const byUserId = new Map<string, any>(linked.map((p: any) => [p.userId, p]));
+      const byEmail = new Map<string, any>(
+        unlinked
+          .filter((p: any) => p.email)
+          .map((p: any) => [String(p.email).toLowerCase(), p] as [string, any]),
+      );
+
+      for (const user of providerUsers) {
+        const isDoctor = user.staffType
+          ? user.staffType === 'DOCTOR'
+          : user.roles.some((r: any) => r.role?.name === 'DOCTOR');
+        const staffType = isDoctor ? 'DOCTOR' : 'THERAPIST';
+        const existing =
+          byUserId.get(user.id) ||
+          (user.email ? byEmail.get(String(user.email).toLowerCase()) : undefined);
+
+        if (existing) {
+          const isLinked = existing.userId === user.id;
+          if (isLinked && existing.isProvider && existing.staffType === staffType) continue;
+          await this.prisma.staffProfile.update({
+            where: { id: existing.id },
+            data: {
+              ...(isLinked ? {} : { userId: user.id }),
+              name: user.name,
+              email: user.email,
+              ...(user.mobile ? { phone: user.mobile } : {}),
+              staffType,
+              isProvider: true,
+            },
+          });
+          continue;
+        }
+
+        await this.prisma.staffProfile.create({
+          data: {
+            clinicId,
+            userId: user.id,
+            name: user.name,
+            email: user.email,
+            phone: user.mobile ?? undefined,
+            staffType,
+            isProvider: true,
+          },
+        });
+      }
+    } catch (error) {
+      // Never let the reconciliation break the staff listing itself.
+      console.error('ensureProviderProfiles failed', error);
+    }
   }
 
   async create(data: {
