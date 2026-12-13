@@ -71,7 +71,9 @@ export class PatientsService {
     clinicId: string;
   }) {
     const { page = 1, limit = 20, search, gender, clinicId } = params;
-    const skip = (page - 1) * limit;
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.min(Math.max(1, limit), 100);
+    const skip = (safePage - 1) * safeLimit;
 
     const where: Prisma.PatientWhereInput = {
       clinicId,
@@ -95,7 +97,7 @@ export class PatientsService {
       this.prisma.patient.findMany({
         where,
         skip,
-        take: limit,
+        take: safeLimit,
         orderBy: { createdAt: 'desc' },
         include: {
           _count: {
@@ -114,7 +116,7 @@ export class PatientsService {
 
     return {
       data,
-      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      meta: { page: safePage, limit: safeLimit, total, totalPages: Math.ceil(total / safeLimit) },
     };
   }
 
@@ -516,7 +518,9 @@ export class PatientsService {
   }) {
     await this.findById(id, params.clinicId);
     const { page = 1, limit = 50, eventType, startDate, endDate } = params;
-    const skip = (page - 1) * limit;
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.min(Math.max(1, limit), 100);
+    const skip = (safePage - 1) * safeLimit;
 
     const where: Prisma.PatientTimelineEventWhereInput = {
       patientId: id,
@@ -535,7 +539,7 @@ export class PatientsService {
       this.prisma.patientTimelineEvent.findMany({
         where,
         skip,
-        take: limit,
+        take: safeLimit,
         orderBy: { occurredAt: 'desc' },
       }),
       this.prisma.patientTimelineEvent.count({ where }),
@@ -543,7 +547,7 @@ export class PatientsService {
 
     return {
       data,
-      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      meta: { page: safePage, limit: safeLimit, total, totalPages: Math.ceil(total / safeLimit) },
     };
   }
 
@@ -578,7 +582,9 @@ export class PatientsService {
   }) {
     await this.findById(patientId, params.clinicId);
     const { page = 1, limit = 20, category, clinicId } = params;
-    const skip = (page - 1) * limit;
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.min(Math.max(1, limit), 100);
+    const skip = (safePage - 1) * safeLimit;
 
     const where: any = {
       patientId,
@@ -594,7 +600,7 @@ export class PatientsService {
       this.prisma.patientDocument.findMany({
         where,
         skip,
-        take: limit,
+        take: safeLimit,
         orderBy: { uploadedAt: 'desc' },
         include: {
           uploadedBy: { select: { id: true, name: true } },
@@ -605,7 +611,7 @@ export class PatientsService {
 
     return {
       data,
-      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      meta: { page: safePage, limit: safeLimit, total, totalPages: Math.ceil(total / safeLimit) },
     };
   }
 

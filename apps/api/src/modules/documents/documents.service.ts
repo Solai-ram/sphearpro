@@ -146,7 +146,9 @@ export class DocumentsService {
 
   async findAll(params: DocumentListParams) {
     const { page = 1, limit = 20, category, patientId, search, clinicId } = params;
-    const skip = (page - 1) * limit;
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.min(Math.max(1, limit), 100);
+    const skip = (safePage - 1) * safeLimit;
 
     const where: Prisma.PatientDocumentWhereInput = { isDeleted: false, clinicId };
     if (category) where.category = category;
@@ -163,7 +165,7 @@ export class DocumentsService {
       this.prisma.patientDocument.findMany({
         where,
         skip,
-        take: limit,
+        take: safeLimit,
         orderBy: { uploadedAt: 'desc' },
         include: {
           patient: { select: { id: true, name: true, patientNumber: true } },
@@ -175,13 +177,15 @@ export class DocumentsService {
 
     return {
       data,
-      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      meta: { page: safePage, limit: safeLimit, total, totalPages: Math.ceil(total / safeLimit) },
     };
   }
 
   async findAllByPatient(patientId: string, params: DocumentListParams) {
     const { page = 1, limit = 20, category, clinicId } = params;
-    const skip = (page - 1) * limit;
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.min(Math.max(1, limit), 100);
+    const skip = (safePage - 1) * safeLimit;
 
     const patient = await this.prisma.patient.findFirst({
       where: { id: patientId, clinicId, deletedAt: null },
@@ -202,7 +206,7 @@ export class DocumentsService {
       this.prisma.patientDocument.findMany({
         where,
         skip,
-        take: limit,
+        take: safeLimit,
         orderBy: { uploadedAt: 'desc' },
         include: {
           uploadedBy: { select: { id: true, name: true } },
@@ -213,7 +217,7 @@ export class DocumentsService {
 
     return {
       data,
-      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      meta: { page: safePage, limit: safeLimit, total, totalPages: Math.ceil(total / safeLimit) },
     };
   }
 

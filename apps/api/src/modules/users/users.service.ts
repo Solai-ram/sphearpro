@@ -139,7 +139,9 @@ export class UsersService {
     clinicId: string;
   }) {
     const { page = 1, limit = 20, search, status, clinicId } = params;
-    const skip = (page - 1) * limit;
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.min(Math.max(1, limit), 100);
+    const skip = (safePage - 1) * safeLimit;
 
     const where: Prisma.UserWhereInput = { clinicId, isSystemSupport: false };
 
@@ -159,7 +161,7 @@ export class UsersService {
       this.prisma.user.findMany({
         where,
         skip,
-        take: limit,
+        take: safeLimit,
         orderBy: { createdAt: 'desc' },
         include: {
           roles: { include: { role: true } },
@@ -170,7 +172,7 @@ export class UsersService {
 
     return {
       data: data.map((u: any) => this.sanitizeUser(u)),
-      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      meta: { page: safePage, limit: safeLimit, total, totalPages: Math.ceil(total / safeLimit) },
     };
   }
 
@@ -492,9 +494,40 @@ export class UsersService {
       include: { roles: { select: { roleId: true } } },
     });
     if (!existing) throw new NotFoundException('User not found');
+    if (existing.isSystemSupport) {
+      throw new BadRequestException('Platform support users cannot be modified by clinic admins.');
+    }
 
     const nextRoleIds = data.roleIds ?? existing.roles.map((r: any) => r.roleId);
     await this.assertNoPlatformOnlyRoles(nextRoleIds);
+
+    if (actorId) {
+      const actor = await this.prisma.user.findUnique({
+        where: { id: actorId },
+        include: {
+          roles: { include: { role: { include: { rolePermissions: true } } } },
+          userPermissions: true,
+        },
+      });
+      const actorIsAdmin = actor?.roles?.some((ur: any) => ur.role?.name === 'ADMIN' || ur.role?.name === 'SUPER_ADMIN');
+      if (actor && !actorIsAdmin) {
+        const actorPerms = new Set<string>();
+        for (const ur of actor.roles || []) {
+          for (const rp of ur.role?.rolePermissions || []) {
+            if (rp.granted) actorPerms.add(rp.permissionId);
+          }
+        }
+        for (const up of actor.userPermissions || []) {
+          if (up.granted) actorPerms.add(up.permissionId);
+          else actorPerms.delete(up.permissionId);
+        }
+        for (const pid of data.effectivePermissionIds || []) {
+          if (!actorPerms.has(pid)) {
+            throw new BadRequestException('Cannot grant permissions you do not hold yourself.');
+          }
+        }
+      }
+    }
 
     if (data.roleIds) {
       const adminRole = await this.prisma.role.findUnique({ where: { name: 'ADMIN' } });
