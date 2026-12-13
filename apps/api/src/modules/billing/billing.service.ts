@@ -977,7 +977,7 @@ export class BillingService {
       invoiceId: invoice.id,
       referenceType: 'INVOICE',
       referenceId: invoice.id,
-      type: invoice.status === 'PAID' ? 'PAYMENT_RECEIPT' : 'INVOICE_NOTIFICATION',
+      type: invoice.status === 'PAID' ? 'PAYMENT_RECEIPT' : 'INVOICE',
     });
   }
 }

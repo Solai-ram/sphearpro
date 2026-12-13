@@ -103,7 +103,7 @@ export class WhatsappController {
     if (body.testType === 'SAMPLE_BILL') {
       return this.openWaService.sendTextForClinic(clinicId, {
         to: body.to,
-        type: 'INVOICE_NOTIFICATION',
+        type: 'INVOICE',
         text:
           body.text?.trim() ||
           '*Sample Clinic Bill / Receipt*\nPatient: Test Patient (P00001)\nInvoice #: INV-TEST-001\nStatus: PAID\nTotal: ₹500.00\nPaid: ₹500.00\nBalance Due: ₹0.00\n\nThis is a test bill from SPHEAR Pro.',
