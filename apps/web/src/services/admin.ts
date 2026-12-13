@@ -68,6 +68,24 @@ export const usersApi = {
   assignRoles(id: string, roleIds: string[]) {
     return fetchApi<AdminUser>(`/users/${id}/roles`, { method: 'POST', body: JSON.stringify({ roleIds }) });
   },
+  getAccessProfile(id: string) {
+    return fetchApi<{
+      user: { id: string; name: string; email: string; staffType?: string | null; status: string };
+      roleIds: string[];
+      rolePermissionIds: string[];
+      userOverrides: Array<{ permissionId: string; granted: boolean }>;
+      effectivePermissionIds: string[];
+    }>(`/users/${id}/access-profile`);
+  },
+  saveAccessProfile(id: string, body: { roleIds?: string[]; effectivePermissionIds: string[] }) {
+    return fetchApi<{
+      user: { id: string; name: string; email: string; staffType?: string | null; status: string };
+      roleIds: string[];
+      rolePermissionIds: string[];
+      userOverrides: Array<{ permissionId: string; granted: boolean }>;
+      effectivePermissionIds: string[];
+    }>(`/users/${id}/permissions`, { method: 'PUT', body: JSON.stringify(body) });
+  },
 };
 
 export const rolesApi = {
@@ -154,6 +172,110 @@ export const settingsApi = {
   removeLogo() {
     return fetchApi<{ url: string | null; fileName: string; mimeType: string }>('/settings/logo', {
       method: 'DELETE',
+    });
+  },
+};
+
+export interface EmployeeProfile {
+  id: string;
+  clinicId: string;
+  userId?: string | null;
+  employeeCode?: string | null;
+  name: string;
+  staffType: string;
+  specialization?: string | null;
+  qualification?: string | null;
+  registrationNumber?: string | null;
+  department?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  isProvider: boolean;
+  isActive: boolean;
+  createdAt: string;
+  user?: {
+    id: string;
+    email: string;
+    status: string;
+    lastLoginAt?: string | null;
+    roles: { role: { id: string; name: string } }[];
+  } | null;
+}
+
+export const staffMasterApi = {
+  list(params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    staffType?: string;
+    hasLogin?: boolean;
+    isActive?: boolean;
+  }) {
+    const qs = new URLSearchParams();
+    if (params?.page) qs.set('page', String(params.page));
+    if (params?.limit) qs.set('limit', String(params.limit));
+    if (params?.search) qs.set('search', params.search);
+    if (params?.staffType) qs.set('staffType', params.staffType);
+    if (params?.hasLogin !== undefined) qs.set('hasLogin', String(params.hasLogin));
+    if (params?.isActive !== undefined) qs.set('isActive', String(params.isActive));
+    const q = qs.toString();
+    return fetchApi<{ data: EmployeeProfile[]; meta: { page: number; limit: number; total: number; totalPages: number } }>(
+      `/staff${q ? `?${q}` : ''}`,
+    );
+  },
+
+  create(data: {
+    employeeCode?: string;
+    name: string;
+    staffType: string;
+    specialization?: string;
+    qualification?: string;
+    registrationNumber?: string;
+    department?: string;
+    phone?: string;
+    email?: string;
+    isProvider?: boolean;
+  }) {
+    return fetchApi<EmployeeProfile>('/staff', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  update(
+    id: string,
+    data: Partial<{
+      employeeCode: string;
+      name: string;
+      staffType: string;
+      specialization: string;
+      qualification: string;
+      registrationNumber: string;
+      department: string;
+      phone: string;
+      email: string;
+      isProvider: boolean;
+      isActive: boolean;
+    }>,
+  ) {
+    return fetchApi<EmployeeProfile>(`/staff/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  createLogin(
+    staffId: string,
+    data: {
+      email?: string;
+      password: string;
+      mobile?: string;
+      username?: string;
+      roleIds?: string[];
+    },
+  ) {
+    return fetchApi<EmployeeProfile>(`/staff/${staffId}/create-login`, {
+      method: 'POST',
+      body: JSON.stringify(data),
     });
   },
 };

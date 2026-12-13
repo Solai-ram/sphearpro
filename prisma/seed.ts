@@ -4,6 +4,7 @@ import { seedHearingAidCatalog, seedIndianDemoData, seedEntTherapyCatalog, seedE
 import { seedUpcomingTherapyAppointments } from './seed-upcoming-appointments.ts';
 import { seedFortyFiveMinuteSlots } from './seed-slot-templates.ts';
 import { seedSubscriptionCatalog } from './seed-subscription.ts';
+import { seedSoapTemplates } from './seed-soap-templates.ts';
 import { seedInitialTherapyTypes } from './seed-therapy-types.ts';
 
 const prisma = new PrismaClient();
@@ -661,6 +662,7 @@ async function main() {
   console.log(`   - ${settings.length} settings seeded`);
 
   await seedSubscriptionCatalog(prisma);
+  await seedSoapTemplates(prisma, clinicId);
 
   await seedHearingAidCatalog(prisma);
   await seedIndianDemoData(prisma);

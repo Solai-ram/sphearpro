@@ -121,6 +121,16 @@ export class DocumentsController {
     return this.documentsService.getDownloadUrl(id, requireClinicId(user), user.sub);
   }
 
+  @Post(':id/send-whatsapp')
+  @Authenticated('documents.view')
+  @ApiOperation({ summary: 'Send patient investigation report / document via clinic WhatsApp' })
+  sendWhatsapp(
+    @Param('id') id: string,
+    @CurrentUser() user: { clinicId?: string },
+  ) {
+    return this.documentsService.sendDocumentWhatsapp(id, requireClinicId(user));
+  }
+
   @Get(':id/access-logs')
   @Authenticated('documents.view')
   @ApiOperation({ summary: 'List document access logs' })

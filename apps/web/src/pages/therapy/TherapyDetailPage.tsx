@@ -4,8 +4,9 @@ import { ArrowLeft, Loader2, AlertCircle, Plus, Mic, Square, Calendar, Clock, St
 import { therapyApi } from '../../services/therapy';
 import type { TherapyCase, TherapyPackage, AttendanceStatus, TherapyNote } from '../../types/therapy';
 import { useAuth } from '../../auth/AuthContext';
+import { CaseSoapGoalsPanel } from '../../components/therapy/CaseSoapGoalsPanel';
 
-type Tab = 'sessions' | 'packages' | 'notes' | 'progress' | 'ai';
+type Tab = 'sessions' | 'goals' | 'packages' | 'notes' | 'progress' | 'ai';
 
 const SESSION_BADGE: Record<string, string> = {
   SCHEDULED: 'badge-info',
@@ -221,6 +222,7 @@ export function TherapyDetailPage() {
 
   const tabs: { key: Tab; label: string }[] = [
     { key: 'sessions', label: 'Sessions' },
+    { key: 'goals', label: 'Goals & Summary' },
     { key: 'packages', label: 'Packages' },
     { key: 'notes', label: 'Notes' },
     { key: 'progress', label: 'Progress' },
@@ -596,6 +598,8 @@ export function TherapyDetailPage() {
           ))}
         </div>
       )}
+
+      {tab === 'goals' && <CaseSoapGoalsPanel caseId={therapyCase.id} />}
 
       {tab === 'ai' && (
         <div className="space-y-4">

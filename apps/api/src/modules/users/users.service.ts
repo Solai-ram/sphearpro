@@ -42,18 +42,10 @@ export class UsersService {
     mobile?: string | null;
     staffType: StaffType | null;
   }) {
-    const staffType = user.staffType;
+    const staffType: StaffType = user.staffType ?? 'OTHER';
+    const isProvider = staffType === 'DOCTOR' || staffType === 'THERAPIST';
     const existing = await this.prisma.staffProfile.findUnique({ where: { userId: user.id } });
 
-    if (staffType !== 'DOCTOR' && staffType !== 'THERAPIST') {
-      if (existing?.isProvider) {
-        await this.prisma.staffProfile.update({
-          where: { id: existing.id },
-          data: { isProvider: false },
-        });
-      }
-      return;
-    }
     if (!user.clinicId) return;
 
     if (existing) {
@@ -64,7 +56,7 @@ export class UsersService {
           email: user.email,
           ...(user.mobile ? { phone: user.mobile } : {}),
           staffType,
-          isProvider: true,
+          isProvider,
         },
       });
       return;
@@ -78,7 +70,7 @@ export class UsersService {
         staffType,
         email: user.email,
         phone: user.mobile ?? undefined,
-        isProvider: true,
+        isProvider,
       },
     });
   }
@@ -190,10 +182,21 @@ export class UsersService {
     mobile?: string;
     staffType?: string;
     roleIds?: string[];
+    staffId?: string;
     clinicId: string;
   }) {
     const existing = await this.prisma.user.findUnique({ where: { email: data.email } });
     if (existing) throw new ConflictException('Email already in use');
+
+    if (data.staffId) {
+      const targetStaff = await this.prisma.staffProfile.findFirst({
+        where: { id: data.staffId, clinicId: data.clinicId },
+      });
+      if (!targetStaff) throw new NotFoundException('Employee profile not found');
+      if (targetStaff.userId) {
+        throw new ConflictException('This employee already has a user login');
+      }
+    }
 
     await this.assertNoPlatformOnlyRoles(data.roleIds);
 
@@ -221,7 +224,18 @@ export class UsersService {
       include: { roles: { include: { role: true } } },
     });
 
-    await this.syncProviderStaffProfile(user);
+    if (data.staffId) {
+      await this.prisma.staffProfile.update({
+        where: { id: data.staffId },
+        data: {
+          userId: user.id,
+          email: data.email,
+          ...(data.mobile ? { phone: data.mobile } : {}),
+        },
+      });
+    } else {
+      await this.syncProviderStaffProfile(user);
+    }
 
     return this.sanitizeUser(user);
   }
@@ -411,6 +425,144 @@ export class UsersService {
       actorId,
       metadata: { change: 'remove_permission', permissionId },
     });
+  }
+
+  async getAccessProfile(userId: string, clinicId: string) {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, clinicId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        staffType: true,
+        status: true,
+        roles: {
+          include: {
+            role: {
+              include: {
+                rolePermissions: { select: { permissionId: true } },
+              },
+            },
+          },
+        },
+        userPermissions: {
+          select: { permissionId: true, granted: true },
+        },
+      },
+    });
+    if (!user) throw new NotFoundException('User not found');
+
+    const roleIds = user.roles.map((r: any) => r.roleId);
+    const rolePermissionSet = new Set<string>();
+    for (const r of user.roles) {
+      for (const rp of r.role?.rolePermissions || []) {
+        rolePermissionSet.add(rp.permissionId);
+      }
+    }
+
+    const effectiveSet = new Set<string>(rolePermissionSet);
+    for (const up of user.userPermissions) {
+      if (up.granted) effectiveSet.add(up.permissionId);
+      else effectiveSet.delete(up.permissionId);
+    }
+
+    return {
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        staffType: user.staffType,
+        status: user.status,
+      },
+      roleIds,
+      rolePermissionIds: [...rolePermissionSet],
+      userOverrides: user.userPermissions,
+      effectivePermissionIds: [...effectiveSet],
+    };
+  }
+
+  async saveAccessProfile(
+    userId: string,
+    data: { roleIds?: string[]; effectivePermissionIds: string[] },
+    actorId: string | undefined,
+    clinicId: string,
+  ) {
+    const existing = await this.prisma.user.findFirst({
+      where: { id: userId, clinicId },
+      include: { roles: { select: { roleId: true } } },
+    });
+    if (!existing) throw new NotFoundException('User not found');
+
+    const nextRoleIds = data.roleIds ?? existing.roles.map((r: any) => r.roleId);
+    await this.assertNoPlatformOnlyRoles(nextRoleIds);
+
+    if (data.roleIds) {
+      const adminRole = await this.prisma.role.findUnique({ where: { name: 'ADMIN' } });
+      const wasAdmin =
+        existing.staffType === 'ADMIN' ||
+        (adminRole ? existing.roles.some((r: any) => r.roleId === adminRole.id) : false);
+      const willBeAdmin =
+        existing.staffType === 'ADMIN' ||
+        (adminRole ? nextRoleIds.includes(adminRole.id) : false);
+      if (!wasAdmin && willBeAdmin && existing.status !== 'INACTIVE') {
+        await this.subscriptionService.assertClinicUserSeatAvailable(clinicId, {
+          staffType: existing.staffType ?? undefined,
+          roleIds: nextRoleIds,
+        });
+      }
+    }
+
+    const rolePerms = await this.prisma.rolePermission.findMany({
+      where: { roleId: { in: nextRoleIds } },
+      select: { permissionId: true },
+    });
+    const rolePermSet = new Set<string>(rolePerms.map((rp: any) => rp.permissionId));
+    const desiredSet = new Set<string>(data.effectivePermissionIds || []);
+
+    const overrides: Array<{ userId: string; permissionId: string; granted: boolean }> = [];
+    for (const pid of desiredSet) {
+      if (!rolePermSet.has(pid)) {
+        overrides.push({ userId, permissionId: pid, granted: true });
+      }
+    }
+    for (const pid of rolePermSet) {
+      if (!desiredSet.has(pid)) {
+        overrides.push({ userId, permissionId: pid, granted: false });
+      }
+    }
+
+    await this.prisma.$transaction(async (tx: any) => {
+      if (data.roleIds) {
+        await tx.userRole.deleteMany({ where: { userId } });
+        if (nextRoleIds.length > 0) {
+          await tx.userRole.createMany({
+            data: nextRoleIds.map((roleId) => ({ userId, roleId })),
+            skipDuplicates: true,
+          });
+        }
+      }
+      await tx.userPermission.deleteMany({ where: { userId } });
+      if (overrides.length > 0) {
+        await tx.userPermission.createMany({ data: overrides });
+      }
+    });
+
+    await this.auditService.log({
+      clinicId,
+      action: 'PERMISSION_CHANGED',
+      entityType: 'user',
+      entityId: userId,
+      result: 'SUCCESS',
+      actorId,
+      metadata: {
+        change: 'save_access_profile',
+        roleIds: nextRoleIds,
+        grants: overrides.filter((o) => o.granted).length,
+        denies: overrides.filter((o) => !o.granted).length,
+      },
+    });
+
+    return this.getAccessProfile(userId, clinicId);
   }
 
   async disable(id: string, clinicId: string) {

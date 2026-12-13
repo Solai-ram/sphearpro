@@ -8,6 +8,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { CommunicationService } from '../communication/communication.service';
+import { OpenWaService } from '../communication/openwa.service';
 import { buildTextPdf } from './pdf';
 import { amountInWordsInr } from './inr-words';
 import { resolveRange } from '../dashboard/dashboard.service';
@@ -52,6 +53,7 @@ export class BillingService {
     @Inject('PRISMA_CLIENT') private prisma: any,
     private auditService: AuditService,
     private communicationService: CommunicationService,
+    private openWaService: OpenWaService,
   ) {}
 
   async createInvoice(data: {
@@ -181,6 +183,18 @@ export class BillingService {
         });
         return this.findInvoiceById(invoice.id, data.clinicId);
       }
+    }
+
+    try {
+      const clinic = await this.prisma.clinic.findUnique({
+        where: { id: data.clinicId },
+        select: { whatsappAutoSendBills: true },
+      });
+      if (clinic?.whatsappAutoSendBills) {
+        await this.sendInvoiceWhatsapp(invoice.id, data.clinicId);
+      }
+    } catch (err) {
+      console.error('Auto-send invoice on WhatsApp failed:', err);
     }
 
     return this.withBalance(invoice);
@@ -383,6 +397,18 @@ export class BillingService {
       await this.communicationService.queuePaymentReceipt(payment.id);
     } catch (error) {
       console.error('Failed to queue payment receipt:', error);
+    }
+
+    try {
+      const clinic = await this.prisma.clinic.findUnique({
+        where: { id: data.clinicId },
+        select: { whatsappAutoSendBills: true },
+      });
+      if (clinic?.whatsappAutoSendBills) {
+        await this.sendInvoiceWhatsapp(invoice.id, data.clinicId);
+      }
+    } catch (err) {
+      console.error('Auto-send payment receipt on WhatsApp failed:', err);
     }
 
     return this.findPaymentById(payment.id, data.clinicId);
@@ -908,6 +934,50 @@ export class BillingService {
         occurredAt: new Date(),
         metadata: data.metadata,
       },
+    });
+  }
+
+  async sendInvoiceWhatsapp(invoiceId: string, clinicId: string) {
+    const invoice = await this.findInvoiceById(invoiceId, clinicId);
+    const phone = invoice.patient?.phone;
+    if (!phone) {
+      throw new BadRequestException('Patient does not have a phone number on file');
+    }
+
+    const clinic = await this.prisma.clinic.findUnique({
+      where: { id: clinicId },
+      select: { name: true },
+    });
+
+    const itemsSummary = (invoice.items || [])
+      .map(
+        (it: any) =>
+          `• ${it.description} (${it.quantity} x ₹${Number(it.unitPrice).toFixed(2)}) = ₹${Number(it.total).toFixed(2)}`,
+      )
+      .join('\n');
+
+    const text = [
+      `*${clinic?.name || 'Clinic'} — Bill / Receipt*`,
+      `Patient: ${invoice.patient.name} (${invoice.patient.patientNumber})`,
+      `Invoice #: ${invoice.invoiceNumber}`,
+      `Status: ${invoice.status}`,
+      itemsSummary ? `\n*Items:*\n${itemsSummary}` : '',
+      `\nTotal: ₹${Number(invoice.grandTotal).toFixed(2)}`,
+      `Paid: ₹${Number(invoice.paidAmount).toFixed(2)}`,
+      `Balance Due: ₹${Number(invoice.balanceDue ?? 0).toFixed(2)}`,
+      `\nThank you for visiting ${clinic?.name || 'our clinic'}.`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    return this.openWaService.sendTextForClinic(clinicId, {
+      to: phone,
+      text,
+      patientId: invoice.patientId,
+      invoiceId: invoice.id,
+      referenceType: 'INVOICE',
+      referenceId: invoice.id,
+      type: invoice.status === 'PAID' ? 'PAYMENT_RECEIPT' : 'INVOICE_NOTIFICATION',
     });
   }
 }

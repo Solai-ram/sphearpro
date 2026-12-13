@@ -468,4 +468,101 @@ export class AiService {
       })),
     };
   }
+
+  /**
+   * Extract a structured SOAP draft from a session transcript (supports Tamil/English code-switching).
+   * Enforces Spec §8 rules: extract only spoken facts, never invent clinical findings or calculate accuracy %.
+   */
+  async extractStructuredSoap(input: {
+    transcript: string;
+    discipline: string;
+    templateSchema: unknown;
+    activeGoals: Array<{ id: string; domain: string; goalText: string; metricType: string }>;
+    clinicId: string;
+    createdBy?: string;
+    inputRef?: string;
+  }): Promise<{
+    requestId: string;
+    model: string;
+    extracted: {
+      reportedBy?: 'PARENT' | 'CAREGIVER' | 'TEACHER' | 'CLIENT' | null;
+      homePracticeStatus?: 'YES' | 'PARTIAL' | 'NO' | null;
+      subjectiveData?: Record<string, any>;
+      objectiveData?: Record<string, any>;
+      assessmentData?: Record<string, any>;
+      planData?: Record<string, any>;
+      goalChangeAction?: 'CONTINUE' | 'UPGRADE' | 'DOWNGRADE' | 'MODIFY' | 'DISCHARGE' | null;
+      safetyFlags?: string[];
+      goalData?: Array<Record<string, any>>;
+      flaggedMissingFields?: string[];
+      confidenceFlags?: Array<{ field: string; reason: string }>;
+      transcriptSegments?: Array<{ field: string; quote: string }>;
+    };
+  }> {
+    if (!input.transcript?.trim()) {
+      throw new BadRequestException('Transcript text is required');
+    }
+
+    const prompt = [
+      `Convert the following therapy session transcript (which may contain Tamil, English, or mixed Tamil-English speech) into a structured clinical English SOAP note JSON.`,
+      ``,
+      `STRICT RULES:`,
+      `1. Extract ONLY facts explicitly stated in the transcript. Do NOT invent findings, diagnoses, prognoses, or numbers.`,
+      `2. Leave missing fields as null and list their field keys in "flaggedMissingFields".`,
+      `3. NEVER calculate percentages or trends. Extract raw counts only (trialsTotal, trialsCorrect, durationSeconds, measuredValue, measuredUnit, countValue, rateValue). If the speaker mentions a percentage, put it in "reportedAccuracyPercent" so code can verify it.`,
+      `4. Map spoken goals to the matching activeGoal ID from ACTIVE_GOALS. If uncertain, add an entry to "confidenceFlags".`,
+      `5. For every populated field, include a short source quote in "transcriptSegments".`,
+      `6. Output ONLY valid JSON matching the schema below (no markdown fences, no commentary).`,
+      ``,
+      `DISCIPLINE: ${input.discipline}`,
+      `ACTIVE_GOALS: ${JSON.stringify(input.activeGoals)}`,
+      `TEMPLATE_SCHEMA: ${JSON.stringify(input.templateSchema)}`,
+      ``,
+      `EXPECTED JSON SHAPE:`,
+      `{`,
+      `  "reportedBy": "PARENT" | "CAREGIVER" | "TEACHER" | "CLIENT" | null,`,
+      `  "homePracticeStatus": "YES" | "PARTIAL" | "NO" | null,`,
+      `  "subjectiveData": { "generalState": string|null, "homePracticeDetail": string|null, "arrivalState": string|null, "newConcerns": string|null },`,
+      `  "objectiveData": { "activities": string|null, "domainObservations": string|null, "behaviourEngagement": string|null, "equipmentAac": string[]|null, "functionalOutcome": string|null },`,
+      `  "assessmentData": { "comparisonWithPrevious": string|null, "factorsAffectingPerformance": string[]|null, "overallResponse": string|null, "prognosisImpression": string|null },`,
+      `  "planData": { "nextSessionTargets": string|null, "strategyCueingChanges": string|null, "homeProgram": string|null, "frequencyAndNextDate": string|null, "referrals": string|null },`,
+      `  "goalChangeAction": "CONTINUE" | "UPGRADE" | "DOWNGRADE" | "MODIFY" | "DISCHARGE" | null,`,
+      `  "safetyFlags": string[],`,
+      `  "goalData": [ { "goalId": string, "trialsTotal": number|null, "trialsCorrect": number|null, "reportedAccuracyPercent": number|null, "promptLevel": "INDEPENDENT"|"VERBAL"|"GESTURAL"|"MODEL"|"PHYSICAL"|null, "durationSeconds": number|null, "measuredValue": number|null, "measuredUnit": string|null, "countValue": number|null, "rateValue": number|null, "goalStatus": "ACHIEVED"|"PROGRESSING"|"PLATEAU"|"REGRESSED"|"NOT_ADDRESSED"|null, "notes": string|null } ],`,
+      `  "flaggedMissingFields": string[],`,
+      `  "confidenceFlags": [ { "field": string, "reason": string } ],`,
+      `  "transcriptSegments": [ { "field": string, "quote": string } ]`,
+      `}`,
+      ``,
+      `TRANSCRIPT:`,
+      input.transcript,
+    ].join('\n');
+
+    const result = await this.runGemini({
+      type: 'NOTE_DRAFT',
+      contentType: 'structured_soap_draft',
+      prompt,
+      createdBy: input.createdBy,
+      inputRef: input.inputRef,
+      clinicId: input.clinicId,
+    });
+
+    const cleaned = result.text
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+
+    let extracted: any;
+    try {
+      extracted = JSON.parse(cleaned);
+    } catch {
+      throw new BadRequestException('AI returned invalid JSON for structured SOAP extraction');
+    }
+
+    return {
+      requestId: result.requestId,
+      model: result.model,
+      extracted,
+    };
+  }
 }

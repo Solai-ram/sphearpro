@@ -281,4 +281,14 @@ export class BillingController {
   ) {
     return this.billingService.findRefundById(id, requireClinicId(user));
   }
+
+  @Post('invoices/:id/send-whatsapp')
+  @Authenticated('billing.view')
+  @ApiOperation({ summary: 'Send patient bill / receipt via clinic WhatsApp' })
+  async sendInvoiceWhatsapp(
+    @Param('id') id: string,
+    @CurrentUser() user: { clinicId?: string },
+  ) {
+    return this.billingService.sendInvoiceWhatsapp(id, requireClinicId(user));
+  }
 }

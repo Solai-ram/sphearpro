@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Loader2, Mic, Sparkles, Square } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Loader2, Sparkles } from 'lucide-react';
 import { therapyApi } from '../../services/therapy';
-import { aiApi } from '../../services/ai';
 import type { TherapyNote } from '../../types/therapy';
+import { StructuredSoapEditor } from '../../components/therapy/StructuredSoapEditor';
+import { CaseSoapGoalsPanel } from '../../components/therapy/CaseSoapGoalsPanel';
 
 type Outcome = 'COMPLETED' | 'CANCELLED' | 'ABSENT';
-type Tab = 'previous' | 'current';
+type Tab = 'previous' | 'current' | 'goals';
 
 function formatWhen(iso: string) {
   return new Date(iso).toLocaleString('en-IN', {
@@ -54,15 +55,7 @@ export function DoctorSessionWorkspacePage() {
     ReturnType<typeof therapyApi.getDoctorSessionWorkspace>
   > | null>(null);
   const [outcome, setOutcome] = useState<Outcome | ''>('');
-  const [noteText, setNoteText] = useState('');
-  const [isAiDraft, setIsAiDraft] = useState(false);
-  const [draftConfirmed, setDraftConfirmed] = useState(false);
-  const [originalTranscript, setOriginalTranscript] = useState<string | null>(null);
-  const [isRecording, setIsRecording] = useState(false);
-  const [isTranscribing, setIsTranscribing] = useState(false);
   const [summarizing, setSummarizing] = useState(false);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
 
   const load = async (opts?: { silent?: boolean }) => {
     if (!sessionId) return;
@@ -87,52 +80,6 @@ export function DoctorSessionWorkspacePage() {
   useEffect(() => {
     load();
   }, [sessionId]);
-
-  const onNoteChange = (value: string) => {
-    setNoteText(value);
-    if (isAiDraft) {
-      setDraftConfirmed(false);
-    }
-  };
-
-  const startRecording = async () => {
-    setError(null);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
-      chunksRef.current = [];
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) chunksRef.current.push(event.data);
-      };
-      recorder.onstop = async () => {
-        stream.getTracks().forEach((track) => track.stop());
-        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
-        setIsTranscribing(true);
-        try {
-          const draft = await aiApi.transcribe(blob, undefined, { toEnglish: true });
-          setNoteText(draft.text || '');
-          setOriginalTranscript(draft.originalText || null);
-          setIsAiDraft(true);
-          setDraftConfirmed(false);
-          setMessage('Voice draft ready in English. Review, confirm it is correct, then save.');
-        } catch (err) {
-          setError(err instanceof Error ? err.message : 'Voice transcription failed');
-        } finally {
-          setIsTranscribing(false);
-        }
-      };
-      mediaRecorderRef.current = recorder;
-      recorder.start();
-      setIsRecording(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Microphone access denied');
-    }
-  };
-
-  const stopRecording = () => {
-    mediaRecorderRef.current?.stop();
-    setIsRecording(false);
-  };
 
   const summarizePriorNotes = async () => {
     if (!workspace?.therapyCase.id) return;
@@ -164,24 +111,13 @@ export function DoctorSessionWorkspacePage() {
   };
 
   const save = async () => {
-    if (!sessionId || !outcome) return;
-    if (outcome === 'COMPLETED' && isAiDraft && !draftConfirmed) {
-      setError('Confirm the AI draft is correct before saving.');
-      return;
-    }
+    if (!sessionId || !outcome || outcome === 'COMPLETED') return;
     setSaving(true);
     setError(null);
     setMessage(null);
     try {
-      await therapyApi.recordDoctorSessionOutcome(sessionId, {
-        outcome,
-        ...(outcome === 'COMPLETED' ? { subjective: noteText.trim() } : {}),
-      });
-      setMessage(
-        outcome === 'COMPLETED'
-          ? 'Session completed and note saved.'
-          : `Session marked ${outcome.toLowerCase()}.`,
-      );
+      await therapyApi.recordDoctorSessionOutcome(sessionId, { outcome });
+      setMessage(`Session marked ${outcome.toLowerCase()}.`);
       await load();
       setTimeout(() => navigate('/doctor/sessions'), 1200);
     } catch (err) {
@@ -213,18 +149,10 @@ export function DoctorSessionWorkspacePage() {
   const { session, therapyCase, priorNotes } = workspace;
   const patient = therapyCase.patient;
   const alreadyDone = session.status !== 'SCHEDULED' || Boolean(session.attendance);
-  const noteReady =
-    Boolean(noteText.trim())
-    && (!isAiDraft || draftConfirmed);
-  const canSave =
-    !alreadyDone
-    && Boolean(outcome)
-    && (outcome !== 'COMPLETED' || noteReady)
-    && !isRecording
-    && !isTranscribing;
+  const canSave = !alreadyDone && (outcome === 'CANCELLED' || outcome === 'ABSENT');
 
   return (
-    <div className="space-y-4 max-w-3xl">
+    <div className="space-y-4 max-w-4xl">
       <Link to="/doctor/sessions" className="text-sm text-blue-600 inline-flex items-center gap-1">
         <ArrowLeft className="w-4 h-4" /> Back to my sessions
       </Link>
@@ -255,7 +183,8 @@ export function DoctorSessionWorkspacePage() {
         {(
           [
             { key: 'previous' as const, label: 'Previous records' },
-            { key: 'current' as const, label: 'Current session' },
+            { key: 'current' as const, label: 'Current session & SOAP Report' },
+            { key: 'goals' as const, label: 'Goals & Progress' },
           ]
         ).map((t) => (
           <button
@@ -368,21 +297,22 @@ export function DoctorSessionWorkspacePage() {
         </div>
       )}
 
+      {tab === 'goals' && <CaseSoapGoalsPanel caseId={workspace.therapyCase.id} />}
+
       {tab === 'current' && (
         <div className="space-y-4">
           {alreadyDone ? (
-            <div className="card p-5 space-y-2">
-              <p className="font-medium text-gray-900">This session is already recorded</p>
-              <p className="text-sm text-gray-600">
-                Status: <span className="font-medium">{session.status}</span>
-                {session.attendance ? ` · Attendance: ${session.attendance.status}` : ''}
-              </p>
-              {(session.notes || []).length > 0 && (
-                <p className="text-sm text-gray-600">
-                  {(session.notes || []).length} note(s) on file — see Previous records.
+            <>
+              <div className="card p-4 space-y-1">
+                <p className="font-medium text-gray-900">
+                  Session recorded — Status: <span className="font-semibold">{session.status}</span>
+                  {session.attendance ? ` · Attendance: ${session.attendance.status}` : ''}
                 </p>
+              </div>
+              {session.status === 'COMPLETED' && (
+                <StructuredSoapEditor sessionId={session.id} onCompleted={() => load({ silent: true })} />
               )}
-            </div>
+            </>
           ) : (
             <>
               <div className="card p-5 space-y-3">
@@ -415,84 +345,25 @@ export function DoctorSessionWorkspacePage() {
               </div>
 
               {outcome === 'COMPLETED' && (
-                <div className="card p-5 space-y-3">
-                  <h2 className="text-sm font-semibold text-gray-900">Session notes (required)</h2>
-                  <p className="text-xs text-gray-500">
-                    Type notes, or record voice. Voice is transcribed with ElevenLabs, translated to English as an AI draft — you must confirm before saving.
-                  </p>
-
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      className={isRecording ? 'btn-danger' : 'btn-secondary'}
-                      onClick={isRecording ? stopRecording : startRecording}
-                      disabled={isTranscribing || saving}
-                    >
-                      {isTranscribing ? (
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      ) : isRecording ? (
-                        <Square className="w-4 h-4 mr-2" />
-                      ) : (
-                        <Mic className="w-4 h-4 mr-2" />
-                      )}
-                      {isTranscribing
-                        ? 'Transcribing & translating…'
-                        : isRecording
-                          ? 'Stop recording'
-                          : 'Record note'}
-                    </button>
-                  </div>
-
-                  {isAiDraft && (
-                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 space-y-2">
-                      <p className="text-sm font-medium text-amber-900">AI draft — not a clinical record yet</p>
-                      <p className="text-xs text-amber-800">
-                        Review the English draft below. Edit if needed, then confirm it is correct before saving.
-                      </p>
-                      {originalTranscript && (
-                        <details className="text-xs text-amber-900/80">
-                          <summary className="cursor-pointer font-medium">Original transcript</summary>
-                          <p className="mt-1 whitespace-pre-wrap">{originalTranscript}</p>
-                        </details>
-                      )}
-                      <label className="flex items-start gap-2 text-sm text-amber-950">
-                        <input
-                          type="checkbox"
-                          className="mt-1"
-                          checked={draftConfirmed}
-                          onChange={(e) => setDraftConfirmed(e.target.checked)}
-                        />
-                        <span>I confirm this note is correct and ready to save as the clinical record.</span>
-                      </label>
-                    </div>
-                  )}
-
-                  <textarea
-                    className="input min-h-[12rem]"
-                    rows={10}
-                    placeholder="Enter session notes, or use Record…"
-                    value={noteText}
-                    onChange={(e) => onNoteChange(e.target.value)}
-                    disabled={isTranscribing}
-                  />
-                </div>
+                <StructuredSoapEditor sessionId={session.id} onCompleted={() => load({ silent: true })} />
               )}
 
               {(outcome === 'CANCELLED' || outcome === 'ABSENT') && (
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
-                  No clinical note is required for {outcome.toLowerCase()} sessions.
-                </div>
+                <>
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+                    No clinical note is required for {outcome.toLowerCase()} sessions.
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    disabled={!canSave || saving}
+                    onClick={save}
+                  >
+                    {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                    Save session status
+                  </button>
+                </>
               )}
-
-              <button
-                type="button"
-                className="btn-primary"
-                disabled={!canSave || saving}
-                onClick={save}
-              >
-                {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-                {outcome === 'COMPLETED' ? 'Save completed session & notes' : 'Save session status'}
-              </button>
             </>
           )}
         </div>

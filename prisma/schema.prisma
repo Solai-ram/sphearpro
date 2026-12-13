@@ -33,9 +33,14 @@ model Clinic {
   phone     String?
   email     String?
   gstin     String?
-  rciNumber String?
-  address   Json?
-  createdAt DateTime     @default(now())
+  rciNumber                String?
+  address                  Json?
+  openwaSessionId          String?
+  openwaPhone              String?
+  openwaStatus             String?
+  whatsappAutoSendBills    Boolean      @default(false)
+  whatsappAutoSendReports  Boolean      @default(false)
+  createdAt                DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
   users                    User[]
@@ -50,6 +55,11 @@ model Clinic {
   therapyPackages          TherapyPackage[]
   patientPackages          PatientPackage[]
   therapySessions          TherapySession[]
+  soapTemplateMasters      SoapTemplateMaster[]
+  therapyLongTermGoals     TherapyLongTermGoal[]
+  therapyShortTermGoals    TherapyShortTermGoal[]
+  therapySessionGroups     TherapySessionGroup[]
+  sessionGoalData          SessionGoalData[]
   invoices                 Invoice[]
   payments                 Payment[]
   products                 Product[]
@@ -128,6 +138,7 @@ model User {
   attendanceDevices     AttendanceDevice[]
   attendanceChallenges  AttendanceChallenge[]
   staffLeaveRequests    StaffLeaveRequest[]
+  staffProfile          StaffProfile?
 
   @@index([clinicId])
   @@index([status])
@@ -261,8 +272,10 @@ model Patient {
   auditLogs         AuditLog[]
   timelineEvents    PatientTimelineEvent[]
   communicationMessages CommunicationMessage[]
-  queueItems        QueueItem[]
-  patientPackages   PatientPackage[]
+  queueItems            QueueItem[]
+  patientPackages       PatientPackage[]
+  therapyLongTermGoals  TherapyLongTermGoal[]
+  therapyShortTermGoals TherapyShortTermGoal[]
 
   @@unique([clinicId, patientNumber])
   @@unique([clinicId, email])
@@ -318,27 +331,36 @@ enum TimelineEventType {
 // =============================================================================
 
 model StaffProfile {
-  id           String     @id @default(cuid())
-  clinicId     String
-  userId       String?    @unique // Links to User if staff is a system user
-  name         String
-  staffType    StaffType
-  specialization String?
-  department   String?
-  phone        String?
-  email        String?
-  isProvider   Boolean    @default(false) // Doctors, therapists, etc.
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  id                 String     @id @default(cuid())
+  clinicId           String
+  userId             String?    @unique // Links to User if staff is a system user
+  employeeCode       String?
+  name               String
+  staffType          StaffType
+  specialization     String?
+  qualification      String?
+  registrationNumber String?
+  department         String?
+  phone              String?
+  email              String?
+  isProvider         Boolean    @default(false) // Doctors, therapists, etc.
+  isActive           Boolean    @default(true)
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
 
   clinic            Clinic @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  user              User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
   appointments      Appointment[]
   therapyCases      TherapyCase[]
   therapySessions   TherapySession[] @relation("SessionTherapist")
   sessionDoctorFor  TherapySession[] @relation("SessionDoctor")
   therapyNotes      TherapyNote[] @relation("NoteTherapist")
-  authoredNotes     TherapyNote[] @relation("NoteAuthor")
-  opCases           OpCase[]
+  authoredNotes        TherapyNote[] @relation("NoteAuthor")
+  signedNotes          TherapyNote[] @relation("NoteSigner")
+  noteEditLogs         TherapyNoteEditLog[]
+  noteAddendums        TherapyNoteAddendum[]
+  therapySessionGroups TherapySessionGroup[] @relation("GroupSessionDoctor")
+  opCases              OpCase[]
   schedules         ProviderSchedule[]
 
   @@index([clinicId])
@@ -620,10 +642,12 @@ model TherapyCase {
   clinic      Clinic           @relation(fields: [clinicId], references: [id], onDelete: Restrict)
   patient     Patient          @relation(fields: [patientId], references: [id], onDelete: Cascade)
   therapist   StaffProfile     @relation(fields: [therapistId], references: [id])
-  packages    PatientPackage[]
-  sessions    TherapySession[]
-  aiSummaries TherapyAiSummary[]
-  progress    TherapyProgress[]
+  packages       PatientPackage[]
+  sessions       TherapySession[]
+  aiSummaries    TherapyAiSummary[]
+  progress       TherapyProgress[]
+  longTermGoals  TherapyLongTermGoal[]
+  shortTermGoals TherapyShortTermGoal[]
 
   @@index([clinicId])
   @@index([patientId])
@@ -643,8 +667,10 @@ model TherapyType {
   description String?
   isActive    Boolean  @default(true)
 
-  clinic   Clinic @relation(fields: [clinicId], references: [id], onDelete: Restrict)
-  packages TherapyPackage[]
+  clinic        Clinic               @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  packages      TherapyPackage[]
+  soapTemplates SoapTemplateMaster[]
+  sessionGroups TherapySessionGroup[]
 
   @@unique([clinicId, name])
   @@index([clinicId])
@@ -707,32 +733,39 @@ model PatientPackage {
 // remainingSessions = totalSessions - usedSessions (computed in service layer)
 
 model TherapySession {
-  id             String           @id @default(cuid())
-  clinicId       String
-  therapyCaseId  String
-  patientPackageId String?
-  therapistId    String
-  doctorId       String?
-  appointmentId  String?          @unique
-  scheduledAt    DateTime
-  status         TherapySessionStatus @default(SCHEDULED)
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
+  id                    String               @id @default(cuid())
+  clinicId              String
+  therapyCaseId         String
+  patientPackageId      String?
+  therapistId           String
+  doctorId              String?
+  appointmentId         String?              @unique
+  groupSessionId        String?
+  sessionMode           TherapySessionMode   @default(INDIVIDUAL)
+  durationMinutes       Int?
+  actualDurationMinutes Int?
+  scheduledAt           DateTime
+  status                TherapySessionStatus @default(SCHEDULED)
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
 
-  clinic        Clinic           @relation(fields: [clinicId], references: [id], onDelete: Restrict)
-  therapyCase   TherapyCase      @relation(fields: [therapyCaseId], references: [id], onDelete: Cascade)
-  patientPackage PatientPackage? @relation(fields: [patientPackageId], references: [id], onDelete: SetNull)
-  therapist     StaffProfile     @relation("SessionTherapist", fields: [therapistId], references: [id])
-  doctor        StaffProfile?    @relation("SessionDoctor", fields: [doctorId], references: [id], onDelete: SetNull)
-  appointment   Appointment?     @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
-  attendance    TherapyAttendance?
-  notes         TherapyNote[]
+  clinic         Clinic               @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  therapyCase    TherapyCase          @relation(fields: [therapyCaseId], references: [id], onDelete: Cascade)
+  patientPackage PatientPackage?      @relation(fields: [patientPackageId], references: [id], onDelete: SetNull)
+  therapist      StaffProfile         @relation("SessionTherapist", fields: [therapistId], references: [id])
+  doctor         StaffProfile?        @relation("SessionDoctor", fields: [doctorId], references: [id], onDelete: SetNull)
+  appointment    Appointment?         @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  groupSession   TherapySessionGroup? @relation(fields: [groupSessionId], references: [id], onDelete: SetNull)
+  attendance     TherapyAttendance?
+  notes          TherapyNote[]
+  goalData       SessionGoalData[]
 
   @@index([clinicId])
   @@index([therapyCaseId, scheduledAt])
   @@index([therapistId])
   @@index([doctorId])
   @@index([appointmentId])
+  @@index([groupSessionId])
   @@map("therapy_sessions")
 }
 
@@ -767,29 +800,61 @@ enum AttendanceStatus {
 // SOAP-structured notes (§638) — authored by attending doctor or therapist
 // Subjective, Objective, Activities, Observations, Progress, Challenges, NextPlan
 model TherapyNote {
-  id           String   @id @default(cuid())
-  sessionId    String
-  therapistId  String   // Case therapist (legacy FK; kept for compatibility)
-  authoredById String   // Actual note author (doctor or therapist)
-  subjective   String?
-  objective    String?
-  activities   String?
-  observations String?
-  progress     String?
-  challenges   String?
-  nextPlan     String?
-  isAiDraft    Boolean  @default(false) // §30: AI output must be flagged
-  aiReviewed   Boolean  @default(false) // Human approved before final
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                   String              @id @default(cuid())
+  clinicId             String?
+  sessionId            String
+  therapistId          String              // Case therapist (legacy FK; kept for compatibility)
+  authoredById         String              // Actual note author (doctor or therapist)
+  templateId           String?
+  templateVersion      Int?
+  templateSnapshot     Json?
+  status               SoapNoteStatus      @default(DRAFT)
+  discipline           SoapDiscipline?
+  sessionMode          TherapySessionMode?
+  reportedBy           SoapReporterType?
+  homePracticeStatus   HomePracticeStatus?
+  subjective           String?
+  objective            String?
+  activities           String?
+  observations         String?
+  progress             String?
+  challenges           String?
+  nextPlan             String?
+  subjectiveData       Json?
+  objectiveData        Json?
+  assessmentData       Json?
+  planData             Json?
+  goalChangeAction     GoalChangeAction?
+  safetyFlags          Json?
+  isAiDraft            Boolean             @default(false) // §30: AI output must be flagged
+  aiReviewed           Boolean             @default(false) // Human approved before final
+  signedById           String?
+  signedAt             DateTime?
+  lockedAt             DateTime?
+  audioDocumentId      String?
+  rawTranscript        String?
+  transcriptSegments   Json?
+  flaggedMissingFields Json?
+  confidenceFlags      Json?
+  aiMismatchFlags      Json?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
 
-  session    TherapySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  therapist  StaffProfile   @relation("NoteTherapist", fields: [therapistId], references: [id])
-  authoredBy StaffProfile   @relation("NoteAuthor", fields: [authoredById], references: [id])
+  session    TherapySession        @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  therapist  StaffProfile          @relation("NoteTherapist", fields: [therapistId], references: [id])
+  authoredBy StaffProfile          @relation("NoteAuthor", fields: [authoredById], references: [id])
+  signedBy   StaffProfile?         @relation("NoteSigner", fields: [signedById], references: [id], onDelete: SetNull)
+  template   SoapTemplateMaster?   @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  goalData   SessionGoalData[]
+  editLogs   TherapyNoteEditLog[]
+  addendums  TherapyNoteAddendum[]
 
+  @@index([clinicId])
   @@index([sessionId])
   @@index([sessionId, authoredById])
   @@index([authoredById])
+  @@index([status])
+  @@index([templateId])
   @@map("therapy_notes")
 }
 
@@ -1236,6 +1301,7 @@ model CommunicationMessage {
   content      String
   status       MessageStatus     @default(QUEUED)
   providerMsgId String?          // WhatsApp provider message ID
+  mediaFilename String?
   sentAt       DateTime?
   deliveredAt  DateTime?
   readAt       DateTime?
@@ -1997,4 +2063,265 @@ model SubscriptionEvent {
   @@index([clinicId, createdAt])
   @@index([eventType])
   @@map("subscription_events")
+}
+
+// =============================================================================
+// SOAP SESSION NOTE, TEMPLATE MASTERS & GOAL HIERARCHY DOMAIN
+// =============================================================================
+
+enum SoapDiscipline {
+  SPEECH_LANGUAGE
+  OCCUPATIONAL_THERAPY
+  PHYSIOTHERAPY
+  SPECIAL_EDUCATION
+  BEHAVIOUR_THERAPY
+  CUSTOM
+}
+
+enum SoapNoteStatus {
+  DRAFT
+  IN_REVIEW
+  SIGNED_LOCKED
+  ADDENDUM
+}
+
+enum TherapySessionMode {
+  INDIVIDUAL
+  GROUP
+  TELE
+  HOME_VISIT
+}
+
+enum GoalMetricType {
+  TRIALS_CORRECT
+  OPPORTUNITIES
+  SAMPLE_PERCENTAGE
+  DURATION
+  MEASUREMENT_WITH_UNIT
+  RATING_SCALE
+  COUNT
+  TASK_ANALYSIS
+  RATE
+}
+
+enum GoalStatus {
+  ACTIVE
+  ACHIEVED
+  ON_HOLD
+  DISCONTINUED
+}
+
+enum SessionGoalStatus {
+  ACHIEVED
+  PROGRESSING
+  PLATEAU
+  REGRESSED
+  NOT_ADDRESSED
+}
+
+enum PromptLevel {
+  INDEPENDENT
+  VERBAL
+  GESTURAL
+  MODEL
+  PHYSICAL
+}
+
+enum SoapReporterType {
+  PARENT
+  CAREGIVER
+  TEACHER
+  CLIENT
+}
+
+enum HomePracticeStatus {
+  YES
+  PARTIAL
+  NO
+}
+
+enum GoalChangeAction {
+  CONTINUE
+  UPGRADE
+  DOWNGRADE
+  MODIFY
+  DISCHARGE
+}
+
+model SoapTemplateMaster {
+  id            String         @id @default(cuid())
+  clinicId      String
+  therapyTypeId String?
+  name          String
+  discipline    SoapDiscipline @default(CUSTOM)
+  description   String?
+  isDefault     Boolean        @default(false)
+  isActive      Boolean        @default(true)
+  version       Int            @default(1)
+  schemaConfig  Json           // Domains, discipline-specific fields, shared S/A/P config
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  clinic      Clinic        @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  therapyType TherapyType?  @relation(fields: [therapyTypeId], references: [id], onDelete: SetNull)
+  notes       TherapyNote[]
+
+  @@index([clinicId, isActive])
+  @@index([clinicId, therapyTypeId])
+  @@index([clinicId, discipline, isDefault])
+  @@map("soap_template_masters")
+}
+
+model TherapyLongTermGoal {
+  id            String         @id @default(cuid())
+  clinicId      String
+  therapyCaseId String
+  patientId     String
+  discipline    SoapDiscipline @default(SPEECH_LANGUAGE)
+  domain        String
+  goalText      String
+  status        GoalStatus     @default(ACTIVE)
+  startDate     DateTime?
+  targetDate    DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  clinic         Clinic                 @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  therapyCase    TherapyCase            @relation(fields: [therapyCaseId], references: [id], onDelete: Cascade)
+  patient        Patient                @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  shortTermGoals TherapyShortTermGoal[]
+
+  @@index([clinicId])
+  @@index([therapyCaseId, status])
+  @@index([patientId])
+  @@map("therapy_long_term_goals")
+}
+
+model TherapyShortTermGoal {
+  id                        String         @id @default(cuid())
+  clinicId                  String
+  parentLtgId               String
+  therapyCaseId             String
+  patientId                 String
+  discipline                SoapDiscipline @default(SPEECH_LANGUAGE)
+  domain                    String
+  goalText                  String
+  metricType                GoalMetricType @default(TRIALS_CORRECT)
+  baselineValue             Decimal?       @db.Decimal(10, 2)
+  baselineText              String?
+  targetValue               Decimal?       @db.Decimal(10, 2)
+  targetConsecutiveSessions Int?           @default(3)
+  targetCriterion           String?
+  status                    GoalStatus     @default(ACTIVE)
+  startDate                 DateTime?
+  targetDate                DateTime?
+  createdAt                 DateTime       @default(now())
+  updatedAt                 DateTime       @updatedAt
+
+  clinic          Clinic              @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  parentLtg       TherapyLongTermGoal @relation(fields: [parentLtgId], references: [id], onDelete: Cascade)
+  therapyCase     TherapyCase         @relation(fields: [therapyCaseId], references: [id], onDelete: Cascade)
+  patient         Patient             @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  sessionGoalData SessionGoalData[]
+
+  @@index([clinicId])
+  @@index([parentLtgId])
+  @@index([therapyCaseId, status])
+  @@index([patientId])
+  @@map("therapy_short_term_goals")
+}
+
+model TherapySessionGroup {
+  id                    String               @id @default(cuid())
+  clinicId              String
+  title                 String
+  therapyTypeId         String?
+  doctorId              String?
+  scheduledAt           DateTime
+  durationMinutes       Int?
+  sharedActivities      String?
+  sharedPeerInteraction String?
+  status                TherapySessionStatus @default(SCHEDULED)
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+
+  clinic      Clinic           @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  therapyType TherapyType?     @relation(fields: [therapyTypeId], references: [id], onDelete: SetNull)
+  doctor      StaffProfile?    @relation("GroupSessionDoctor", fields: [doctorId], references: [id], onDelete: SetNull)
+  sessions    TherapySession[]
+
+  @@index([clinicId, scheduledAt])
+  @@index([doctorId])
+  @@map("therapy_session_groups")
+}
+
+model SessionGoalData {
+  id                String             @id @default(cuid())
+  clinicId          String
+  sessionId         String
+  noteId            String?
+  goalId            String
+  trialsTotal       Int?
+  trialsCorrect     Int?
+  accuracyPercent   Decimal?           @db.Decimal(6, 2)
+  promptLevel       PromptLevel?
+  promptBreakdown   Json?
+  durationSeconds   Int?
+  measuredValue     Decimal?           @db.Decimal(10, 2)
+  measuredUnit      String?
+  instrument        String?
+  ratingScaleData   Json?
+  countValue        Int?
+  rateValue         Decimal?           @db.Decimal(10, 2)
+  rateUnit          String?
+  taskAnalysisSteps Json?
+  goalStatus        SessionGoalStatus?
+  notes             String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  clinic  Clinic               @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  session TherapySession       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  note    TherapyNote?         @relation(fields: [noteId], references: [id], onDelete: SetNull)
+  goal    TherapyShortTermGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, goalId])
+  @@index([clinicId])
+  @@index([sessionId])
+  @@index([noteId])
+  @@index([goalId, createdAt])
+  @@map("session_goal_data")
+}
+
+model TherapyNoteEditLog {
+  id         String   @id @default(cuid())
+  noteId     String
+  editedById String
+  editedAt   DateTime @default(now())
+  field      String
+  oldValue   Json?
+  newValue   Json?
+
+  note     TherapyNote  @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  editedBy StaffProfile @relation(fields: [editedById], references: [id])
+
+  @@index([noteId, editedAt])
+  @@index([editedById])
+  @@map("therapy_note_edit_logs")
+}
+
+model TherapyNoteAddendum {
+  id          String   @id @default(cuid())
+  noteId      String
+  reason      String
+  content     String
+  createdById String
+  createdAt   DateTime @default(now())
+
+  note      TherapyNote  @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  createdBy StaffProfile @relation(fields: [createdById], references: [id])
+
+  @@index([noteId, createdAt])
+  @@index([createdById])
+  @@map("therapy_note_addendums")
 }
