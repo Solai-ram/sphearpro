@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Put,
   Delete,
   Param,
   Body,
@@ -69,6 +70,7 @@ export class UsersController {
       mobile?: string;
       staffType?: string;
       roleIds?: string[];
+      staffId?: string;
       clinicId?: string; // ignored if present
     },
   ) {
@@ -137,6 +139,32 @@ export class UsersController {
       id,
       body.permissionId,
       body.granted,
+      user.sub,
+      requireClinicId(user),
+    );
+  }
+
+  @Get(':id/access-profile')
+  @Authenticated('users.view')
+  @ApiOperation({ summary: 'Get user role defaults, explicit overrides, and effective permissions' })
+  async getAccessProfile(
+    @Param('id') id: string,
+    @CurrentUser() user: { clinicId?: string },
+  ) {
+    return this.usersService.getAccessProfile(id, requireClinicId(user));
+  }
+
+  @Put(':id/permissions')
+  @Authenticated('permissions.manage')
+  @ApiOperation({ summary: 'Bulk save user roles and effective permission overrides' })
+  async saveAccessProfile(
+    @Param('id') id: string,
+    @Body() body: { roleIds?: string[]; effectivePermissionIds: string[] },
+    @CurrentUser() user: { sub?: string; clinicId?: string },
+  ) {
+    return this.usersService.saveAccessProfile(
+      id,
+      body,
       user.sub,
       requireClinicId(user),
     );

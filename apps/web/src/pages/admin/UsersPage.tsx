@@ -196,6 +196,9 @@ export function UsersPage() {
               <SeatMeter label="Admins" used={seats.usedAdminUsers} max={seats.maxAdminUsers} />
             </>
           )}
+          <Link to="/employees" className="btn-secondary">
+            Employee Master
+          </Link>
           <button
             type="button"
             className="btn-primary"

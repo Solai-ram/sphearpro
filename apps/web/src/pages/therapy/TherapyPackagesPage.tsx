@@ -182,9 +182,14 @@ export function TherapyPackagesPage() {
             <p className="text-sm text-gray-500">Manage therapy packages, session counts, frequencies, and prices.</p>
           </div>
         </div>
-        <button className="btn-primary" onClick={() => setShowForm(!showForm)}>
-          <Plus className="w-4 h-4 mr-2" /> New Package
-        </button>
+        <div className="flex items-center gap-2">
+          <Link to="/therapy/soap-templates" className="btn-secondary">
+            SOAP Template Masters
+          </Link>
+          <button className="btn-primary" onClick={() => setShowForm(!showForm)}>
+            <Plus className="w-4 h-4 mr-2" /> New Package
+          </button>
+        </div>
       </div>
 
       {error && (

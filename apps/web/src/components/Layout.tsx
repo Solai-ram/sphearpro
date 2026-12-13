@@ -84,7 +84,7 @@ export function Layout() {
   const { isRestricted, hasFeature } = useSubscriptionAccess();
 
   const roles = user?.roles || [];
-  const filteredNav = navForUser(roles, user?.staffType).filter((item) => {
+  const filteredNav = navForUser(roles, user?.staffType, user?.permissions).filter((item) => {
     if (item.href === '/attendance' || item.href.startsWith('/admin/attendance')) {
       // When subscription features are unknown (null access), keep nav visible.
       if (!user?.subscriptionAccess) return true;
@@ -114,7 +114,7 @@ export function Layout() {
     document.title = PRODUCT_NAME;
   }, []);
 
-  if (user && !canAccessPath(location.pathname, user.roles, user.staffType)) {
+  if (user && !canAccessPath(location.pathname, user.roles, user.staffType, user.permissions)) {
     return <Navigate to="/dashboard" replace />;
   }
 

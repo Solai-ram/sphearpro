@@ -1,6 +1,8 @@
 import { Controller, Get, Patch, Body, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { DashboardService } from './dashboard.service';
+import { DoctorDashboardService } from './doctor-dashboard.service';
+import { TherapyDashboardService } from './therapy-dashboard.service';
 import { Authenticated } from '../../common/decorators/auth.decorator';
 import { requireClinicId } from '../../common/tenant/clinic-context';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -9,7 +11,11 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 @ApiBearerAuth()
 @Controller('dashboard')
 export class DashboardController {
-  constructor(private dashboardService: DashboardService) {}
+  constructor(
+    private dashboardService: DashboardService,
+    private doctorDashboardService: DoctorDashboardService,
+    private therapyDashboardService: TherapyDashboardService,
+  ) {}
 
   @Get('stats')
   @Authenticated('dashboard.view')
@@ -67,6 +73,59 @@ export class DashboardController {
   @Authenticated('dashboard.view')
   layout(@CurrentUser('sub') userId: string) {
     return this.dashboardService.getLayout(userId);
+  }
+
+  @Get('doctors')
+  @Authenticated('dashboard.view')
+  @ApiOperation({ summary: 'List selectable doctors/providers (all for Admin, self for Doctor)' })
+  listDoctors(@CurrentUser() user: { sub?: string; clinicId?: string; roles?: string[] }) {
+    return this.doctorDashboardService.listSelectableDoctors(
+      requireClinicId(user),
+      user.sub!,
+      user.roles,
+    );
+  }
+
+  @Get('doctor-performance')
+  @Authenticated('dashboard.view')
+  @ApiOperation({ summary: 'Doctor-scoped dashboard metrics, consultation counts, and Admin all-doctors comparison' })
+  doctorPerformance(
+    @CurrentUser() user: { sub?: string; clinicId?: string; roles?: string[] },
+    @Query('doctorId') doctorId?: string,
+    @Query('period') period?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.doctorDashboardService.getDoctorPerformance({
+      clinicId: requireClinicId(user),
+      userId: user.sub!,
+      roles: user.roles,
+      doctorId,
+      period,
+      startDate,
+      endDate,
+    });
+  }
+
+  @Get('therapy-patients')
+  @Authenticated('therapy.case.view')
+  @ApiOperation({ summary: 'Dedicated therapy patient dashboard with package utilization, attendance, and goal tracking' })
+  therapyPatients(
+    @CurrentUser() user: { sub?: string; clinicId?: string; roles?: string[] },
+    @Query('search') search?: string,
+    @Query('status') status?: string,
+    @Query('therapistId') therapistId?: string,
+    @Query('attentionFilter') attentionFilter?: string,
+  ) {
+    return this.therapyDashboardService.getTherapyPatientDashboard({
+      clinicId: requireClinicId(user),
+      userId: user.sub!,
+      roles: user.roles,
+      search,
+      status,
+      therapistId,
+      attentionFilter,
+    });
   }
 
   @Patch('layout')

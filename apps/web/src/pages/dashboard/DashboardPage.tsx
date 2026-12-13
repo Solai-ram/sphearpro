@@ -81,9 +81,9 @@ function quickActions(role: AppRole) {
   switch (role) {
     case 'DOCTOR':
       return [
-        { to: '/doctor/sessions', label: 'My patients', icon: Stethoscope, primary: true },
+        { to: '/doctor/dashboard', label: 'My performance', icon: Stethoscope, primary: true },
+        { to: '/doctor/sessions', label: 'My patients', icon: Stethoscope, primary: false },
         { to: '/appointments/day', label: 'Day schedule', icon: Clock, primary: false },
-        { to: '/patients/lookup', label: 'Patient search', icon: Users, primary: false },
       ];
     case 'RECEPTIONIST':
       return [register, appointments, daySchedule];
@@ -92,7 +92,13 @@ function quickActions(role: AppRole) {
     case 'INVENTORY':
       return [stock];
     default:
-      return [register, therapy, daySchedule, invoice];
+      return [
+        register,
+        therapy,
+        daySchedule,
+        invoice,
+        { to: '/doctor/dashboard', label: 'Doctor dashboards', icon: Stethoscope, primary: false },
+      ];
   }
 }
 

@@ -17,8 +17,12 @@ import { TherapyCasesListPage } from './pages/therapy/TherapyCasesListPage';
 import { TherapyCreatePage } from './pages/therapy/TherapyCreatePage';
 import { TherapyDetailPage } from './pages/therapy/TherapyDetailPage';
 import { TherapyPackagesPage } from './pages/therapy/TherapyPackagesPage';
+import { SoapTemplateMastersPage } from './pages/therapy/SoapTemplateMastersPage';
+import { GroupSessionsPage } from './pages/therapy/GroupSessionsPage';
+import { TherapyPatientDashboardPage } from './pages/therapy/TherapyPatientDashboardPage';
 import { DoctorSessionsPage } from './pages/doctor/DoctorSessionsPage';
 import { DoctorSessionWorkspacePage } from './pages/doctor/DoctorSessionWorkspacePage';
+import { DoctorDashboardPage } from './pages/doctor/DoctorDashboardPage';
 import { AppointmentsListPage } from './pages/appointments/AppointmentsListPage';
 import { AssignDoctorPage } from './pages/appointments/AssignDoctorPage';
 import { AppointmentsCalendarPage } from './pages/appointments/AppointmentsCalendarPage';
@@ -50,6 +54,7 @@ import { OpReportPage } from './pages/reports/OpReportPage';
 import { DocumentsPage } from './pages/documents/DocumentsPage';
 import { AiPage } from './pages/ai/AiPage';
 import { UsersPage } from './pages/admin/UsersPage';
+import { EmployeesMasterPage } from './pages/admin/EmployeesMasterPage';
 import { RolesPage } from './pages/admin/RolesPage';
 import { AuditPage } from './pages/admin/AuditPage';
 import { SettingsPage } from './pages/admin/SettingsPage';
@@ -150,6 +155,7 @@ function App() {
         <Route path="/patients/:id/documents" element={<PatientDocumentsPage />} />
 
         {/* Doctor clinical workspace */}
+        <Route path="/doctor/dashboard" element={<DoctorDashboardPage />} />
         <Route path="/doctor/sessions" element={<DoctorSessionsPage />} />
         <Route path="/doctor/sessions/:sessionId" element={<DoctorSessionWorkspacePage />} />
 
@@ -173,6 +179,9 @@ function App() {
         <Route path="/therapy/new" element={<TherapyCreatePage />} />
         <Route path="/therapy/sessions" element={<Navigate to="/appointments" replace />} />
         <Route path="/therapy/packages" element={<TherapyPackagesPage />} />
+        <Route path="/therapy/soap-templates" element={<SoapTemplateMastersPage />} />
+        <Route path="/therapy/group-sessions" element={<GroupSessionsPage />} />
+        <Route path="/therapy/dashboard" element={<TherapyPatientDashboardPage />} />
         <Route path="/therapy/:id" element={<TherapyDetailPage />} />
 
         {/* Audio (lab routes) */}
@@ -217,6 +226,7 @@ function App() {
         <Route path="/reports/sales" element={<InventorySalesReportPage />} />
         <Route path="/reports/returns" element={<InventoryReturnsReportPage />} />
         <Route path="/reports/:type" element={<ReportsPage />} />
+        <Route path="/employees" element={<EmployeesMasterPage />} />
         <Route path="/users" element={<UsersPage />} />
         <Route path="/roles" element={<RolesPage />} />
         <Route path="/subscription" element={<SubscriptionBillingPage />} />

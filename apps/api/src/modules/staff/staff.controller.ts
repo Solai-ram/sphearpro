@@ -28,6 +28,8 @@ export class StaffController {
   @ApiQuery({ name: 'search', required: false, type: String })
   @ApiQuery({ name: 'staffType', required: false, type: String })
   @ApiQuery({ name: 'isProvider', required: false, type: Boolean })
+  @ApiQuery({ name: 'hasLogin', required: false, type: Boolean })
+  @ApiQuery({ name: 'isActive', required: false, type: Boolean })
   async findAll(
     @CurrentUser() user: { clinicId?: string },
     @Query('page') page?: number,
@@ -35,6 +37,8 @@ export class StaffController {
     @Query('search') search?: string,
     @Query('staffType') staffType?: string,
     @Query('isProvider') isProvider?: string,
+    @Query('hasLogin') hasLogin?: string,
+    @Query('isActive') isActive?: string,
   ) {
     return this.staffService.findAll({
       page: page ? Number(page) : 1,
@@ -42,6 +46,8 @@ export class StaffController {
       search,
       staffType,
       isProvider: isProvider === 'true' ? true : isProvider === 'false' ? false : undefined,
+      hasLogin: hasLogin === 'true' ? true : hasLogin === 'false' ? false : undefined,
+      isActive: isActive === 'true' ? true : isActive === 'false' ? false : undefined,
       clinicId: requireClinicId(user),
     });
   }
@@ -66,13 +72,17 @@ export class StaffController {
   async create(
     @Body() body: {
       userId?: string;
+      employeeCode?: string;
       name: string;
       staffType: string;
       specialization?: string;
+      qualification?: string;
+      registrationNumber?: string;
       department?: string;
       phone?: string;
       email?: string;
       isProvider?: boolean;
+      isActive?: boolean;
       clinicId?: string;
     },
     @CurrentUser() user: { clinicId?: string },
@@ -90,17 +100,38 @@ export class StaffController {
   async update(
     @Param('id') id: string,
     @Body() body: {
+      employeeCode?: string;
       name?: string;
       staffType?: string;
       specialization?: string;
+      qualification?: string;
+      registrationNumber?: string;
       department?: string;
       phone?: string;
       email?: string;
       isProvider?: boolean;
+      isActive?: boolean;
     },
     @CurrentUser() user: { clinicId?: string },
   ) {
     return this.staffService.update(id, requireClinicId(user), body);
+  }
+
+  @Post(':id/create-login')
+  @Authenticated('users.create')
+  @ApiOperation({ summary: 'Create a user login linked to an existing employee in Employee Master' })
+  async createLoginForStaff(
+    @Param('id') id: string,
+    @Body() body: {
+      email?: string;
+      password: string;
+      mobile?: string;
+      username?: string;
+      roleIds?: string[];
+    },
+    @CurrentUser() user: { sub?: string; clinicId?: string },
+  ) {
+    return this.staffService.createLoginForStaff(id, requireClinicId(user), body, user.sub);
   }
 
   @Patch(':id/schedule')

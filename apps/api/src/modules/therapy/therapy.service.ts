@@ -10,6 +10,7 @@ import { AuditService } from '../audit/audit.service';
 import { BillingService } from '../billing/billing.service';
 import { AiService } from '../ai/ai.service';
 import { CommunicationService } from '../communication/communication.service';
+import { SoapTemplateService } from './soap-template.service';
 import {
   SessionFrequency,
   addDays,
@@ -30,6 +31,7 @@ export class TherapyService {
     @Inject(forwardRef(() => BillingService)) private billingService: BillingService,
     private aiService: AiService,
     private communicationService: CommunicationService,
+    private soapTemplateService: SoapTemplateService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -54,6 +56,13 @@ export class TherapyService {
       data: { clinicId: data.clinicId, name: data.name, description: data.description, isActive: true },
     });
 
+    const defaultSoapTemplate = await this.soapTemplateService.ensureDefaultForTherapyType(
+      data.clinicId,
+      type.id,
+      type.name,
+      createdBy,
+    );
+
     await this.auditService.log({
       clinicId: data.clinicId,
       actorId: createdBy,
@@ -62,10 +71,10 @@ export class TherapyService {
       entityType: 'TherapyType',
       entityId: type.id,
       result: 'SUCCESS',
-      metadata: { name: data.name },
+      metadata: { name: data.name, defaultSoapTemplateId: defaultSoapTemplate?.id },
     });
 
-    return type;
+    return { ...type, defaultSoapTemplate };
   }
 
   async listPackages(params: { page?: number; limit?: number; therapyTypeId?: string; isActive?: boolean; clinicId: string }) {

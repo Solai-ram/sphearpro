@@ -29,7 +29,7 @@ export function ProtectedRoute({
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (!canAccessPath(path, user.roles, user.staffType)) {
+  if (!canAccessPath(path, user.roles, user.staffType, user.permissions)) {
     return <Navigate to="/dashboard" replace />;
   }
 

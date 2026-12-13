@@ -5,6 +5,7 @@ export type NavChild = {
   href: string;
   /** If omitted, inherits parent module roles */
   roles?: readonly AppRole[];
+  permission?: string;
   children?: readonly NavChild[];
 };
 
@@ -13,6 +14,7 @@ export type NavItem = {
   href: string;
   icon: string;
   roles: readonly AppRole[];
+  permission?: string;
   children?: readonly NavChild[];
 };
 
@@ -26,6 +28,12 @@ export const navigation: readonly NavItem[] = [
     href: '/dashboard',
     icon: 'dashboard',
     roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST', 'BILLING', 'INVENTORY'],
+  },
+  {
+    name: 'Doctor Dashboard',
+    href: '/doctor/dashboard',
+    icon: 'dashboard',
+    roles: ['ADMIN', 'DOCTOR'],
   },
   {
     name: 'My patients',
@@ -104,10 +112,14 @@ export const navigation: readonly NavItem[] = [
     href: '/therapy',
     icon: 'therapy',
     roles: ['ADMIN', 'RECEPTIONIST'],
+    permission: 'therapy.case.view',
     children: [
+      { name: 'Therapy Dashboard', href: '/therapy/dashboard', roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST'] },
       { name: 'Therapy registration', href: '/therapy/new', roles: ['ADMIN', 'RECEPTIONIST'] },
       { name: 'Therapy cases', href: '/therapy', roles: ['ADMIN', 'RECEPTIONIST'] },
+      { name: 'Group sessions', href: '/therapy/group-sessions', roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST'] },
       { name: 'Therapy masters', href: '/therapy/packages', roles: ['ADMIN', 'RECEPTIONIST'] },
+      { name: 'SOAP templates', href: '/therapy/soap-templates', roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST'] },
     ],
   },
   {
@@ -115,6 +127,7 @@ export const navigation: readonly NavItem[] = [
     href: '/lab',
     icon: 'lab',
     roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST'],
+    permission: 'lab.view',
     children: [
       { name: 'Dashboard', href: '/lab', roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST'] },
       {
@@ -129,6 +142,7 @@ export const navigation: readonly NavItem[] = [
     href: '/billing',
     icon: 'billing',
     roles: ['ADMIN', 'BILLING'],
+    permission: 'billing.view',
     children: [
       { name: 'New billing', href: '/billing/new', roles: ['ADMIN', 'BILLING'] },
       { name: 'Invoices', href: '/billing', roles: ['ADMIN', 'BILLING'] },
@@ -141,6 +155,7 @@ export const navigation: readonly NavItem[] = [
     href: '/inventory',
     icon: 'inventory',
     roles: ['ADMIN', 'INVENTORY'],
+    permission: 'inventory.view',
     children: [
       { name: 'Overview', href: '/inventory', roles: ['ADMIN', 'INVENTORY'] },
       { name: 'Item master', href: '/inventory/items', roles: ['ADMIN', 'INVENTORY'] },
@@ -156,6 +171,7 @@ export const navigation: readonly NavItem[] = [
     href: '/documents',
     icon: 'documents',
     roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST', 'BILLING'],
+    permission: 'documents.view',
   },
   {
     name: 'Attendance',
@@ -210,6 +226,7 @@ export const navigation: readonly NavItem[] = [
       { name: 'AI usage reports', href: '/reports/ai', roles: ['ADMIN'] },
     ],
   },
+  { name: 'Employees & Doctors', href: '/employees', icon: 'users', roles: ['ADMIN'] },
   { name: 'Users', href: '/users', icon: 'users', roles: ['ADMIN'] },
   { name: 'Roles', href: '/roles', icon: 'roles', roles: ['ADMIN'] },
   {
@@ -305,8 +322,13 @@ function extraAllowedPath(path: string, role: AppRole): boolean {
   if (/^\/therapy\/[^/]+$/.test(path)) {
     return (['ADMIN', 'RECEPTIONIST'] as AppRole[]).includes(role);
   }
-  // Doctor session workspace
-  if (path.startsWith('/doctor/sessions/')) {
+  // Doctor session workspace & SOAP/group therapy pages
+  if (
+    path.startsWith('/doctor/sessions/') ||
+    path === '/therapy/dashboard' ||
+    path === '/therapy/group-sessions' ||
+    path === '/therapy/soap-templates'
+  ) {
     return role === 'DOCTOR' || role === 'ADMIN';
   }
   if (path === '/setup' || path.startsWith('/setup/')) {
@@ -319,7 +341,25 @@ function extraAllowedPath(path: string, role: AppRole): boolean {
   return false;
 }
 
-export function canAccessPath(path: string, roles: string[] = [], staffType?: string | null) {
+function hasEntryAccess(
+  allowedRoles: readonly AppRole[],
+  role: AppRole,
+  requiredPermission?: string,
+  permissions?: readonly string[],
+) {
+  if (role === 'ADMIN') return true;
+  if (permissions && requiredPermission) {
+    return permissions.includes(requiredPermission);
+  }
+  return allowedRoles.includes(role);
+}
+
+export function canAccessPath(
+  path: string,
+  roles: string[] = [],
+  staffType?: string | null,
+  permissions?: readonly string[],
+) {
   if (roles.includes('SUPER_ADMIN')) {
     return path === '/platform' || path.startsWith('/platform/');
   }
@@ -331,35 +371,45 @@ export function canAccessPath(path: string, roles: string[] = [], staffType?: st
   if (path.startsWith('/dashboard-builder')) return false;
 
   // Prefer longest / most specific nav href (children before parents).
-  type Candidate = { href: string; roles: readonly AppRole[] };
+  type Candidate = { href: string; roles: readonly AppRole[]; permission?: string };
   const candidates: Candidate[] = [];
   for (const item of navigation) {
     for (const child of item.children || []) {
-      candidates.push({ href: hrefPath(child.href), roles: childRoles(item, child) });
+      candidates.push({
+        href: hrefPath(child.href),
+        roles: childRoles(item, child),
+        permission: child.permission ?? item.permission,
+      });
     }
-    candidates.push({ href: hrefPath(item.href), roles: item.roles });
+    candidates.push({ href: hrefPath(item.href), roles: item.roles, permission: item.permission });
   }
 
   const matches = candidates.filter((c) => pathMatches(path, c.href));
   if (matches.length) {
     const maxLen = Math.max(...matches.map((c) => c.href.length));
     const top = matches.filter((c) => c.href.length === maxLen);
-    // Same path can be listed as parent + child (e.g. /patients, /appointments) — allow if any entry permits the role.
-    return top.some((c) => c.roles.includes(role));
+    // Same path can be listed as parent + child (e.g. /patients, /appointments) — allow if any entry permits the role/permission.
+    return top.some((c) => hasEntryAccess(c.roles, role, c.permission, permissions));
   }
 
   return extraAllowedPath(path, role);
 }
 
-export function navForUser(roles: string[] = [], staffType?: string | null): NavItem[] {
+export function navForUser(
+  roles: string[] = [],
+  staffType?: string | null,
+  permissions?: readonly string[],
+): NavItem[] {
   const role = primaryAppRole(roles, staffType);
   if (!role) return [];
 
   return navigation
-    .filter((item) => item.roles.includes(role))
+    .filter((item) => hasEntryAccess(item.roles, role, item.permission, permissions))
     .map((item) => {
       if (!item.children?.length) return { ...item };
-      const children = item.children.filter((child) => childRoles(item, child).includes(role));
+      const children = item.children.filter((child) =>
+        hasEntryAccess(childRoles(item, child), role, child.permission ?? item.permission, permissions),
+      );
       if (!children.length) {
         // Module allowed but no visible children — keep parent link only when href itself is useful
         return { ...item, children: undefined };

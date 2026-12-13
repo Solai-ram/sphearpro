@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Loader2, AlertCircle, FileDown } from 'lucide-react';
+import { ArrowLeft, Loader2, AlertCircle, FileDown, MessageSquare } from 'lucide-react';
 import { billingApi } from '../../services/billing';
-// WhatsApp communication disabled in v1
-// import { communicationApi } from '../../services/communication';
+import { whatsappApi } from '../../services/whatsapp';
 import type { Invoice, PaymentMethod } from '../../types/billing';
 
 function rupees(value?: number | string) {
@@ -13,6 +12,8 @@ function rupees(value?: number | string) {
 export function InvoiceDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [invoice, setInvoice] = useState<Invoice | null>(null);
+  const [waSent, setWaSent] = useState<string | null>(null);
+  const [waSending, setWaSending] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
@@ -69,8 +70,28 @@ export function InvoiceDetailPage() {
         >
           Download PDF
         </button>
-        {/* WhatsApp communication disabled in v1 */}
+        <button
+          className="btn-secondary text-emerald-700"
+          disabled={waSending}
+          onClick={async () => {
+            setWaSending(true);
+            setWaSent(null);
+            setError(null);
+            try {
+              await whatsappApi.sendInvoiceBill(invoice.id);
+              setWaSent('Bill sent on WhatsApp.');
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'WhatsApp send failed');
+            } finally {
+              setWaSending(false);
+            }
+          }}
+        >
+          <MessageSquare className="w-4 h-4 mr-1.5" />
+          {waSending ? 'Sending...' : 'Send on WhatsApp'}
+        </button>
       </div>
+      {waSent && <div className="p-3 rounded-lg bg-emerald-50 text-emerald-800 text-sm">{waSent}</div>}
       {error && <div className="p-4 rounded-lg bg-red-50 text-red-700 flex gap-2"><AlertCircle className="w-5 h-5" />{error}</div>}
 
       <div className={`grid gap-4 ${Number(invoice.discountTotal || 0) > 0 ? 'grid-cols-2 md:grid-cols-4' : 'grid-cols-3'}`}>

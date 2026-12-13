@@ -3,6 +3,7 @@ import { AlertCircle, ImagePlus, Loader2, Save, Palette, Trash2 } from 'lucide-r
 import { settingsApi } from '../../services/admin';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useAuth } from '../../auth/AuthContext';
+import { WhatsappLinkCard } from '../../components/communication/WhatsappLinkCard';
 import { DEFAULT_THEME, THEMES, isThemeId, type ThemeId } from '../../theme/themes';
 import { LetterheadMark } from '../../components/LetterheadMark';
 
@@ -247,7 +248,8 @@ export function SettingsPage() {
   }
 
   return (
-    <form className="space-y-3 max-w-6xl" onSubmit={save}>
+    <div className="space-y-6 max-w-6xl">
+      <form className="space-y-3" onSubmit={save}>
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-bold">Settings</h1>
         <button className="btn-primary" disabled={saving} type="submit">
@@ -626,5 +628,7 @@ export function SettingsPage() {
         </div>
       </div>
     </form>
+      <WhatsappLinkCard />
+    </div>
   );
 }
