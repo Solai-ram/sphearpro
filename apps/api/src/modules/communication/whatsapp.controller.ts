@@ -8,12 +8,36 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { IsBoolean, IsIn, IsOptional, IsString } from 'class-validator';
 import type { RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
 import { Authenticated } from '../../common/decorators/auth.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { requireClinicId } from '../../common/tenant/clinic-context';
 import { OpenWaService } from './openwa.service';
+
+class UpdateWhatsappAutomationDto {
+  @IsOptional()
+  @IsBoolean()
+  whatsappAutoSendBills?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  whatsappAutoSendReports?: boolean;
+}
+
+class SendWhatsappTestDto {
+  @IsString()
+  to!: string;
+
+  @IsOptional()
+  @IsIn(['TEXT', 'SAMPLE_BILL', 'SAMPLE_REPORT'])
+  testType?: 'TEXT' | 'SAMPLE_BILL' | 'SAMPLE_REPORT';
+
+  @IsOptional()
+  @IsString()
+  text?: string;
+}
 
 @ApiTags('WhatsApp')
 @Controller('whatsapp')
@@ -49,7 +73,7 @@ export class WhatsappController {
   @Authenticated('settings.edit')
   @ApiOperation({ summary: 'Toggle WhatsApp auto-send for bills and investigation reports' })
   updateAutomation(
-    @Body() body: { whatsappAutoSendBills?: boolean; whatsappAutoSendReports?: boolean },
+    @Body() body: UpdateWhatsappAutomationDto,
     @CurrentUser() user: { sub?: string; clinicId?: string },
   ) {
     return this.openWaService.updateAutomationSettings(
@@ -72,7 +96,7 @@ export class WhatsappController {
   @Authenticated('settings.edit')
   @ApiOperation({ summary: 'Send a test WhatsApp message or sample bill/report from the linked clinic session' })
   sendTest(
-    @Body() body: { to: string; testType?: 'TEXT' | 'SAMPLE_BILL' | 'SAMPLE_REPORT'; text?: string },
+    @Body() body: SendWhatsappTestDto,
     @CurrentUser() user: { clinicId?: string },
   ) {
     const clinicId = requireClinicId(user);
