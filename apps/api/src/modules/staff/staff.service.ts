@@ -22,6 +22,34 @@ export class StaffService {
     private usersService: UsersService,
   ) {}
 
+  async findMe(userId: string, clinicId: string) {
+    const staff = await this.prisma.staffProfile.findFirst({
+      where: { userId, clinicId },
+      include: {
+        schedules: true,
+        user: STAFF_USER_INCLUDE,
+      },
+    });
+    if (!staff) throw new NotFoundException('Staff profile not found for current user');
+    return staff;
+  }
+
+  async listProvidersDirectory(clinicId: string) {
+    const data = await this.prisma.staffProfile.findMany({
+      where: { clinicId, isProvider: true, isActive: true },
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        userId: true,
+        name: true,
+        staffType: true,
+        specialization: true,
+        department: true,
+      },
+    });
+    return { data };
+  }
+
   async findById(id: string, clinicId: string) {
     const staff = await this.prisma.staffProfile.findFirst({
       where: { id, clinicId },
@@ -53,7 +81,9 @@ export class StaffService {
     clinicId: string;
   }) {
     const { page = 1, limit = 20, search, staffType, isProvider, hasLogin, isActive, clinicId } = params;
-    const skip = (page - 1) * limit;
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.min(Math.max(1, limit), 100);
+    const skip = (safePage - 1) * safeLimit;
 
     await this.ensureClinicUsersInStaffMaster(clinicId);
 
@@ -82,7 +112,7 @@ export class StaffService {
       this.prisma.staffProfile.findMany({
         where,
         skip,
-        take: limit,
+        take: safeLimit,
         orderBy: { createdAt: 'desc' },
         include: {
           schedules: true,
@@ -94,7 +124,7 @@ export class StaffService {
 
     return {
       data,
-      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      meta: { page: safePage, limit: safeLimit, total, totalPages: Math.ceil(total / safeLimit) },
     };
   }
 

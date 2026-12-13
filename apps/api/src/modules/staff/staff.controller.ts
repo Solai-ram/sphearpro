@@ -52,6 +52,20 @@ export class StaffController {
     });
   }
 
+  @Get('me')
+  @Authenticated()
+  @ApiOperation({ summary: 'Get current logged-in user staff profile' })
+  async findMe(@CurrentUser() user: { sub?: string; clinicId?: string }) {
+    return this.staffService.findMe(user.sub!, requireClinicId(user));
+  }
+
+  @Get('providers')
+  @Authenticated()
+  @ApiOperation({ summary: 'List minimal active provider directory for clinical dropdowns' })
+  async listProviders(@CurrentUser() user: { clinicId?: string }) {
+    return this.staffService.listProvidersDirectory(requireClinicId(user));
+  }
+
   @Get(':id')
   @Authenticated('staff.view')
   @ApiOperation({ summary: 'Get staff profile by ID' })

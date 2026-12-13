@@ -145,8 +145,6 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
     'reports.view',
   ],
   DOCTOR: [
-    'users.view',
-    'staff.view',
     'patients.view',
     'patients.edit',
     'patients.timeline.view',
@@ -178,8 +176,6 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
     'attendance.request_leave',
   ],
   THERAPIST: [
-    'users.view',
-    'staff.view',
     'patients.view',
     'patients.edit',
     'patients.timeline.view',
@@ -208,8 +204,6 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
     'attendance.request_leave',
   ],
   RECEPTIONIST: [
-    'users.view',
-    'staff.view',
     'patients.view',
     'patients.create',
     'patients.edit',
@@ -247,7 +241,6 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
     'attendance.request_leave',
   ],
   BILLING: [
-    'users.view',
     'patients.view',
     'patients.timeline.view',
     'clinical.op.view',
@@ -272,7 +265,6 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
     'attendance.request_leave',
   ],
   INVENTORY: [
-    'users.view',
     'inventory.product.view',
     'inventory.product.create',
     'inventory.stock.manage',

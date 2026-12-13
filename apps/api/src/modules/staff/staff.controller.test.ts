@@ -8,6 +8,8 @@ describe('StaffController (HTTP)', () => {
   let app: INestApplication;
   const staffService = {
     findAll: vi.fn().mockResolvedValue({ data: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } }),
+    findMe: vi.fn().mockResolvedValue({ id: 'stf_me', userId: 'user_admin_1', name: 'Self' }),
+    listProvidersDirectory: vi.fn().mockResolvedValue({ data: [{ id: 'stf1', name: 'Dr. Test', staffType: 'DOCTOR' }] }),
     create: vi.fn().mockResolvedValue({ id: 'stf1', name: 'Dr. Test', staffType: 'DOCTOR', isProvider: true }),
     createLoginForStaff: vi.fn().mockResolvedValue({ id: 'stf1', userId: 'u1', user: { id: 'u1', email: 'dr@clinic.in' } }),
   };
@@ -63,6 +65,19 @@ describe('StaffController (HTTP)', () => {
       { email: 'dr@clinic.in', password: 'Password@123', roleIds: ['r_doc'] },
       'user_admin_1',
     );
+  });
+
+  it('GET /staff/me scopes to logged-in user and clinic', async () => {
+    const res = await http(app).get('/staff/me');
+    expect(res.status).toBe(200);
+    expect(staffService.findMe).toHaveBeenCalledWith('user_admin_1', 'clinic_a');
+  });
+
+  it('GET /staff/providers returns minimal clinic provider directory', async () => {
+    const res = await http(app).get('/staff/providers');
+    expect(res.status).toBe(200);
+    expect(staffService.listProvidersDirectory).toHaveBeenCalledWith('clinic_a');
+    expect(res.body.data).toHaveLength(1);
   });
 });
 

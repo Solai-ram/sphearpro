@@ -151,7 +151,7 @@ export const clinicalApi = {
 
   // Providers (doctors)
   async getProviders(): Promise<{ id: string; name: string; staffType?: string }[]> {
-    const response = await fetchApi<{ data: any[]; meta: any }>('/staff?isProvider=true&limit=100');
-    return (response.data || []).filter((p) => p.isProvider && p.staffType === 'DOCTOR');
+    const response = await fetchApi<{ data: any[]; meta?: any }>('/staff/providers');
+    return (response.data || []).filter((p) => p.staffType === 'DOCTOR');
   },
 };

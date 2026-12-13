@@ -49,7 +49,9 @@ export class AuditService {
     clinicId?: string;
   }) {
     const { page = 1, limit = 50, userId, action, entityType, entityId, startDate, endDate, clinicId } = params;
-    const skip = (page - 1) * limit;
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.min(Math.max(1, limit), 100);
+    const skip = (safePage - 1) * safeLimit;
 
     const where: Prisma.AuditLogWhereInput = {};
     if (clinicId) where.clinicId = clinicId;
@@ -68,7 +70,7 @@ export class AuditService {
       this.prisma.auditLog.findMany({
         where,
         skip,
-        take: limit,
+        take: safeLimit,
         orderBy: { createdAt: 'desc' },
         include: { actor: { select: { id: true, name: true, email: true } } },
       }),
@@ -80,7 +82,7 @@ export class AuditService {
         ...log,
         metadata: this.parseJson(log.metadata),
       })),
-      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      meta: { page: safePage, limit: safeLimit, total, totalPages: Math.ceil(total / safeLimit) },
     };
   }
 

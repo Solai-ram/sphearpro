@@ -238,7 +238,7 @@ export const therapyApi = {
   },
 
   async getSessionDoctors(): Promise<{ id: string; name: string; staffType?: string }[]> {
-    const response = await fetchApi<{ data: any[] }>('/staff?isProvider=true&limit=100');
+    const response = await fetchApi<{ data: any[] }>('/staff/providers');
     return (response.data || []).filter((p) => p.staffType === 'DOCTOR');
   },
 };
