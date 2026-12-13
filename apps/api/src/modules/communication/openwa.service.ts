@@ -111,18 +111,21 @@ export class OpenWaService {
       await this.request(`/api/sessions/${session.id}/start`, { method: 'POST' });
     }
 
-    // Register webhook idempotently
-    const webhooks = await this.request<Array<{ url: string }>>(`/api/sessions/${session.id}/webhooks`);
-    if (!webhooks.some((w) => w.url === this.webhookUrl)) {
-      await this.request(`/api/sessions/${session.id}/webhooks`, {
-        method: 'POST',
-        body: JSON.stringify({
-          url: this.webhookUrl,
-          events: ['message.received', 'message.ack', 'message.failed', 'session.status', 'session.authenticated', 'session.disconnected'],
-          ...(this.webhookSecret ? { secret: this.webhookSecret } : {}),
-          active: true,
-        }),
-      });
+    // Register webhook idempotently (non-fatal if local/private URL is blocked by OpenWA SSRF guard)
+    try {
+      const webhooks = await this.request<Array<{ url: string }>>(`/api/sessions/${session.id}/webhooks`);
+      if (!webhooks.some((w) => w.url === this.webhookUrl)) {
+        await this.request(`/api/sessions/${session.id}/webhooks`, {
+          method: 'POST',
+          body: JSON.stringify({
+            url: this.webhookUrl,
+            events: ['message.received', 'message.ack', 'message.failed', 'session.status', 'session.authenticated', 'session.disconnected'],
+            ...(this.webhookSecret ? { secret: this.webhookSecret } : {}),
+          }),
+        });
+      }
+    } catch (err) {
+      console.warn('[OpenWaService] Webhook registration skipped:', err instanceof Error ? err.message : err);
     }
 
     await this.prisma.clinic.update({
