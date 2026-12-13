@@ -292,7 +292,7 @@ export class OpenWaService {
       invoiceId?: string;
       referenceType?: string;
       referenceId?: string;
-      type?: 'APPOINTMENT_REMINDER' | 'FOLLOW_UP' | 'INVOICE_NOTIFICATION' | 'PAYMENT_RECEIPT' | 'CUSTOM';
+      type?: 'APPOINTMENT_REMINDER' | 'THERAPY_REMINDER' | 'PAYMENT_RECEIPT' | 'INVOICE' | 'GENERIC';
     },
   ) {
     const clinic = await this.getClinic(clinicId);
@@ -302,7 +302,7 @@ export class OpenWaService {
         clinicId,
         patientId: input.patientId ?? null,
         invoiceId: input.invoiceId ?? null,
-        type: input.type ?? 'CUSTOM',
+        type: input.type ?? 'GENERIC',
         channel: 'WHATSAPP',
         to: chatId.replace(/@c\.us$/, ''),
         content: input.text,
@@ -379,7 +379,7 @@ export class OpenWaService {
       invoiceId?: string;
       referenceType?: string;
       referenceId?: string;
-      type?: 'INVOICE_NOTIFICATION' | 'PAYMENT_RECEIPT' | 'CUSTOM';
+      type?: 'APPOINTMENT_REMINDER' | 'THERAPY_REMINDER' | 'PAYMENT_RECEIPT' | 'INVOICE' | 'GENERIC';
     },
   ) {
     const clinic = await this.getClinic(clinicId);
@@ -389,7 +389,7 @@ export class OpenWaService {
         clinicId,
         patientId: input.patientId ?? null,
         invoiceId: input.invoiceId ?? null,
-        type: input.type ?? 'CUSTOM',
+        type: input.type ?? 'GENERIC',
         channel: 'WHATSAPP',
         to: chatId.replace(/@c\.us$/, ''),
         content: input.caption,
@@ -434,7 +434,7 @@ export class OpenWaService {
           headers: { 'Idempotency-Key': randomUUID() },
           body: JSON.stringify({
             chatId,
-            mediaBase64: input.buffer.toString('base64'),
+            base64: input.buffer.toString('base64'),
             mimetype: input.mimeType,
             filename: input.filename,
             caption: input.caption,
