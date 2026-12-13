@@ -94,8 +94,28 @@ export const therapyApi = {
     return fetchApi(`/therapy/packages/${id}`, { method: 'DELETE' });
   },
 
-  async assignPackage(caseId: string, data: { packageId: string; startDate?: string; doctorIds?: string[] }): Promise<PatientPackage> {
+  async assignPackage(
+    caseId: string,
+    data: {
+      packageId: string;
+      startDate?: string;
+      doctorIds?: string[];
+      payment?: { amount: number; method: string; reference?: string };
+    },
+  ): Promise<PatientPackage & { invoice?: { id: string; invoiceNumber?: string } | null }> {
     return fetchApi(`/therapy/cases/${caseId}/packages`, { method: 'POST', body: JSON.stringify(data) });
+  },
+
+  async assignPackagesBulk(
+    caseId: string,
+    data: {
+      packageIds: string[];
+      startDate?: string;
+      doctorIds?: string[];
+      payment?: { amount: number; method: string; reference?: string };
+    },
+  ): Promise<{ packages: PatientPackage[]; invoice?: { id: string; invoiceNumber?: string } | null }> {
+    return fetchApi(`/therapy/cases/${caseId}/packages/bulk`, { method: 'POST', body: JSON.stringify(data) });
   },
 
   async getSessions(filters?: {

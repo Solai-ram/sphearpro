@@ -248,7 +248,7 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-6xl">
+    <div className="space-y-6 w-full max-w-6xl mx-auto">
       <form className="space-y-3" onSubmit={save}>
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-bold">Settings</h1>

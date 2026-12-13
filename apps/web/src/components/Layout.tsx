@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext';
 import { canAccessPath, navForUser, primaryAppRole, type NavChild } from '../auth/rbac';
 import { useSubscriptionAccess, isSubscriptionOpenPath, needsClinicSetup } from '../auth/SubscriptionAccess';
 import { SubscriptionBanner } from './SubscriptionBanner';
+import { NotificationBell } from './NotificationBell';
 import { PRODUCT_NAME } from '../lib/product';
 import { ProductLogo } from './ProductLogo';
 
@@ -298,9 +299,11 @@ export function Layout() {
               >
                 <Menu className="w-5 h-5" />
               </button>
+              <span className="lg:hidden text-sm font-bold tracking-wide text-slate-800 truncate">SPHEAR</span>
             </div>
 
             <div className="flex items-center gap-1.5">
+              <NotificationBell />
               <button
                 type="button"
                 onClick={() => {
@@ -329,8 +332,8 @@ export function Layout() {
         </header>
 
         <main
-          className="p-4 lg:p-6 overflow-y-auto overflow-x-hidden print:p-0 print:h-auto print:overflow-visible"
-          style={{ height: 'calc(100vh - 3.5rem - 2rem)' }}
+          className="p-3 sm:p-4 lg:p-6 pb-14 overflow-y-auto overflow-x-hidden print:p-0 print:h-auto print:overflow-visible"
+          style={{ height: 'calc(100dvh - 3.5rem)' }}
         >
           <Outlet />
         </main>

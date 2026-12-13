@@ -128,6 +128,17 @@ export class DashboardController {
     });
   }
 
+  @Get('notifications')
+  @Authenticated()
+  @ApiOperation({ summary: 'Role-aware in-app notifications (assigned patients, pending slots, SOAP, dues)' })
+  notifications(@CurrentUser() user: { sub?: string; clinicId?: string; roles?: string[] }) {
+    return this.dashboardService.getNotifications({
+      clinicId: requireClinicId(user),
+      userId: user.sub!,
+      roles: user.roles,
+    });
+  }
+
   @Patch('layout')
   @Authenticated('dashboard.view')
   saveLayout(

@@ -11,6 +11,7 @@ const nav = [
   { href: '/platform/payments', label: 'Payments' },
   { href: '/platform/invoices', label: 'Invoices' },
   { href: '/platform/webhooks', label: 'Webhooks' },
+  { href: '/platform/audit', label: 'Audit Logs' },
 ];
 
 export function PlatformLayout() {

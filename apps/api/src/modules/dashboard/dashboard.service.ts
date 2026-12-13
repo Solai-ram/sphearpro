@@ -334,6 +334,203 @@ export class DashboardService {
     });
     return this.getLayout(userId);
   }
+
+  async getNotifications(params: { clinicId: string; userId: string; roles?: string[] }) {
+    const { clinicId, userId, roles = [] } = params;
+    const isAdmin = roles.includes('ADMIN');
+    const isDoctor = roles.includes('DOCTOR') || roles.includes('THERAPIST');
+    const isReception = roles.includes('RECEPTIONIST');
+    const isBilling = roles.includes('BILLING');
+
+    const now = new Date();
+    const todayStart = startOfDay(now);
+    const tomorrowEnd = endOfDay(new Date(now.getTime() + 24 * 60 * 60 * 1000));
+
+    const items: Array<{
+      id: string;
+      category: 'ASSIGNED' | 'SLOT_PENDING' | 'SOAP_PENDING' | 'OP_QUEUE' | 'BILLING' | 'LEAVE';
+      title: string;
+      message: string;
+      href: string;
+      severity: 'info' | 'warning' | 'urgent';
+      createdAt: string;
+    }> = [];
+
+    if (isDoctor) {
+      const staff = await this.prisma.staffProfile.findFirst({
+        where: { clinicId, userId },
+        select: { id: true },
+      });
+      if (staff) {
+        const [assignedSessions, pendingSoap] = await Promise.all([
+          this.prisma.therapySession.findMany({
+            where: {
+              clinicId,
+              doctorId: staff.id,
+              status: 'SCHEDULED',
+              scheduledAt: { gte: todayStart, lte: tomorrowEnd },
+            },
+            orderBy: { scheduledAt: 'asc' },
+            take: 8,
+            include: {
+              therapyCase: {
+                select: {
+                  title: true,
+                  patient: { select: { name: true, patientNumber: true } },
+                },
+              },
+            },
+          }),
+          this.prisma.therapySession.findMany({
+            where: {
+              clinicId,
+              doctorId: staff.id,
+              status: 'COMPLETED',
+              notes: { none: { status: 'SIGNED_LOCKED' } },
+            },
+            orderBy: { scheduledAt: 'desc' },
+            take: 5,
+            include: {
+              therapyCase: {
+                select: {
+                  title: true,
+                  patient: { select: { name: true } },
+                },
+              },
+            },
+          }),
+        ]);
+
+        for (const s of assignedSessions) {
+          const timeLabel = new Date(s.scheduledAt).toLocaleString('en-IN', {
+            day: 'numeric',
+            month: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+          });
+          items.push({
+            id: `assigned-${s.id}`,
+            category: 'ASSIGNED',
+            title: 'Patient assigned',
+            message: `${s.therapyCase?.patient?.name || 'Patient'} (${s.therapyCase?.title || 'Therapy'}) · ${timeLabel}`,
+            href: `/doctor/sessions/${s.id}`,
+            severity: 'info',
+            createdAt: new Date(s.scheduledAt).toISOString(),
+          });
+        }
+
+        for (const s of pendingSoap) {
+          items.push({
+            id: `soap-${s.id}`,
+            category: 'SOAP_PENDING',
+            title: 'SOAP report pending',
+            message: `${s.therapyCase?.patient?.name || 'Patient'} — ${s.therapyCase?.title || 'Session'} needs signed SOAP note`,
+            href: `/doctor/sessions/${s.id}`,
+            severity: 'warning',
+            createdAt: new Date(s.scheduledAt).toISOString(),
+          });
+        }
+      }
+    }
+
+    if (isAdmin || isReception) {
+      const [unassignedSessions, openOpCount] = await Promise.all([
+        this.prisma.therapySession.findMany({
+          where: {
+            clinicId,
+            doctorId: null,
+            status: 'SCHEDULED',
+            scheduledAt: { gte: todayStart },
+          },
+          orderBy: { scheduledAt: 'asc' },
+          take: 8,
+          include: {
+            therapyCase: {
+              select: {
+                id: true,
+                title: true,
+                patient: { select: { id: true, name: true } },
+              },
+            },
+          },
+        }),
+        this.prisma.opCase.count({ where: { clinicId, status: 'OPEN' } }),
+      ]);
+
+      for (const s of unassignedSessions) {
+        const dayStr = ymd(new Date(s.scheduledAt));
+        items.push({
+          id: `slot-pending-${s.id}`,
+          category: 'SLOT_PENDING',
+          title: 'Slot allotment pending',
+          message: `${s.therapyCase?.patient?.name || 'Patient'} (${s.therapyCase?.title || 'Therapy'}) needs doctor/slot on ${dayStr}`,
+          href: `/appointments/day?date=${dayStr}`,
+          severity: 'warning',
+          createdAt: new Date(s.scheduledAt).toISOString(),
+        });
+      }
+
+      if (openOpCount > 0) {
+        items.push({
+          id: `op-open-${ymd(now)}-${openOpCount}`,
+          category: 'OP_QUEUE',
+          title: 'Open OP visits',
+          message: `${openOpCount} OP visit${openOpCount > 1 ? 's' : ''} currently open`,
+          href: '/patients',
+          severity: 'info',
+          createdAt: now.toISOString(),
+        });
+      }
+    }
+
+    if (isAdmin || isBilling) {
+      const dueInvoices = await this.prisma.invoice.findMany({
+        where: {
+          clinicId,
+          status: { in: ['PENDING', 'PARTIALLY_PAID'] },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 4,
+        include: {
+          patient: { select: { name: true } },
+          payments: { where: { status: 'SUCCESS' }, select: { amount: true } },
+        },
+      });
+      for (const inv of dueInvoices) {
+        const paid = (inv.payments || []).reduce((sum: number, p: any) => sum + Number(p.amount || 0), 0);
+        const due = Math.max(0, Number(inv.grandTotal || 0) - paid);
+        if (due <= 0) continue;
+        items.push({
+          id: `due-${inv.id}`,
+          category: 'BILLING',
+          title: inv.status === 'PARTIALLY_PAID' ? 'Advance balance due' : 'Pending invoice',
+          message: `${inv.patient?.name || 'Patient'} · ₹${due.toLocaleString('en-IN')} due (${inv.invoiceNumber})`,
+          href: `/billing/${inv.id}`,
+          severity: 'warning',
+          createdAt: new Date(inv.createdAt).toISOString(),
+        });
+      }
+    }
+
+    if (isAdmin) {
+      const pendingLeaves = await this.prisma.staffLeaveRequest.count({
+        where: { clinicId, status: 'PENDING' },
+      });
+      if (pendingLeaves > 0) {
+        items.push({
+          id: `leave-pending-${pendingLeaves}`,
+          category: 'LEAVE',
+          title: 'Leave requests pending',
+          message: `${pendingLeaves} staff leave request${pendingLeaves > 1 ? 's' : ''} awaiting approval`,
+          href: '/admin/attendance/leave',
+          severity: 'urgent',
+          createdAt: now.toISOString(),
+        });
+      }
+    }
+
+    return { items, count: items.length };
+  }
 }
 
 export { startOfDay, endOfDay, money, ymd };

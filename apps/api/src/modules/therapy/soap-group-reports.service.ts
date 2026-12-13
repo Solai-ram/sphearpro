@@ -170,7 +170,7 @@ export class SoapGroupReportsService {
               select: {
                 id: true,
                 title: true,
-                patient: { select: { id: true, name: true, patientNumber: true, dob: true, gender: true } },
+                patient: { select: { id: true, name: true, patientNumber: true, dateOfBirth: true, gender: true } },
               },
             },
             notes: {
@@ -263,7 +263,7 @@ export class SoapGroupReportsService {
     const therapyCase = await this.prisma.therapyCase.findFirst({
       where: { id: caseId, clinicId },
       include: {
-        patient: { select: { id: true, name: true, patientNumber: true, dob: true, gender: true } },
+        patient: { select: { id: true, name: true, patientNumber: true, dateOfBirth: true, gender: true } },
         therapist: { select: { id: true, name: true, qualification: true } },
       },
     });

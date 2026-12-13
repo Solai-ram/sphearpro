@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Loader2, AlertCircle, Search, User, Users, Pill, Package, Check, ChevronDown, X, Calendar, Clock, Stethoscope } from 'lucide-react';
+import { ArrowLeft, Loader2, AlertCircle, Search, User, Users, Pill, Package, Check, ChevronDown, X, Calendar, Clock, Stethoscope, UserPlus, IndianRupee, CheckCircle, Printer } from 'lucide-react';
 import { therapyApi } from '../../services/therapy';
 import { patientsApi, type PatientSearchHit } from '../../services/patients';
 import type { TherapyPackage } from '../../types/therapy';
@@ -36,8 +36,24 @@ export function TherapyCreatePage() {
   const [assessment, setAssessment] = useState('');
   const [selectedDaySlots, setSelectedDaySlots] = useState<string[]>([]);
   const [timeSlot, setTimeSlot] = useState('');
+
+  // Quick new patient registration state
+  const [showQuickPatient, setShowQuickPatient] = useState(false);
+  const [newPatientName, setNewPatientName] = useState('');
+  const [newPatientPhone, setNewPatientPhone] = useState('');
+  const [newPatientGender, setNewPatientGender] = useState<'MALE' | 'FEMALE' | 'OTHER'>('MALE');
+  const [creatingPatient, setCreatingPatient] = useState(false);
+
+  // Advance / Partial payment state
+  const [paymentOption, setPaymentOption] = useState<'ADVANCE' | 'FULL' | 'DUE'>('ADVANCE');
+  const [advanceAmount, setAdvanceAmount] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'UPI' | 'CARD' | 'NET_BANKING'>('CASH');
+  const [paymentRef, setPaymentRef] = useState('');
+
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [createdCaseId, setCreatedCaseId] = useState<string | null>(null);
+  const [createdInvoiceId, setCreatedInvoiceId] = useState<string | null>(null);
 
   const toggleDaySlot = (slot: string) => {
     setSelectedDaySlots((prev) =>
@@ -88,7 +104,7 @@ export function TherapyCreatePage() {
       }
       setSearching(true);
       try {
-        setResults(await patientsApi.search(query.trim(), 10, { opRegistered: true }));
+        setResults(await patientsApi.search(query.trim(), 10));
       } catch (err) {
         setResults([]);
         setError(err instanceof Error ? err.message : 'Patient search failed');
@@ -143,9 +159,45 @@ export function TherapyCreatePage() {
     setSelectedPackageIds((prev) => prev.filter((p) => p !== id));
   };
 
+  const handleQuickCreatePatient = async () => {
+    if (!newPatientName.trim() || !newPatientPhone.trim()) {
+      setError('Patient name and phone number are required');
+      return;
+    }
+    setCreatingPatient(true);
+    setError(null);
+    try {
+      const created = await patientsApi.create({
+        name: newPatientName.trim(),
+        phone: newPatientPhone.trim(),
+        gender: newPatientGender,
+      });
+      setPatientId(created.id);
+      const num = (created as { patientNumber?: string }).patientNumber;
+      setPatientLabel(`${created.name}${num ? ` (${num})` : ''}`);
+      setShowQuickPatient(false);
+      setNewPatientName('');
+      setNewPatientPhone('');
+      setResults([]);
+      setQuery('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to register patient');
+    } finally {
+      setCreatingPatient(false);
+    }
+  };
+
   const selectedPackages = packages.filter((p) => selectedPackageIds.includes(p.id));
   const totalSessions = selectedPackages.reduce((sum, p) => sum + (p.totalSessions || 0), 0);
   const totalPrice = selectedPackages.reduce((sum, p) => sum + (Number(p.price) || 0), 0);
+
+  const paidNow =
+    totalPrice <= 0 || paymentOption === 'DUE'
+      ? 0
+      : paymentOption === 'FULL'
+        ? totalPrice
+        : Math.min(Math.max(0, Number(advanceAmount) || 0), totalPrice);
+  const balanceDue = Math.max(0, totalPrice - paidNow);
 
   const selectedDoctors = therapists.filter((t) => selectedDoctorIds.includes(t.id));
 
@@ -167,15 +219,31 @@ export function TherapyCreatePage() {
         timeSlot: timeSlot || undefined,
       });
 
-      // Assign each selected package with distributed doctor allocation
-      for (const packageId of selectedPackageIds) {
-        await therapyApi.assignPackage(created.id, {
-          packageId,
+      // Assign all selected packages with one consolidated invoice & advance payment
+      let consolidatedInvoiceId: string | null = null;
+      if (selectedPackageIds.length > 0) {
+        const assigned = await therapyApi.assignPackagesBulk(created.id, {
+          packageIds: selectedPackageIds,
           doctorIds: selectedDoctorIds,
+          ...(paidNow > 0
+            ? {
+                payment: {
+                  amount: paidNow,
+                  method: paymentMethod,
+                  reference: paymentRef.trim() || 'Advance at therapy registration',
+                },
+              }
+            : {}),
         });
+        consolidatedInvoiceId = assigned.invoice?.id || null;
       }
 
-      navigate(`/therapy/${created.id}`);
+      if (consolidatedInvoiceId) {
+        setCreatedCaseId(created.id);
+        setCreatedInvoiceId(consolidatedInvoiceId);
+      } else {
+        navigate(`/therapy/${created.id}`);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create therapy case');
     } finally {
@@ -184,7 +252,7 @@ export function TherapyCreatePage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-3">
+    <div className="w-full max-w-6xl mx-auto space-y-3">
       <div className="flex items-center gap-3">
         <button type="button" onClick={() => navigate(-1)} className="p-2 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600">
           <ArrowLeft className="w-5 h-5" />
@@ -202,10 +270,22 @@ export function TherapyCreatePage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {/* Patient Selection */}
           <section>
-            <h2 className="text-sm font-semibold text-gray-900 mb-2 flex items-center gap-2">
-              <User className="w-4 h-4 text-blue-600" />
-              OP patient *
-            </h2>
+            <div className="flex items-center justify-between mb-2">
+              <h2 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
+                <User className="w-4 h-4 text-blue-600" />
+                Patient *
+              </h2>
+              {!patientId && (
+                <button
+                  type="button"
+                  onClick={() => setShowQuickPatient((v) => !v)}
+                  className="text-xs font-medium text-blue-600 hover:text-blue-700 flex items-center gap-1"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  {showQuickPatient ? 'Search existing' : '+ New patient'}
+                </button>
+              )}
+            </div>
             {patientId ? (
               <div className="space-y-2">
                 <div className="flex items-center justify-between px-2 py-1.5 bg-green-50 border border-green-200 rounded-lg">
@@ -223,6 +303,42 @@ export function TherapyCreatePage() {
                     ))}
                   </select>
                 )}
+              </div>
+            ) : showQuickPatient ? (
+              <div className="p-2.5 rounded-lg border border-blue-200 bg-blue-50/40 space-y-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    className="input text-xs py-1.5"
+                    placeholder="Patient full name *"
+                    value={newPatientName}
+                    onChange={(e) => setNewPatientName(e.target.value)}
+                  />
+                  <input
+                    className="input text-xs py-1.5"
+                    placeholder="Phone number *"
+                    value={newPatientPhone}
+                    onChange={(e) => setNewPatientPhone(e.target.value)}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <select
+                    className="input text-xs py-1.5 w-32"
+                    value={newPatientGender}
+                    onChange={(e) => setNewPatientGender(e.target.value as 'MALE' | 'FEMALE' | 'OTHER')}
+                  >
+                    <option value="MALE">Male</option>
+                    <option value="FEMALE">Female</option>
+                    <option value="OTHER">Other</option>
+                  </select>
+                  <button
+                    type="button"
+                    disabled={creatingPatient || !newPatientName.trim() || !newPatientPhone.trim()}
+                    onClick={handleQuickCreatePatient}
+                    className="btn-primary text-xs py-1.5 px-3"
+                  >
+                    {creatingPatient ? 'Saving...' : 'Save & Select Patient'}
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="relative">
@@ -254,7 +370,19 @@ export function TherapyCreatePage() {
                   </div>
                 )}
                 {!searching && query.trim().length >= 2 && results.length === 0 && (
-                  <p className="mt-1 text-xs text-amber-800">No OP-registered patient found.</p>
+                  <div className="mt-1 flex items-center justify-between text-xs text-amber-800">
+                    <span>No patient found.</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewPatientName(query.trim());
+                        setShowQuickPatient(true);
+                      }}
+                      className="text-blue-600 font-medium underline"
+                    >
+                      + Register "{query.trim()}"
+                    </button>
+                  </div>
                 )}
                 {query.trim().length > 0 && query.trim().length < 2 && (
                   <p className="mt-1 text-xs text-gray-500">Type at least 2 characters.</p>
@@ -598,6 +726,81 @@ export function TherapyCreatePage() {
           </section>
         </div>
 
+        {/* Advance / Partial Payment Section */}
+        {selectedPackageIds.length > 0 && totalPrice > 0 && (
+          <section className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-gray-900 flex items-center gap-1.5">
+                <IndianRupee className="w-4 h-4 text-emerald-600" />
+                Package Fee &amp; Advance Payment
+              </h2>
+              <div className="flex items-center gap-3 text-xs">
+                <span>Total: <strong className="text-gray-900">₹{totalPrice.toLocaleString('en-IN')}</strong></span>
+                <span>Paid Now: <strong className="text-emerald-700">₹{paidNow.toLocaleString('en-IN')}</strong></span>
+                <span>Balance Due: <strong className={balanceDue > 0 ? 'text-amber-700' : 'text-emerald-700'}>₹{balanceDue.toLocaleString('en-IN')}</strong></span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
+              <div>
+                <label className="block text-[11px] font-medium text-gray-600 mb-1">Payment Option</label>
+                <select
+                  className="input text-xs py-1.5"
+                  value={paymentOption}
+                  onChange={(e) => setPaymentOption(e.target.value as 'ADVANCE' | 'FULL' | 'DUE')}
+                >
+                  <option value="ADVANCE">Advance / Partial Payment</option>
+                  <option value="FULL">Full Payment (₹{totalPrice.toLocaleString('en-IN')})</option>
+                  <option value="DUE">Pay Later (Full Due)</option>
+                </select>
+              </div>
+
+              {paymentOption === 'ADVANCE' && (
+                <div>
+                  <label className="block text-[11px] font-medium text-gray-600 mb-1">Advance Amount (₹)</label>
+                  <input
+                    className="input text-xs py-1.5"
+                    type="number"
+                    min={0}
+                    max={totalPrice}
+                    step="1"
+                    placeholder={`Up to ₹${totalPrice}`}
+                    value={advanceAmount}
+                    onChange={(e) => setAdvanceAmount(e.target.value)}
+                  />
+                </div>
+              )}
+
+              {paymentOption !== 'DUE' && (
+                <>
+                  <div>
+                    <label className="block text-[11px] font-medium text-gray-600 mb-1">Payment Mode</label>
+                    <select
+                      className="input text-xs py-1.5"
+                      value={paymentMethod}
+                      onChange={(e) => setPaymentMethod(e.target.value as 'CASH' | 'UPI' | 'CARD' | 'NET_BANKING')}
+                    >
+                      <option value="CASH">Cash</option>
+                      <option value="UPI">UPI</option>
+                      <option value="CARD">Card</option>
+                      <option value="NET_BANKING">Bank Transfer</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-gray-600 mb-1">Reference / Note</label>
+                    <input
+                      className="input text-xs py-1.5"
+                      placeholder="Txn ID / Advance note (optional)"
+                      value={paymentRef}
+                      onChange={(e) => setPaymentRef(e.target.value)}
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+          </section>
+        )}
+
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" className="btn-secondary" onClick={() => navigate(-1)}>Cancel</button>
           <button className="btn-primary" disabled={isLoading || !patientId || selectedDoctorIds.length === 0 || !title.trim()}>
@@ -605,6 +808,41 @@ export function TherapyCreatePage() {
           </button>
         </div>
       </form>
+
+      {createdCaseId && createdInvoiceId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="card max-w-md w-full p-6 space-y-4 shadow-xl">
+            <div className="flex items-start gap-3">
+              <div className="h-10 w-10 rounded-full bg-green-100 text-green-700 flex items-center justify-center shrink-0">
+                <CheckCircle className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Therapy registered</h2>
+                <p className="text-sm text-gray-500 mt-1">
+                  Bill created (Total ₹{totalPrice.toLocaleString('en-IN')} · Paid ₹{paidNow.toLocaleString('en-IN')} · Balance Due ₹{balanceDue.toLocaleString('en-IN')}). Do you want to print the receipt?
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => navigate(`/therapy/${createdCaseId}`)}
+              >
+                Open Therapy Case
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => navigate(`/billing/${createdInvoiceId}/print`)}
+              >
+                <Printer className="w-4 h-4 mr-2" />
+                Yes, print receipt
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

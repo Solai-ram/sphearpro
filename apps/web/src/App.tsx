@@ -77,6 +77,7 @@ import { PlatformLayout } from './pages/platform/PlatformLayout';
 import { PlatformDashboardPage } from './pages/platform/PlatformDashboardPage';
 import { PlatformSubscriptionsPage } from './pages/platform/PlatformSubscriptionsPage';
 import { PlatformSubscriptionDetailPage } from './pages/platform/PlatformSubscriptionDetailPage';
+import { PlatformAuditPage } from './pages/platform/PlatformAuditPage';
 import {
   PlatformPaymentsPage,
   PlatformInvoicesPage,
@@ -109,12 +110,13 @@ function App() {
         <Route path="payments" element={<PlatformPaymentsPage />} />
         <Route path="invoices" element={<PlatformInvoicesPage />} />
         <Route path="webhooks" element={<PlatformWebhooksPage />} />
+        <Route path="audit" element={<PlatformAuditPage />} />
       </Route>
 
       <Route
         path="/billing/:id/print"
         element={
-          <ProtectedRoute pathOverride="/billing">
+          <ProtectedRoute>
             <InvoicePrintPage />
           </ProtectedRoute>
         }

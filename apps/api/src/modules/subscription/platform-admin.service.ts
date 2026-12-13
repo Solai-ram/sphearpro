@@ -788,6 +788,134 @@ export class PlatformAdminService {
     if (!sub) throw new NotFoundException('Subscription not found');
     return sub;
   }
+
+  async listAuditLogs(params: {
+    clinicId?: string;
+    preset?: 'ALL' | 'LOGINS' | 'FAILURES' | 'ADMIN';
+    action?: string;
+    result?: string;
+    search?: string;
+    startDate?: string;
+    endDate?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    const safePage = Math.max(1, params.page || 1);
+    const safeLimit = Math.min(Math.max(1, params.limit || 40), 100);
+    const skip = (safePage - 1) * safeLimit;
+
+    const where: any = {};
+    if (params.clinicId) where.clinicId = params.clinicId;
+    if (params.result) where.result = params.result;
+    if (params.action) where.action = { contains: params.action, mode: 'insensitive' };
+
+    if (params.preset === 'LOGINS') {
+      where.action = {
+        in: ['LOGIN_SUCCESS', 'LOGIN_FAILED', 'LOGOUT', 'TOKEN_REFRESH', 'SUPPORT_LOGIN', 'CLINIC_SIGNUP'],
+      };
+    } else if (params.preset === 'FAILURES') {
+      where.OR = [{ result: 'FAILURE' }, { action: { contains: 'FAIL', mode: 'insensitive' } }];
+    } else if (params.preset === 'ADMIN') {
+      where.action = {
+        in: ['USER_CREATED', 'USER_UPDATED', 'PERMISSION_CHANGED', 'ROLE_UPDATED', 'STAFF_CREATED', 'STAFF_UPDATED', 'WHATSAPP_SESSION_CONNECT_INITIATED'],
+      };
+    }
+
+    if (params.startDate || params.endDate) {
+      where.createdAt = {};
+      if (params.startDate) where.createdAt.gte = new Date(`${params.startDate}T00:00:00`);
+      if (params.endDate) where.createdAt.lte = new Date(`${params.endDate}T23:59:59.999`);
+    }
+
+    if (params.search?.trim()) {
+      const q = params.search.trim();
+      const searchOr = [
+        { action: { contains: q, mode: 'insensitive' } },
+        { entityType: { contains: q, mode: 'insensitive' } },
+        { ipAddress: { contains: q, mode: 'insensitive' } },
+        { actor: { name: { contains: q, mode: 'insensitive' } } },
+        { actor: { email: { contains: q, mode: 'insensitive' } } },
+        { clinic: { name: { contains: q, mode: 'insensitive' } } },
+      ];
+      if (where.OR) {
+        where.AND = [{ OR: where.OR }, { OR: searchOr }];
+        delete where.OR;
+      } else {
+        where.OR = searchOr;
+      }
+    }
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const [rows, total, clinics, loginsToday, failedLoginsToday, activeClinicsRows] = await Promise.all([
+      this.prisma.auditLog.findMany({
+        where,
+        skip,
+        take: safeLimit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          clinic: { select: { id: true, name: true } },
+          actor: { select: { id: true, name: true, email: true, staffType: true } },
+        },
+      }),
+      this.prisma.auditLog.count({ where }),
+      this.prisma.clinic.findMany({
+        orderBy: { name: 'asc' },
+        select: { id: true, name: true },
+      }),
+      this.prisma.auditLog.count({
+        where: {
+          createdAt: { gte: todayStart },
+          action: { in: ['LOGIN_SUCCESS', 'SUPPORT_LOGIN'] },
+        },
+      }),
+      this.prisma.auditLog.count({
+        where: {
+          createdAt: { gte: todayStart },
+          OR: [{ result: 'FAILURE' }, { action: 'LOGIN_FAILED' }],
+        },
+      }),
+      this.prisma.auditLog.findMany({
+        where: { createdAt: { gte: todayStart }, clinicId: { not: null } },
+        distinct: ['clinicId'],
+        select: { clinicId: true },
+      }),
+    ]);
+
+    return {
+      data: rows.map((r: any) => ({
+        id: r.id,
+        clinicId: r.clinicId,
+        clinicName: r.clinic?.name || (r.clinicId ? r.clinicId : 'Platform'),
+        actorId: r.actorId,
+        actorName: r.actor?.name || (r.metadata?.email ? String(r.metadata.email) : r.actorType || 'System'),
+        actorEmail: r.actor?.email || (r.metadata?.email ? String(r.metadata.email) : null),
+        actorRole: r.actor?.staffType || r.actorType || null,
+        action: r.action,
+        entityType: r.entityType,
+        entityId: r.entityId,
+        ipAddress: r.ipAddress,
+        userAgent: r.userAgent,
+        result: r.result,
+        metadata: r.metadata,
+        createdAt: r.createdAt,
+      })),
+      clinics,
+      summary: {
+        totalEvents: total,
+        loginsToday,
+        failedLoginsToday,
+        activeClinicsToday: activeClinicsRows.length,
+      },
+      meta: {
+        page: safePage,
+        limit: safeLimit,
+        total,
+        totalPages: Math.ceil(total / safeLimit),
+      },
+    };
+  }
 }
 
 function formatBytes(bytes: number): string {
