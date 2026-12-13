@@ -60,7 +60,7 @@ export const navigation: readonly NavItem[] = [
       {
         name: 'Service masters',
         href: '/patients/services',
-        roles: ['ADMIN', 'RECEPTIONIST'],
+        roles: ['ADMIN'],
       },
       {
         name: 'OP reports',
@@ -81,28 +81,18 @@ export const navigation: readonly NavItem[] = [
   },
   {
     name: 'Appointments',
-    href: '/appointments',
+    href: '/appointments/day',
     icon: 'appointments',
     roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST'],
     children: [
-      {
-        name: 'Assign Doctors',
-        href: '/appointments',
-        roles: ['ADMIN', 'RECEPTIONIST'],
-      },
-      {
-        name: 'Calendar',
-        href: '/appointments/calendar',
-        roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST'],
-      },
       {
         name: 'Day schedule',
         href: '/appointments/day',
         roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST'],
       },
       {
-        name: 'Slot timings',
-        href: '/appointments/slots',
+        name: 'All appointments',
+        href: '/appointments',
         roles: ['ADMIN', 'RECEPTIONIST'],
       },
     ],
@@ -118,8 +108,8 @@ export const navigation: readonly NavItem[] = [
       { name: 'Therapy registration', href: '/therapy/new', roles: ['ADMIN', 'RECEPTIONIST'] },
       { name: 'Therapy cases', href: '/therapy', roles: ['ADMIN', 'RECEPTIONIST'] },
       { name: 'Group sessions', href: '/therapy/group-sessions', roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST'] },
-      { name: 'Therapy masters', href: '/therapy/packages', roles: ['ADMIN', 'RECEPTIONIST'] },
-      { name: 'SOAP templates', href: '/therapy/soap-templates', roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST'] },
+      { name: 'Therapy masters', href: '/therapy/packages', roles: ['ADMIN'] },
+      { name: 'SOAP templates', href: '/therapy/soap-templates', roles: ['ADMIN'] },
     ],
   },
   {
@@ -133,7 +123,7 @@ export const navigation: readonly NavItem[] = [
       {
         name: 'Audio masters',
         href: '/lab/procedures/new',
-        roles: ['ADMIN', 'RECEPTIONIST'],
+        roles: ['ADMIN'],
       },
     ],
   },
@@ -326,15 +316,21 @@ function extraAllowedPath(path: string, role: AppRole): boolean {
   if (
     path.startsWith('/doctor/sessions/') ||
     path === '/therapy/dashboard' ||
-    path === '/therapy/group-sessions' ||
-    path === '/therapy/soap-templates'
+    path === '/therapy/group-sessions'
   ) {
     return role === 'DOCTOR' || role === 'ADMIN';
+  }
+  if (path === '/therapy/soap-templates' || path === '/appointments/slots') {
+    return role === 'ADMIN';
   }
   if (path === '/setup' || path.startsWith('/setup/')) {
     return role === 'ADMIN';
   }
-  // Billing invoice detail / print
+  // Billing receipt print (accessible to Receptionist after Therapy Registration too)
+  if (/^\/billing\/[^/]+\/print$/.test(path)) {
+    return (['ADMIN', 'BILLING', 'RECEPTIONIST'] as AppRole[]).includes(role);
+  }
+  // Billing invoice detail
   if (path.startsWith('/billing/')) {
     return (['ADMIN', 'BILLING'] as AppRole[]).includes(role);
   }
@@ -369,6 +365,9 @@ export function canAccessPath(
   if (!role) return false;
   if (role === 'ADMIN') return true;
   if (path.startsWith('/dashboard-builder')) return false;
+  if (/^\/billing\/[^/]+\/print$/.test(path)) {
+    return (['ADMIN', 'BILLING', 'RECEPTIONIST'] as AppRole[]).includes(role);
+  }
 
   // Prefer longest / most specific nav href (children before parents).
   type Candidate = { href: string; roles: readonly AppRole[]; permission?: string };

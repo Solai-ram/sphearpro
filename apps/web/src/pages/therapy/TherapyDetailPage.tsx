@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Loader2, AlertCircle, Plus, Mic, Square, Calendar, Clock, Stethoscope } from 'lucide-react';
+import { ArrowLeft, Loader2, AlertCircle, Plus, Mic, Square, Calendar, Clock, Stethoscope, IndianRupee } from 'lucide-react';
 import { therapyApi } from '../../services/therapy';
+import { billingApi } from '../../services/billing';
+import type { Invoice } from '../../types/billing';
 import type { TherapyCase, TherapyPackage, AttendanceStatus, TherapyNote } from '../../types/therapy';
 import { useAuth } from '../../auth/AuthContext';
 import { CaseSoapGoalsPanel } from '../../components/therapy/CaseSoapGoalsPanel';
@@ -47,6 +49,7 @@ export function TherapyDetailPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [therapyCase, setTherapyCase] = useState<TherapyCase | null>(null);
   const [packages, setPackages] = useState<TherapyPackage[]>([]);
+  const [patientInvoices, setPatientInvoices] = useState<Invoice[]>([]);
   const [tab, setTab] = useState<Tab>((searchParams.get('tab') as Tab) || 'sessions');
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -78,6 +81,12 @@ export function TherapyDetailPage() {
         const [data, catalog] = await Promise.all([therapyApi.getCase(id), therapyApi.getPackages()]);
         setTherapyCase(data);
         setPackages(catalog.data);
+        if (data.patientId) {
+          billingApi
+            .getInvoices({ patientId: data.patientId, limit: 20 })
+            .then((invRes) => setPatientInvoices(invRes.data || []))
+            .catch(() => setPatientInvoices([]));
+        }
         const pendingId = searchParams.get('sessionId')
           || data.pendingDoctorNotes?.[0]?.sessionId
           || '';
@@ -251,6 +260,53 @@ export function TherapyDetailPage() {
       {error && <div className="p-4 rounded-lg bg-red-50 text-red-700 flex gap-2"><AlertCircle className="w-5 h-5 shrink-0" />{error}</div>}
       {message && <div className="p-4 rounded-lg bg-emerald-50 text-emerald-800 text-sm">{message}</div>}
 
+      {patientInvoices.length > 0 && (() => {
+        const pkgIds = new Set((therapyCase.packages || []).map((p) => p.id));
+        const relevant = patientInvoices.filter((inv) =>
+          (inv.items || []).some((it) => it.billableType === 'THERAPY_PACKAGE' && it.referenceId && pkgIds.has(it.referenceId)),
+        );
+        const list = relevant.length > 0 ? relevant : patientInvoices;
+        const totalBilled = list.reduce((s, inv) => s + Number(inv.grandTotal || 0), 0);
+        const totalPaid = list.reduce((s, inv) => s + Number(inv.paidAmount || 0), 0);
+        const totalDue = list.reduce((s, inv) => s + Number(inv.outstanding ?? Math.max(0, Number(inv.grandTotal || 0) - Number(inv.paidAmount || 0))), 0);
+        const dueInvoice = list.find((inv) => Number(inv.outstanding ?? Math.max(0, Number(inv.grandTotal || 0) - Number(inv.paidAmount || 0))) > 0) || list[0];
+
+        return (
+          <div className={`card p-3.5 flex flex-wrap items-center justify-between gap-3 ${totalDue > 0 ? 'border-amber-200 bg-amber-50/40' : 'border-emerald-200 bg-emerald-50/40'}`}>
+            <div className="flex flex-wrap items-center gap-4 text-sm">
+              <span className="font-semibold text-gray-900 flex items-center gap-1.5">
+                <IndianRupee className="w-4 h-4 text-emerald-600" />
+                Therapy Billing
+              </span>
+              <span className="text-gray-600">Total: <strong className="text-gray-900">₹{totalBilled.toLocaleString('en-IN')}</strong></span>
+              <span className="text-gray-600">Paid: <strong className="text-emerald-700">₹{totalPaid.toLocaleString('en-IN')}</strong></span>
+              <span className="text-gray-600">
+                Balance Due:{' '}
+                <strong className={totalDue > 0 ? 'text-amber-700' : 'text-emerald-700'}>
+                  ₹{totalDue.toLocaleString('en-IN')}
+                </strong>
+              </span>
+            </div>
+            {dueInvoice && (
+              <div className="flex items-center gap-2">
+                <Link
+                  to={`/billing/${dueInvoice.id}/print`}
+                  className="btn-secondary text-xs py-1.5 px-3"
+                >
+                  Print Receipt
+                </Link>
+                <Link
+                  to={`/billing/${dueInvoice.id}`}
+                  className={totalDue > 0 ? 'btn-primary text-xs py-1.5 px-3' : 'btn-secondary text-xs py-1.5 px-3'}
+                >
+                  {totalDue > 0 ? 'Collect Balance' : 'View Invoice'}
+                </Link>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
       {(() => {
         const daySlotsList: string[] = therapyCase.daySlots || (
           Array.isArray(therapyCase.goals)
@@ -374,7 +430,9 @@ export function TherapyDetailPage() {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {(therapyCase.sessions || []).map((s) => (
+              {[...(therapyCase.sessions || [])]
+                .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())
+                .map((s) => (
                 <tr key={s.id}>
                   <td className="px-4 py-3 text-sm">{formatDate(s.scheduledAt)}</td>
                   <td className="px-4 py-3 text-sm">{s.doctor ? doctorLabel(s.doctor.name) : '—'}</td>

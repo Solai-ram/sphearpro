@@ -106,7 +106,7 @@ export function DashboardBuilderPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="space-y-6 w-full max-w-4xl mx-auto">
       <div>
         <h1 className="text-2xl font-bold">Dashboard builder</h1>
         <p className="text-gray-500">Drag to reorder widgets and hide ones you do not need. This layout is saved for your user.</p>

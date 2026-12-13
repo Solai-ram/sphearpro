@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, CalendarPlus, Loader2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CalendarPlus, Check, Loader2, Save } from 'lucide-react';
 import { appointmentsApi, type AvailableSlot } from '../../services/appointments';
 import type { TherapySession } from '../../types/therapy';
 
@@ -23,28 +23,34 @@ function doctorLabel(doctor: { name: string }) {
   return `Dr. ${doctor.name.replace(/^Dr\.?\s*/i, '')}`;
 }
 
+type DraftAssignment = { doctorId: string; scheduledAt: string; startTime: string };
+
 function SessionAssignment({
   session,
   indexOnDay,
   doctors,
+  draft,
+  bookedTimesOnDay,
   saving,
-  onAssigned,
+  onSelectDraft,
   onError,
 }: {
   session: TherapySession;
   indexOnDay: number;
   doctors: Doctor[];
+  draft?: DraftAssignment;
+  bookedTimesOnDay: Set<string>;
   saving: boolean;
-  onAssigned: (session: TherapySession) => void;
+  onSelectDraft: (sessionId: string, next: DraftAssignment) => void;
   onError: (message: string) => void;
 }) {
-  const [doctorId, setDoctorId] = useState(session.doctorId || '');
+  const [doctorId, setDoctorId] = useState(draft?.doctorId ?? session.doctorId ?? '');
   const [slots, setSlots] = useState<AvailableSlot[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
 
   useEffect(() => {
-    setDoctorId(session.doctorId || '');
-  }, [session.doctorId]);
+    setDoctorId(draft?.doctorId ?? session.doctorId ?? '');
+  }, [draft?.doctorId, session.doctorId]);
 
   useEffect(() => {
     if (!doctorId) {
@@ -66,27 +72,18 @@ function SessionAssignment({
     return () => { active = false; };
   }, [doctorId, session.id, session.scheduledAt]);
 
-  const assign = async (slot: AvailableSlot) => {
-    try {
-      const updated = await appointmentsApi.assignDoctor(
-        session.id,
-        doctorId,
-        new Date(slot.scheduledAt).toISOString(),
-      );
-      onAssigned(updated);
-    } catch (error) {
-      onError(error instanceof Error ? error.message : 'Failed to assign doctor');
-    }
-  };
-
-  const currentStart = `${String(new Date(session.scheduledAt).getHours()).padStart(2, '0')}:${String(new Date(session.scheduledAt).getMinutes()).padStart(2, '0')}`;
+  const savedStart = `${String(new Date(session.scheduledAt).getHours()).padStart(2, '0')}:${String(new Date(session.scheduledAt).getMinutes()).padStart(2, '0')}`;
+  const activeStart = draft?.startTime ?? savedStart;
+  const activeDoctorId = draft?.doctorId ?? session.doctorId ?? '';
+  const hasUnsaved = Boolean(draft && (draft.doctorId !== (session.doctorId || '') || draft.startTime !== savedStart));
 
   return (
     <div className="rounded-lg border border-gray-200 bg-white p-3 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
-            Session {indexOnDay} · {formatTime(session.scheduledAt)}
+          <p className="text-xs font-semibold uppercase tracking-wide text-blue-700 flex items-center gap-2">
+            Session {indexOnDay} · {formatTime(draft?.scheduledAt || session.scheduledAt)}
+            {hasUnsaved && <span className="badge-warning text-[10px]">Unsaved</span>}
           </p>
           <Link to={`/therapy/${session.therapyCaseId}`} className="text-sm text-gray-700 hover:text-blue-600 hover:underline">
             {session.therapyCase?.title || 'Therapy case'}
@@ -99,7 +96,15 @@ function SessionAssignment({
           className="input w-full sm:w-56"
           value={doctorId}
           disabled={saving}
-          onChange={(event) => setDoctorId(event.target.value)}
+          onChange={(event) => {
+            const nextDoc = event.target.value;
+            setDoctorId(nextDoc);
+            onSelectDraft(session.id, {
+              doctorId: nextDoc,
+              scheduledAt: draft?.scheduledAt ?? session.scheduledAt,
+              startTime: activeStart,
+            });
+          }}
         >
           <option value="">Select doctor</option>
           {doctors.map((doctor) => (
@@ -116,14 +121,28 @@ function SessionAssignment({
           ) : slots.length ? (
             <div className="flex flex-wrap gap-2">
               {slots.map((slot) => {
-                const selected = slot.startTime === currentStart && session.doctorId === doctorId;
+                const selected = slot.startTime === activeStart && activeDoctorId === doctorId;
+                const takenByOtherSession = !selected && bookedTimesOnDay.has(slot.startTime);
                 return (
                   <button
                     key={slot.templateId}
                     type="button"
-                    className={`${selected ? 'badge-success ring-2 ring-emerald-300' : 'badge-info'} cursor-pointer hover:ring-2 hover:ring-blue-200`}
-                    disabled={saving}
-                    onClick={() => assign(slot)}
+                    title={takenByOtherSession ? 'Already booked in another session for this patient' : undefined}
+                    className={
+                      selected
+                        ? 'badge-success ring-2 ring-emerald-300 cursor-pointer'
+                        : takenByOtherSession
+                          ? 'badge-gray opacity-50 cursor-not-allowed line-through'
+                          : 'badge-info cursor-pointer hover:ring-2 hover:ring-blue-200'
+                    }
+                    disabled={saving || takenByOtherSession}
+                    onClick={() =>
+                      onSelectDraft(session.id, {
+                        doctorId,
+                        scheduledAt: new Date(slot.scheduledAt).toISOString(),
+                        startTime: slot.startTime,
+                      })
+                    }
                   >
                     {slot.label || `${slot.startTime}–${slot.endTime}`}
                   </button>
@@ -154,7 +173,56 @@ export function AssignDoctorPage() {
   const [addSlots, setAddSlots] = useState<AvailableSlot[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingDay, setSavingDay] = useState<string | null>(null);
+  const [pendingDrafts, setPendingDrafts] = useState<Record<string, DraftAssignment>>({});
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const handleSelectDraft = (sessionId: string, next: DraftAssignment) => {
+    setSavedMessage(null);
+    setPendingDrafts((prev) => ({ ...prev, [sessionId]: next }));
+  };
+
+  const saveDayAllocations = async (day: string, daySessions: TherapySession[]) => {
+    const toSave = daySessions
+      .map((s) => ({ session: s, draft: pendingDrafts[s.id] }))
+      .filter((item): item is { session: TherapySession; draft: DraftAssignment } =>
+        Boolean(item.draft && item.draft.doctorId),
+      );
+    if (toSave.length === 0) {
+      setError('Select a doctor and time slot before saving.');
+      return;
+    }
+    setSavingDay(day);
+    setError(null);
+    setSavedMessage(null);
+    try {
+      const updatedMap = new Map<string, TherapySession>();
+      for (const { session, draft } of toSave) {
+        const updated = await appointmentsApi.assignDoctor(
+          session.id,
+          draft.doctorId,
+          draft.scheduledAt,
+        );
+        updatedMap.set(updated.id, updated);
+      }
+      setSessions((current) =>
+        current
+          .map((row) => updatedMap.get(row.id) ?? row)
+          .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime()),
+      );
+      setPendingDrafts((prev) => {
+        const next = { ...prev };
+        for (const { session } of toSave) delete next[session.id];
+        return next;
+      });
+      setSavedMessage(`Saved ${toSave.length} slot assignment${toSave.length > 1 ? 's' : ''} for ${formatDate(`${day}T12:00:00`)}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save slot assignments');
+    } finally {
+      setSavingDay(null);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -223,10 +291,6 @@ export function AssignDoctorPage() {
       .then((result) => setAddSlots(result.slots))
       .catch((loadError) => setError(loadError instanceof Error ? loadError.message : 'Failed to load available slots'));
   }, [addDoctorId, addDate]);
-
-  const updateSession = (updated: TherapySession) => {
-    setSessions((current) => current.map((session) => (session.id === updated.id ? updated : session)));
-  };
 
   const openAddSlot = (preferDate?: string) => {
     const date = preferDate || (sessions[0] ? ymd(sessions[0].scheduledAt) : ymd(new Date()));
@@ -319,6 +383,11 @@ export function AssignDoctorPage() {
           <AlertCircle className="w-5 h-5 shrink-0" /> {error}
         </div>
       )}
+      {savedMessage && (
+        <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center gap-2 text-sm">
+          <Check className="w-4 h-4 shrink-0" /> {savedMessage}
+        </div>
+      )}
 
       {loading ? (
         <div className="card p-12 flex justify-center">
@@ -362,16 +431,34 @@ export function AssignDoctorPage() {
                 <div>
                   <p className="label">Available slots for selected doctor</p>
                   <div className="flex flex-wrap gap-2">
-                    {addSlots.map((slot) => (
-                      <button
-                        key={slot.templateId}
-                        type="button"
-                        className={addTime === slot.startTime ? 'badge-success cursor-pointer' : 'badge-info cursor-pointer'}
-                        onClick={() => setAddTime(slot.startTime)}
-                      >
-                        {slot.label}
-                      </button>
-                    ))}
+                    {addSlots.map((slot) => {
+                      const alreadyBooked = sessions.some((s) => {
+                        if (s.status === 'CANCELLED') return false;
+                        const d = new Date(s.scheduledAt);
+                        return (
+                          ymd(d) === addDate &&
+                          `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` === slot.startTime
+                        );
+                      });
+                      return (
+                        <button
+                          key={slot.templateId}
+                          type="button"
+                          disabled={alreadyBooked}
+                          title={alreadyBooked ? 'Already booked for this patient on this day' : undefined}
+                          className={
+                            alreadyBooked
+                              ? 'badge-gray opacity-50 cursor-not-allowed line-through'
+                              : addTime === slot.startTime
+                                ? 'badge-success cursor-pointer'
+                                : 'badge-info cursor-pointer'
+                          }
+                          onClick={() => setAddTime(slot.startTime)}
+                        >
+                          {slot.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -385,7 +472,9 @@ export function AssignDoctorPage() {
           )}
 
           <div className="space-y-5">
-            {sessionsByDay.map(([day, daySessions]) => (
+            {sessionsByDay.map(([day, daySessions]) => {
+              const unsavedCount = daySessions.filter((s) => Boolean(pendingDrafts[s.id])).length;
+              return (
               <div key={day} className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-gray-800">
@@ -395,25 +484,61 @@ export function AssignDoctorPage() {
                       {daySessions.length > 1 ? ' · multiple doctors OK' : ''}
                     </span>
                   </h3>
-                  <button type="button" className="text-sm font-medium text-blue-600 hover:underline" onClick={() => openAddSlot(day)}>
-                    + Another session this day
-                  </button>
+                  <div className="flex items-center gap-3">
+                    <button type="button" className="text-sm font-medium text-blue-600 hover:underline" onClick={() => openAddSlot(day)}>
+                      + Another session this day
+                    </button>
+                    <Link
+                      to={`/appointments/day?date=${day}`}
+                      className="btn-secondary text-xs py-1 px-2.5"
+                    >
+                      Day Schedule
+                    </Link>
+                    <button
+                      type="button"
+                      disabled={savingDay === day || unsavedCount === 0}
+                      onClick={() => saveDayAllocations(day, daySessions)}
+                      className="btn-primary text-xs py-1 px-3 disabled:opacity-50"
+                    >
+                      {savingDay === day ? (
+                        <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                      ) : (
+                        <Save className="w-3.5 h-3.5 mr-1.5" />
+                      )}
+                      {unsavedCount > 0 ? `Save (${unsavedCount})` : 'Saved'}
+                    </button>
+                  </div>
                 </div>
                 <div className="space-y-2">
-                  {daySessions.map((session, index) => (
-                    <SessionAssignment
-                      key={session.id}
-                      session={session}
-                      indexOnDay={index + 1}
-                      doctors={doctors}
-                      saving={saving}
-                      onAssigned={updateSession}
-                      onError={setError}
-                    />
-                  ))}
+                  {daySessions.map((session, index) => {
+                    const bookedTimesOnDay = new Set(
+                      daySessions
+                        .filter((other) => other.id !== session.id && other.status !== 'CANCELLED')
+                        .map((other) => {
+                          const otherDraft = pendingDrafts[other.id];
+                          if (otherDraft) return otherDraft.startTime;
+                          const d = new Date(other.scheduledAt);
+                          return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+                        }),
+                    );
+                    return (
+                      <SessionAssignment
+                        key={session.id}
+                        session={session}
+                        indexOnDay={index + 1}
+                        doctors={doctors}
+                        draft={pendingDrafts[session.id]}
+                        bookedTimesOnDay={bookedTimesOnDay}
+                        saving={saving || savingDay === day}
+                        onSelectDraft={handleSelectDraft}
+                        onError={setError}
+                      />
+                    );
+                  })}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

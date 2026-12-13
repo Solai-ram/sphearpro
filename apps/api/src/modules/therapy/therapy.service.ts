@@ -422,7 +422,18 @@ export class TherapyService {
   async assignPackage(
     therapyCaseId: string,
     clinicId: string,
-    data: { packageId: string; startDate?: Date | string; createdBy?: string; doctorIds?: string[] },
+    data: {
+      packageId: string;
+      startDate?: Date | string;
+      createdBy?: string;
+      doctorIds?: string[];
+      skipInvoice?: boolean;
+      payment?: {
+        amount: number;
+        method: 'CASH' | 'CARD' | 'UPI' | 'NET_BANKING' | 'OTHER';
+        reference?: string;
+      };
+    },
   ) {
     const therapyCase = await this.prisma.therapyCase.findFirst({
       where: { id: therapyCaseId, clinicId },
@@ -494,24 +505,37 @@ export class TherapyService {
       metadata: { therapyCaseId, patientPackageId: patientPackage.id },
     });
 
-    try {
-      await this.billingService.createInvoice({
-        clinicId,
-        patientId: therapyCase.patientId,
-        notes: `Therapy package: ${catalog.name}`,
-        createdBy: data.createdBy,
-        items: [
-          {
-            billableType: 'THERAPY_PACKAGE',
-            referenceId: patientPackage.id,
-            description: catalog.name,
-            quantity: 1,
-            unitPrice: Number(catalog.price),
-          },
-        ],
-      });
-    } catch (error) {
-      console.error('Failed to invoice assigned therapy package:', error);
+    let createdInvoice: any = null;
+    if (!data.skipInvoice) {
+      try {
+        const payAmount = Number(data.payment?.amount || 0);
+        createdInvoice = await this.billingService.createInvoice({
+          clinicId,
+          patientId: therapyCase.patientId,
+          notes: `Therapy package: ${catalog.name}`,
+          createdBy: data.createdBy,
+          items: [
+            {
+              billableType: 'THERAPY_PACKAGE',
+              referenceId: patientPackage.id,
+              description: catalog.name,
+              quantity: 1,
+              unitPrice: Number(catalog.price),
+            },
+          ],
+          ...(payAmount > 0 && data.payment
+            ? {
+                payment: {
+                  amount: payAmount,
+                  method: data.payment.method,
+                  reference: data.payment.reference,
+                },
+              }
+            : {}),
+        });
+      } catch (error) {
+        console.error('Failed to invoice assigned therapy package:', error);
+      }
     }
 
     this.communicationService.queueTherapySessions(sessions.map((s: { id: string }) => s.id)).catch((error) => {
@@ -522,7 +546,78 @@ export class TherapyService {
       ...withRemaining(patientPackage),
       sessionsGenerated: sessions.length,
       sessions,
+      invoice: createdInvoice,
+      catalogName: catalog.name,
+      catalogPrice: Number(catalog.price),
     };
+  }
+
+  async assignPackagesBulk(
+    therapyCaseId: string,
+    clinicId: string,
+    data: {
+      packageIds: string[];
+      startDate?: Date | string;
+      createdBy?: string;
+      doctorIds?: string[];
+      payment?: {
+        amount: number;
+        method: 'CASH' | 'CARD' | 'UPI' | 'NET_BANKING' | 'OTHER';
+        reference?: string;
+      };
+    },
+  ) {
+    if (!data.packageIds?.length) {
+      throw new BadRequestException('At least one packageId is required');
+    }
+    const therapyCase = await this.prisma.therapyCase.findFirst({
+      where: { id: therapyCaseId, clinicId },
+      select: { id: true, patientId: true },
+    });
+    if (!therapyCase) throw new NotFoundException('Therapy case not found');
+
+    const assigned: any[] = [];
+    for (const packageId of data.packageIds) {
+      const pkg = await this.assignPackage(therapyCaseId, clinicId, {
+        packageId,
+        startDate: data.startDate,
+        createdBy: data.createdBy,
+        doctorIds: data.doctorIds,
+        skipInvoice: true,
+      });
+      assigned.push(pkg);
+    }
+
+    let createdInvoice: any = null;
+    try {
+      const payAmount = Number(data.payment?.amount || 0);
+      createdInvoice = await this.billingService.createInvoice({
+        clinicId,
+        patientId: therapyCase.patientId,
+        notes: `Therapy packages: ${assigned.map((p) => p.catalogName).join(', ')}`,
+        createdBy: data.createdBy,
+        items: assigned.map((p) => ({
+          billableType: 'THERAPY_PACKAGE' as const,
+          referenceId: p.id,
+          description: p.catalogName,
+          quantity: 1,
+          unitPrice: Number(p.catalogPrice),
+        })),
+        ...(payAmount > 0 && data.payment
+          ? {
+              payment: {
+                amount: payAmount,
+                method: data.payment.method,
+                reference: data.payment.reference,
+              },
+            }
+          : {}),
+      });
+    } catch (error) {
+      console.error('Failed to create consolidated therapy invoice:', error);
+    }
+
+    return { packages: assigned, invoice: createdInvoice };
   }
 
   async listPatientPackages(patientId: string, clinicId: string) {
@@ -1552,7 +1647,7 @@ export class TherapyService {
         include: { package: { include: { therapyType: true } } },
       },
       sessions: {
-        orderBy: { scheduledAt: 'desc' },
+        orderBy: { scheduledAt: 'asc' },
         take: 50,
         include: {
           attendance: true,

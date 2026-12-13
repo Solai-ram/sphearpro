@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type DragEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertCircle, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { AlertCircle, ChevronLeft, ChevronRight, Loader2, Plus, Search, Trash2, X, Calendar, Settings2 } from 'lucide-react';
 import { appointmentsApi, type DayBoard, type SlotTemplate } from '../../services/appointments';
-import type { TherapySession } from '../../types/therapy';
+import { therapyApi } from '../../services/therapy';
+import { useAuth } from '../../auth/AuthContext';
+import type { TherapyCase, TherapySession } from '../../types/therapy';
 
 const CARD_COLORS = [
   'bg-blue-50 border-blue-200 text-blue-950',
@@ -62,17 +64,20 @@ function SessionCard({
   duration,
   onOpen,
   compact = false,
+  canEdit = true,
 }: {
   session: TherapySession;
   duration: number;
   onOpen: () => void;
   compact?: boolean;
+  canEdit?: boolean;
 }) {
   return (
     <button
       type="button"
-      draggable
+      draggable={canEdit}
       onDragStart={(event) => {
+        if (!canEdit) return;
         event.dataTransfer.setData('text/session-id', session.id);
         event.dataTransfer.effectAllowed = 'move';
       }}
@@ -82,7 +87,7 @@ function SessionCard({
         `${sessionTime(session)} · ${duration}m`,
         session.therapyCase?.title || 'Therapy',
       ].join('\n')}
-      className={`w-full h-full rounded-md border text-left cursor-grab active:cursor-grabbing overflow-hidden ${
+      className={`w-full h-full rounded-md border text-left ${canEdit ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} overflow-hidden ${
         compact ? 'px-1.5 py-1' : 'p-2'
       } ${colorFor(session.therapyCaseId)}`}
     >
@@ -101,6 +106,8 @@ function SessionCard({
 
 export function AppointmentDaySchedulerPage() {
   const navigate = useNavigate();
+  const { hasRole, hasPermission } = useAuth();
+  const canEditSchedule = hasRole('ADMIN', 'RECEPTIONIST') || hasPermission('therapy.session.create');
   const [searchParams, setSearchParams] = useSearchParams();
   const date = searchParams.get('date') || todayKey();
   const [board, setBoard] = useState<DayBoard | null>(null);
@@ -108,6 +115,73 @@ export function AppointmentDaySchedulerPage() {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Assign Patient Slots modal state
+  const [showAssignModal, setShowAssignModal] = useState(false);
+  const [caseQuery, setCaseQuery] = useState('');
+  const [caseResults, setCaseResults] = useState<TherapyCase[]>([]);
+  const [searchingCases, setSearchingCases] = useState(false);
+  const [selectedCase, setSelectedCase] = useState<TherapyCase | null>(null);
+  const [slotRows, setSlotRows] = useState<Array<{ startTime: string; doctorId: string }>>([]);
+  const [assigningSlots, setAssigningSlots] = useState(false);
+  const [assignError, setAssignError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!showAssignModal) return;
+    const timer = setTimeout(async () => {
+      setSearchingCases(true);
+      try {
+        const res = await therapyApi.getCases({
+          status: 'ACTIVE',
+          search: caseQuery.trim() || undefined,
+          limit: 20,
+        });
+        setCaseResults(res.data || []);
+      } catch {
+        setCaseResults([]);
+      } finally {
+        setSearchingCases(false);
+      }
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [showAssignModal, caseQuery]);
+
+  const openAssignModal = (prefillDoctorId?: string, prefillStartTime?: string) => {
+    const defaultTime = prefillStartTime || slots[0]?.startTime || '09:00';
+    const defaultDoc = prefillDoctorId || board?.doctors[0]?.id || '';
+    setSelectedCase(null);
+    setCaseQuery('');
+    setAssignError(null);
+    setSlotRows([{ startTime: defaultTime, doctorId: defaultDoc }]);
+    setShowAssignModal(true);
+  };
+
+  const handleAssignSlots = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCase || slotRows.length === 0) return;
+    const validRows = slotRows.filter((r) => r.startTime && r.doctorId);
+    if (validRows.length === 0) {
+      setAssignError('Select at least one time slot and doctor.');
+      return;
+    }
+    setAssigningSlots(true);
+    setAssignError(null);
+    try {
+      for (const row of validRows) {
+        const scheduledAt = new Date(`${date}T${row.startTime}:00`).toISOString();
+        await appointmentsApi.addSlot(selectedCase.id, {
+          scheduledAt,
+          doctorId: row.doctorId,
+        });
+      }
+      setShowAssignModal(false);
+      await load();
+    } catch (err) {
+      setAssignError(err instanceof Error ? err.message : 'Failed to assign slots');
+    } finally {
+      setAssigningSlots(false);
+    }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -201,7 +275,33 @@ export function AppointmentDaySchedulerPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="page-title">Day schedule</h1>
-          <p className="page-subtitle">Same patient can appear under several doctors on one day — drag to reassign by availability</p>
+          <p className="page-subtitle">
+            {canEditSchedule
+              ? 'Assign therapy patients to doctors by time slot — drag cards to reassign'
+              : 'View daily doctor schedule (read-only)'}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to="/appointments/calendar" className="btn-secondary text-xs py-1.5 px-3">
+            <Calendar className="w-3.5 h-3.5 mr-1.5" />
+            Calendar
+          </Link>
+          {hasRole('ADMIN') && (
+            <Link to="/appointments/slots" className="btn-secondary text-xs py-1.5 px-3">
+              <Settings2 className="w-3.5 h-3.5 mr-1.5" />
+              Slot timings
+            </Link>
+          )}
+          {canEditSchedule && (
+            <button
+              type="button"
+              onClick={() => openAssignModal()}
+              className="btn-primary text-xs py-1.5 px-3"
+            >
+              <Plus className="w-3.5 h-3.5 mr-1.5" />
+              Assign Patient Slots
+            </button>
+          )}
         </div>
       </div>
 
@@ -250,7 +350,8 @@ export function AppointmentDaySchedulerPage() {
                       <SessionCard
                         session={session}
                         duration={slot ? minutes(slot.endTime) - minutes(slot.startTime) : 45}
-                        onOpen={() => navigate(`/appointments/${session.id}`)}
+                        canEdit={canEditSchedule}
+                        onOpen={() => navigate(canEditSchedule ? `/appointments/${session.id}` : `/doctor/sessions/${session.id}`)}
                       />
                     </div>
                   );
@@ -299,20 +400,25 @@ export function AppointmentDaySchedulerPage() {
                     return (
                       <div
                         key={`${slot.id}-${doctor.id}`}
-                        className="h-[4.25rem] min-w-0 border-b border-r p-1 bg-white hover:bg-blue-50/30"
+                        className="h-[4.25rem] min-w-0 border-b border-r p-1 bg-white hover:bg-blue-50/30 group relative"
                         onDragOver={(event) => {
+                          if (!canEditSchedule) return;
                           event.preventDefault();
                           event.dataTransfer.dropEffect = 'move';
                         }}
-                        onDrop={(event) => dropSession(event, doctor.id, slot)}
+                        onDrop={(event) => {
+                          if (!canEditSchedule) return;
+                          dropSession(event, doctor.id, slot);
+                        }}
                       >
-                        {primary && (
+                        {primary ? (
                           <div className="h-full min-h-0 relative">
                             <SessionCard
                               session={primary}
                               duration={minutes(slot.endTime) - minutes(slot.startTime)}
                               compact
-                              onOpen={() => navigate(`/appointments/${primary.id}`)}
+                              canEdit={canEditSchedule}
+                              onOpen={() => navigate(canEditSchedule ? `/appointments/${primary.id}` : `/doctor/sessions/${primary.id}`)}
                             />
                             {clashCount > 1 && (
                               <span
@@ -323,7 +429,16 @@ export function AppointmentDaySchedulerPage() {
                               </span>
                             )}
                           </div>
-                        )}
+                        ) : canEditSchedule ? (
+                          <button
+                            type="button"
+                            onClick={() => openAssignModal(doctor.id, slot.startTime)}
+                            title={`Assign patient to ${doctor.name} at ${slot.startTime}`}
+                            className="w-full h-full flex items-center justify-center opacity-0 group-hover:opacity-100 text-blue-500 hover:bg-blue-50/60 rounded transition-opacity"
+                          >
+                            <Plus className="w-4 h-4" />
+                          </button>
+                        ) : null}
                       </div>
                     );
                   }),
@@ -332,6 +447,172 @@ export function AppointmentDaySchedulerPage() {
             </div>
           </section>
         </>
+      )}
+
+      {showAssignModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <form onSubmit={handleAssignSlots} className="card max-w-lg w-full p-5 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-semibold text-gray-900">Assign Patient Slots</h2>
+                <p className="text-xs text-gray-500">{dateLabel}</p>
+              </div>
+              <button type="button" onClick={() => setShowAssignModal(false)} className="text-gray-400 hover:text-gray-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {assignError && (
+              <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" /> {assignError}
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1">1. Select Therapy Patient *</label>
+              {selectedCase ? (
+                <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-sm">
+                  <div>
+                    <span className="font-semibold text-emerald-900">{selectedCase.patient?.name}</span>
+                    <span className="text-xs text-emerald-700 ml-2">({selectedCase.title})</span>
+                  </div>
+                  <button type="button" onClick={() => setSelectedCase(null)} className="text-xs text-blue-600 font-medium">
+                    Change
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <input
+                      className="input pl-9 text-xs py-2"
+                      placeholder="Search active therapy patient or case..."
+                      value={caseQuery}
+                      onChange={(e) => setCaseQuery(e.target.value)}
+                    />
+                  </div>
+                  <div className="border rounded-lg max-h-36 overflow-y-auto divide-y bg-white">
+                    {searchingCases ? (
+                      <div className="p-3 text-center text-xs text-gray-500">Loading patients...</div>
+                    ) : caseResults.length === 0 ? (
+                      <div className="p-3 text-center text-xs text-gray-500">No active therapy cases found.</div>
+                    ) : (
+                      caseResults.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => setSelectedCase(c)}
+                          className="w-full text-left px-3 py-2 hover:bg-blue-50/60 flex items-center justify-between text-xs"
+                        >
+                          <span className="font-medium text-gray-900">
+                            {c.patient?.name || 'Patient'}{' '}
+                            <span className="text-gray-400 font-mono">({c.patient?.patientNumber})</span>
+                          </span>
+                          <span className="text-gray-500 truncate max-w-[180px]">{c.title}</span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-medium text-gray-700">2. Assign Time Slots &amp; Doctors *</label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSlotRows((prev) => [
+                      ...prev,
+                      {
+                        startTime: slots[prev.length % Math.max(slots.length, 1)]?.startTime || '10:00',
+                        doctorId: board?.doctors[prev.length % Math.max(board.doctors.length, 1)]?.id || '',
+                      },
+                    ])
+                  }
+                  className="text-xs font-medium text-blue-600 hover:text-blue-700 flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add another slot
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                {slotRows.map((row, idx) => {
+                  const takenTimes = new Set(
+                    slotRows
+                      .filter((_, i) => i !== idx)
+                      .map((r) => r.startTime)
+                      .concat(
+                        selectedCase
+                          ? sessions
+                              .filter((s) => s.therapyCaseId === selectedCase.id && s.status !== 'CANCELLED')
+                              .map((s) => sessionTime(s))
+                          : [],
+                      ),
+                  );
+                  return (
+                  <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                    <select
+                      className="input text-xs py-1.5 col-span-5"
+                      value={row.startTime}
+                      onChange={(e) =>
+                        setSlotRows((prev) =>
+                          prev.map((r, i) => (i === idx ? { ...r, startTime: e.target.value } : r)),
+                        )
+                      }
+                    >
+                      {slots.map((s) => (
+                        <option key={s.id} value={s.startTime} disabled={takenTimes.has(s.startTime)}>
+                          {s.label || `${s.startTime}–${s.endTime}`}{takenTimes.has(s.startTime) ? ' (Booked)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      className="input text-xs py-1.5 col-span-6"
+                      value={row.doctorId}
+                      onChange={(e) =>
+                        setSlotRows((prev) =>
+                          prev.map((r, i) => (i === idx ? { ...r, doctorId: e.target.value } : r)),
+                        )
+                      }
+                    >
+                      <option value="">Select doctor...</option>
+                      {(board?.doctors || []).map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={slotRows.length <= 1}
+                      onClick={() => setSlotRows((prev) => prev.filter((_, i) => i !== idx))}
+                      className="col-span-1 p-1.5 text-gray-400 hover:text-red-600 disabled:opacity-30"
+                      title="Remove slot"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t">
+              <button type="button" className="btn-secondary text-xs" onClick={() => setShowAssignModal(false)}>
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={assigningSlots || !selectedCase}
+                className="btn-primary text-xs"
+              >
+                {assigningSlots ? 'Assigning...' : `Save & Assign ${slotRows.length} Slot${slotRows.length > 1 ? 's' : ''}`}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   );

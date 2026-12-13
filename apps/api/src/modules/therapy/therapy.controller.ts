@@ -484,10 +484,42 @@ export class TherapyController {
   @ApiOperation({ summary: 'Assign catalog package and generate sessions' })
   async assignPackage(
     @Param('id') id: string,
-    @Body() body: { packageId: string; startDate?: string; doctorIds?: string[] },
+    @Body() body: {
+      packageId: string;
+      startDate?: string;
+      doctorIds?: string[];
+      payment?: {
+        amount: number;
+        method: 'CASH' | 'CARD' | 'UPI' | 'NET_BANKING' | 'OTHER';
+        reference?: string;
+      };
+    },
     @CurrentUser() user: { sub?: string; clinicId?: string },
   ) {
     return this.therapyService.assignPackage(id, requireClinicId(user), {
+      ...body,
+      createdBy: user.sub,
+    });
+  }
+
+  @Post('cases/:id/packages/bulk')
+  @Authenticated('therapy.package.assign')
+  @ApiOperation({ summary: 'Assign multiple catalog packages with one consolidated invoice' })
+  async assignPackagesBulk(
+    @Param('id') id: string,
+    @Body() body: {
+      packageIds: string[];
+      startDate?: string;
+      doctorIds?: string[];
+      payment?: {
+        amount: number;
+        method: 'CASH' | 'CARD' | 'UPI' | 'NET_BANKING' | 'OTHER';
+        reference?: string;
+      };
+    },
+    @CurrentUser() user: { sub?: string; clinicId?: string },
+  ) {
+    return this.therapyService.assignPackagesBulk(id, requireClinicId(user), {
       ...body,
       createdBy: user.sub,
     });

@@ -59,6 +59,7 @@ describe('rbac', () => {
     it('lets receptionist open front-desk paths', () => {
       expect(canAccessPath('/appointments/day', [], 'RECEPTIONIST')).toBe(true);
       expect(canAccessPath('/patients/new', [], 'RECEPTIONIST')).toBe(true);
+      expect(canAccessPath('/billing/inv_1/print', [], 'RECEPTIONIST')).toBe(true);
       expect(canAccessPath('/billing', [], 'RECEPTIONIST')).toBe(false);
       expect(canAccessPath('/inventory', [], 'RECEPTIONIST')).toBe(false);
     });

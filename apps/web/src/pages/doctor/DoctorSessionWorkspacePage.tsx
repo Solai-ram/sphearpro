@@ -137,7 +137,7 @@ export function DoctorSessionWorkspacePage() {
 
   if (!workspace) {
     return (
-      <div className="space-y-3 max-w-3xl">
+      <div className="space-y-3 w-full max-w-5xl mx-auto">
         <Link to="/doctor/sessions" className="text-sm text-blue-600 inline-flex items-center gap-1">
           <ArrowLeft className="w-4 h-4" /> Back to my sessions
         </Link>
@@ -152,7 +152,7 @@ export function DoctorSessionWorkspacePage() {
   const canSave = !alreadyDone && (outcome === 'CANCELLED' || outcome === 'ABSENT');
 
   return (
-    <div className="space-y-4 max-w-4xl">
+    <div className="space-y-4 w-full max-w-6xl mx-auto">
       <Link to="/doctor/sessions" className="text-sm text-blue-600 inline-flex items-center gap-1">
         <ArrowLeft className="w-4 h-4" /> Back to my sessions
       </Link>

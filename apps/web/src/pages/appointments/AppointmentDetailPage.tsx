@@ -138,7 +138,7 @@ export function AppointmentDetailPage() {
   const hasAttendance = Boolean(session.attendance);
 
   return (
-    <div className="space-y-3 max-w-3xl">
+    <div className="space-y-3 w-full max-w-5xl mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link to="/appointments" className="text-sm text-blue-600 inline-flex items-center gap-1">
           <ArrowLeft className="w-4 h-4" /> Back to appointments

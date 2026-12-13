@@ -75,7 +75,7 @@ export class TherapyDashboardService {
       take: 100,
       include: {
         patient: {
-          select: { id: true, name: true, patientNumber: true, phone: true, dob: true, gender: true },
+          select: { id: true, name: true, patientNumber: true, phone: true, dateOfBirth: true, gender: true },
         },
         therapist: { select: { id: true, name: true, staffType: true } },
         packages: {
@@ -209,7 +209,7 @@ export class TherapyDashboardService {
           name: c.patient.name,
           patientNumber: c.patient.patientNumber,
           phone: c.patient.phone,
-          age: computeAgeLabel(c.patient.dob),
+          age: computeAgeLabel(c.patient.dateOfBirth),
           gender: c.patient.gender,
         },
         packageSummary: latestPkg

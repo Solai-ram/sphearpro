@@ -225,4 +225,31 @@ export class PlatformAdminController {
   rotateSupportPassword(@Param('clinicId') clinicId: string) {
     return this.auth.ensureClinicSupportAdmin(clinicId, { rotatePassword: true });
   }
+
+  @Get('audit-logs')
+  @PlatformAdmin()
+  @ApiOperation({ summary: 'Cross-clinic platform audit log & login timeline' })
+  auditLogs(
+    @Query('clinicId') clinicId?: string,
+    @Query('preset') preset?: 'ALL' | 'LOGINS' | 'FAILURES' | 'ADMIN',
+    @Query('action') action?: string,
+    @Query('result') result?: string,
+    @Query('search') search?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.platform.listAuditLogs({
+      clinicId: clinicId || undefined,
+      preset: preset || 'ALL',
+      action: action || undefined,
+      result: result || undefined,
+      search: search || undefined,
+      startDate: startDate || undefined,
+      endDate: endDate || undefined,
+      page: page ? Number(page) : 1,
+      limit: limit ? Number(limit) : 40,
+    });
+  }
 }
