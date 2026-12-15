@@ -143,7 +143,7 @@ export function ServiceMasterPage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="w-full max-w-6xl mx-auto space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2 text-gray-900">
@@ -225,14 +225,17 @@ export function ServiceMasterPage() {
             placeholder="Optional service notes"
           />
         </div>
-        <div className="md:col-span-4 flex justify-end pt-1 border-t">
+        <div className="md:col-span-4 flex flex-wrap items-center justify-between gap-2 pt-1 border-t">
+          <p className="text-xs text-gray-500">
+            Default services are preloaded. Edit prices inline or add a new service below.
+          </p>
           <button type="submit" className="btn-primary" disabled={saving || isLoading}>
             {saving ? (
               <span className="inline-flex items-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin" /> Saving…
               </span>
             ) : (
-              'Add Service Master'
+              'Save & Add'
             )}
           </button>
         </div>

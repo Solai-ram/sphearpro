@@ -4,6 +4,24 @@ import { AuditService } from '../audit/audit.service';
 
 const CATEGORIES: ServiceMasterCategory[] = ['CONSULTATION', 'REVIEW', 'OTHER'];
 
+const DEFAULT_SERVICES: Array<{
+  code: string;
+  name: string;
+  category: ServiceMasterCategory;
+  price: number;
+  description: string;
+}> = [
+  { code: 'SVC-ENT', name: 'ENT CONSULTATION', category: 'CONSULTATION', price: 500, description: 'ENT specialist consultation' },
+  { code: 'SVC-SLP', name: 'SLP CONSULTATION', category: 'CONSULTATION', price: 500, description: 'Speech-Language Pathologist consultation' },
+  { code: 'SVC-OT', name: 'OT CONSULTATION', category: 'CONSULTATION', price: 500, description: 'Occupational Therapy consultation' },
+  { code: 'SVC-SPED', name: 'SPECIAL EDUCATION CONSULTATION', category: 'CONSULTATION', price: 500, description: 'Special Education consultation' },
+  { code: 'SVC-SCHOOL', name: 'SCHOOL CONSULTATION', category: 'CONSULTATION', price: 500, description: 'School readiness / academic consultation' },
+  { code: 'SVC-HEAR-TEST', name: 'HEARING TESTING', category: 'OTHER', price: 800, description: 'Audiological / hearing evaluation' },
+  { code: 'SVC-HA-TRIAL', name: 'HEARING AID TRIAL', category: 'OTHER', price: 500, description: 'Hearing aid trial & fitting' },
+  { code: 'SVC-AUDIO-ACC', name: 'AUDIO ACCESSORIES', category: 'OTHER', price: 300, description: 'Hearing & audio accessories' },
+  { code: 'SVC-OTHERS', name: 'OTHERS', category: 'OTHER', price: 0, description: 'Custom / other service (specify at billing)' },
+];
+
 function money(value: unknown) {
   return Math.round((Number(value || 0) + Number.EPSILON) * 100) / 100;
 }
@@ -24,6 +42,24 @@ export class ServicesService {
     return [...CATEGORIES];
   }
 
+  async ensureDefaultsForClinic(clinicId: string) {
+    const existingCount = await this.prisma.serviceMaster.count({ where: { clinicId } });
+    if (existingCount > 0) return;
+    await this.prisma.serviceMaster.createMany({
+      data: DEFAULT_SERVICES.map((svc) => ({
+        clinicId,
+        code: svc.code,
+        name: svc.name,
+        category: svc.category,
+        price: svc.price,
+        discount: 0,
+        description: svc.description,
+        isActive: true,
+      })),
+      skipDuplicates: true,
+    });
+  }
+
   async findAll(params: {
     page?: number;
     limit?: number;
@@ -32,6 +68,7 @@ export class ServicesService {
     activeOnly?: boolean;
     clinicId: string;
   }) {
+    await this.ensureDefaultsForClinic(params.clinicId);
     const page = params.page || 1;
     const limit = params.limit || 100;
     const skip = (page - 1) * limit;
