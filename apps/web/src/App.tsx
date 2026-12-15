@@ -84,6 +84,18 @@ import {
   PlatformWebhooksPage,
 } from './pages/platform/PlatformListsPages';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { useAuth } from './auth/AuthContext';
+import { resolveHomeScreen } from './auth/rbac';
+
+function HomeRedirect() {
+  const { user, ready } = useAuth();
+  if (!ready) return null;
+  if (!user) return <Navigate to="/login" replace />;
+  const isPlatformOnly = user.roles.includes('SUPER_ADMIN') && !user.roles.includes('ADMIN');
+  if (isPlatformOnly) return <Navigate to="/platform" replace />;
+  const target = resolveHomeScreen(user.homeScreen, user.roles, user.staffType, user.permissions);
+  return <Navigate to={target} replace />;
+}
 
 function App() {
   return (
@@ -240,9 +252,9 @@ function App() {
         <Route path="/setup" element={<ClinicSetupPage />} />
       </Route>
 
-      {/* Redirect root to dashboard */}
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      {/* Redirect root/unknown to clinic default home screen */}
+      <Route path="/" element={<HomeRedirect />} />
+      <Route path="*" element={<HomeRedirect />} />
     </Routes>
   );
 }

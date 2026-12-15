@@ -88,18 +88,36 @@ function SessionCard({
         session.therapyCase?.title || 'Therapy',
       ].join('\n')}
       className={`w-full h-full rounded-md border text-left ${canEdit ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} overflow-hidden ${
-        compact ? 'px-1.5 py-1' : 'p-2'
+        compact ? 'px-1.5 py-0.5 flex flex-col justify-center' : 'p-2'
       } ${colorFor(session.therapyCaseId)}`}
     >
-      <p className={`font-semibold truncate leading-tight ${compact ? 'text-[11px]' : 'text-xs'}`}>
-        {session.therapyCase?.patient?.name || 'Patient'}
-      </p>
-      <p className={`truncate leading-tight text-black/60 ${compact ? 'text-[10px] mt-0.5' : 'text-[11px] mt-0.5'}`}>
-        {sessionTime(session)} · {duration}m
-      </p>
-      <p className={`truncate leading-tight text-black/55 ${compact ? 'text-[10px]' : 'text-[11px] mt-0.5'}`}>
-        {session.therapyCase?.title || 'Therapy'}
-      </p>
+      {compact ? (
+        <>
+          <div className="flex items-center justify-between gap-1 min-w-0">
+            <p className="font-semibold truncate leading-tight text-[11px]">
+              {session.therapyCase?.patient?.name || 'Patient'}
+            </p>
+            <span className="text-[9px] text-black/60 shrink-0 leading-none">
+              {sessionTime(session)}
+            </span>
+          </div>
+          <p className="truncate leading-tight text-black/55 text-[10px]">
+            {session.therapyCase?.title || 'Therapy'}
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="font-semibold truncate leading-tight text-xs">
+            {session.therapyCase?.patient?.name || 'Patient'}
+          </p>
+          <p className="truncate leading-tight text-black/60 text-[11px] mt-0.5">
+            {sessionTime(session)} · {duration}m
+          </p>
+          <p className="truncate leading-tight text-black/55 text-[11px] mt-0.5">
+            {session.therapyCase?.title || 'Therapy'}
+          </p>
+        </>
+      )}
     </button>
   );
 }
@@ -271,9 +289,9 @@ export function AppointmentDaySchedulerPage() {
   });
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
           <h1 className="page-title">Day schedule</h1>
           <p className="page-subtitle">
             {canEditSchedule
@@ -305,17 +323,24 @@ export function AppointmentDaySchedulerPage() {
         </div>
       </div>
 
-      <div className="card p-3 flex flex-wrap items-center gap-2">
-        <button type="button" className="btn-secondary" onClick={() => setSearchParams({ date: todayKey() })}>Today</button>
-        <button type="button" className="btn-secondary" onClick={() => setSearchParams({ date: moveDate(date, -1) })} aria-label="Previous day">
-          <ChevronLeft className="w-4 h-4" />
+      <div className="card p-2 flex flex-wrap items-center gap-2">
+        <button type="button" className="btn-secondary text-xs py-1 px-2.5" onClick={() => setSearchParams({ date: todayKey() })}>Today</button>
+        <button type="button" className="btn-secondary py-1 px-2" onClick={() => setSearchParams({ date: moveDate(date, -1) })} aria-label="Previous day">
+          <ChevronLeft className="w-3.5 h-3.5" />
         </button>
-        <button type="button" className="btn-secondary" onClick={() => setSearchParams({ date: moveDate(date, 1) })} aria-label="Next day">
-          <ChevronRight className="w-4 h-4" />
+        <button type="button" className="btn-secondary py-1 px-2" onClick={() => setSearchParams({ date: moveDate(date, 1) })} aria-label="Next day">
+          <ChevronRight className="w-3.5 h-3.5" />
         </button>
-        <input type="date" className="input w-auto" value={date} onChange={(event) => setSearchParams({ date: event.target.value })} />
-        <span className="text-sm font-medium text-gray-800">{dateLabel}</span>
-        <select className="input w-full sm:w-56 sm:ml-auto" value={doctorFilter} onChange={(event) => setDoctorFilter(event.target.value)}>
+        <input type="date" className="input w-auto py-1 text-xs" value={date} onChange={(event) => setSearchParams({ date: event.target.value })} />
+        <span className="text-xs sm:text-sm font-medium text-gray-800">{dateLabel}</span>
+        {board && unassigned.length === 0 && (
+          <span className="badge-gray text-[11px] sm:ml-auto">Unassigned: 0</span>
+        )}
+        <select
+          className={`input w-full sm:w-52 py-1 text-xs ${board && unassigned.length === 0 ? '' : 'sm:ml-auto'}`}
+          value={doctorFilter}
+          onChange={(event) => setDoctorFilter(event.target.value)}
+        >
           <option value="">All doctors</option>
           {board?.doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.name}</option>)}
         </select>
@@ -333,15 +358,13 @@ export function AppointmentDaySchedulerPage() {
         <div className="card p-8 text-center text-gray-500">Schedule could not be loaded.</div>
       ) : (
         <>
-          <section className="card p-3">
-            <div className="flex items-center gap-2 mb-2">
-              <h2 className="text-sm font-semibold text-gray-900">Unassigned</h2>
-              <span className="badge-gray">{unassigned.length}</span>
-              {savingId && <Loader2 className="w-4 h-4 animate-spin text-blue-600" />}
-            </div>
-            {unassigned.length === 0 ? (
-              <p className="text-xs text-gray-500 py-2">All sessions have a doctor.</p>
-            ) : (
+          {unassigned.length > 0 && (
+            <section className="card p-2.5">
+              <div className="flex items-center gap-2 mb-1.5">
+                <h2 className="text-xs font-semibold text-gray-900">Unassigned</h2>
+                <span className="badge-gray">{unassigned.length}</span>
+                {savingId && <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />}
+              </div>
               <div className="flex gap-2 overflow-x-auto pb-1">
                 {unassigned.map((session) => {
                   const slot = slots.find((row) => row.startTime === sessionTime(session));
@@ -357,28 +380,28 @@ export function AppointmentDaySchedulerPage() {
                   );
                 })}
               </div>
-            )}
-          </section>
+            </section>
+          )}
 
           <section className="card overflow-hidden">
-            <div className="overflow-auto max-h-[calc(100vh-18rem)]">
+            <div className="overflow-x-auto">
               <div
                 className="grid"
                 style={{
                   // ≤7 doctors: fill the card width. >7: widen so ~7 fit, then horizontal scroll.
                   width: doctors.length > 7 ? `${(doctors.length / 7) * 100}%` : '100%',
-                  gridTemplateColumns: `4.5rem repeat(${Math.max(doctors.length, 1)}, minmax(0, 1fr))`,
+                  gridTemplateColumns: `4.25rem repeat(${Math.max(doctors.length, 1)}, minmax(0, 1fr))`,
                 }}
               >
-                <div className="sticky top-0 left-0 z-20 bg-gray-50 border-b border-r px-2 py-2 text-[11px] font-semibold text-gray-500">
+                <div className="sticky top-0 left-0 z-20 bg-gray-50 border-b border-r px-2 py-1.5 text-[11px] font-semibold text-gray-500">
                   Time
                 </div>
                 {doctors.map((doctor) => (
-                  <div key={doctor.id} className="sticky top-0 z-10 bg-gray-50 border-b border-r px-2 py-2 min-w-0">
+                  <div key={doctor.id} className="sticky top-0 z-10 bg-gray-50 border-b border-r px-2 py-1.5 min-w-0">
                     <p className="text-xs font-semibold text-gray-900 truncate leading-tight">
                       Dr. {doctor.name.replace(/^Dr\.?\s*/i, '')}
                     </p>
-                    <p className="text-[10px] text-gray-500 truncate leading-tight mt-0.5">
+                    <p className="text-[10px] text-gray-500 truncate leading-tight">
                       {doctor.specialization || 'Doctor'}
                     </p>
                   </div>
@@ -387,10 +410,10 @@ export function AppointmentDaySchedulerPage() {
                 {slots.flatMap((slot) => [
                   <div
                     key={`time-${slot.id}`}
-                    className="sticky left-0 z-[5] bg-white border-b border-r px-2 py-1.5 h-[4.25rem] text-[11px] font-medium text-gray-600"
+                    className="sticky left-0 z-[5] bg-white border-b border-r px-2 py-1 h-[2.65rem] flex flex-col justify-center text-[11px] font-medium text-gray-600 leading-tight"
                   >
-                    {slot.startTime}
-                    <p className="text-[10px] text-gray-400 leading-tight">{slot.endTime}</p>
+                    <span>{slot.startTime}</span>
+                    <span className="text-[9px] text-gray-400 leading-tight">{slot.endTime}</span>
                   </div>,
                   ...doctors.map((doctor) => {
                     const cellSessions = sessionsForCell(doctor.id, slot.startTime);
@@ -400,7 +423,7 @@ export function AppointmentDaySchedulerPage() {
                     return (
                       <div
                         key={`${slot.id}-${doctor.id}`}
-                        className="h-[4.25rem] min-w-0 border-b border-r p-1 bg-white hover:bg-blue-50/30 group relative"
+                        className="h-[2.65rem] min-w-0 border-b border-r p-0.5 bg-white hover:bg-blue-50/30 group relative"
                         onDragOver={(event) => {
                           if (!canEditSchedule) return;
                           event.preventDefault();
