@@ -16,6 +16,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
+import { resolveHomeScreen } from '../../auth/rbac';
 import { AuthShell } from '../../components/AuthShell';
 import { fetchWithRetry, setAccessToken, fetchApi } from '../../lib/api';
 
@@ -102,7 +103,13 @@ export function LoginPage() {
       setAccessToken(result.accessToken);
       await refresh();
 
-      const me = await fetchApi<{ roles?: string[]; setupComplete?: boolean }>('/auth/me');
+      const me = await fetchApi<{
+        roles?: string[];
+        staffType?: string | null;
+        permissions?: string[];
+        setupComplete?: boolean;
+        homeScreen?: string;
+      }>('/auth/me');
       const roles = me.roles || [];
       const isPlatformOnly = roles.includes('SUPER_ADMIN') && !roles.includes('ADMIN');
       if (isPlatformOnly) {
@@ -110,7 +117,11 @@ export function LoginPage() {
       } else if (me.setupComplete === false && roles.includes('ADMIN')) {
         navigate('/setup', { replace: true });
       } else {
-        navigate(from, { replace: true });
+        const target =
+          from && from !== '/dashboard'
+            ? from
+            : resolveHomeScreen(me.homeScreen, roles, me.staffType, me.permissions);
+        navigate(target, { replace: true });
       }
     } catch (err) {
       if (err instanceof TypeError) {

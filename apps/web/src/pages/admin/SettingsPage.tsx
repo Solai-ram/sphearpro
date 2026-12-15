@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, ImagePlus, Loader2, Save, Palette, Trash2 } from 'lucide-react';
+import { AlertCircle, Home, ImagePlus, Loader2, Save, Palette, Trash2 } from 'lucide-react';
 import { settingsApi } from '../../services/admin';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useAuth } from '../../auth/AuthContext';
+import { HOME_SCREEN_OPTIONS } from '../../auth/rbac';
 import { WhatsappLinkCard } from '../../components/communication/WhatsappLinkCard';
 import { DEFAULT_THEME, THEMES, isThemeId, type ThemeId } from '../../theme/themes';
 import { LetterheadMark } from '../../components/LetterheadMark';
@@ -34,6 +35,7 @@ const EMPTY: FormState = {
   'receipt.opTitle': 'OP Registration Receipt',
   'receipt.reviewTitle': 'OP Review Receipt',
   'ui.theme': DEFAULT_THEME,
+  'ui.homeScreen': '/dashboard',
 };
 
 function previewNumber(opts: {
@@ -192,6 +194,7 @@ export function SettingsPage() {
         },
         { key: 'clinic.setupComplete', group: 'clinic', value: true },
         { key: 'ui.theme', group: 'ui', value: form['ui.theme'] || DEFAULT_THEME },
+        { key: 'ui.homeScreen', group: 'ui', value: form['ui.homeScreen'] || '/dashboard' },
       ]);
       if (isThemeId(form['ui.theme'])) setTheme(form['ui.theme'] as ThemeId);
       await reload();
@@ -306,6 +309,30 @@ export function SettingsPage() {
                 </button>
               );
             })}
+          </div>
+
+          <div className="pt-3 mt-2 border-t border-gray-100 space-y-1.5">
+            <div className="flex items-center gap-2">
+              <Home className="w-4 h-4" style={{ color: 'var(--primary)' }} />
+              <label htmlFor="ui-home-screen" className="text-sm font-semibold">
+                Default home screen
+              </label>
+            </div>
+            <p className="text-xs text-gray-500">
+              Choose which screen opens by default when users sign in or open the app. Users without access to the selected screen fall back to Dashboard.
+            </p>
+            <select
+              id="ui-home-screen"
+              className="input text-sm"
+              value={form['ui.homeScreen'] || '/dashboard'}
+              onChange={(e) => set('ui.homeScreen', e.target.value)}
+            >
+              {HOME_SCREEN_OPTIONS.map((opt) => (
+                <option key={opt.path} value={opt.path}>
+                  {opt.label} — {opt.description}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 

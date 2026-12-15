@@ -459,13 +459,24 @@ export class AuthService {
         };
 
     let setupComplete = true;
+    let homeScreen = '/dashboard';
     if (clinicId && !(user as any).isSystemSupport) {
-      const setupRow = await this.prisma.setting.findUnique({
-        where: { clinicId_key: { clinicId, key: 'clinic.setupComplete' } },
+      const clinicSettings = await this.prisma.setting.findMany({
+        where: {
+          clinicId,
+          key: { in: ['clinic.setupComplete', 'ui.homeScreen'] },
+        },
       });
-      if (setupRow) {
-        const v = setupRow.value as unknown;
-        setupComplete = v === true || v === 'true' || v === 1;
+      for (const row of clinicSettings) {
+        if (row.key === 'clinic.setupComplete') {
+          const v = row.value as unknown;
+          setupComplete = v === true || v === 'true' || v === 1;
+        } else if (row.key === 'ui.homeScreen') {
+          const raw = typeof row.value === 'string' ? row.value.replace(/^"|"$/g, '').trim() : '';
+          if (raw.startsWith('/')) {
+            homeScreen = raw;
+          }
+        }
       }
     }
 
@@ -483,6 +494,7 @@ export class AuthService {
       permissions,
       subscriptionAccess,
       setupComplete,
+      homeScreen,
     };
   }
 

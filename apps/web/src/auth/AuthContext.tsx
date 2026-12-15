@@ -23,6 +23,8 @@ export type AuthUser = {
   };
   /** False until clinic finishes post-subscription setup (letterhead + ID formats). */
   setupComplete?: boolean;
+  /** Default landing route configured by clinic admin. */
+  homeScreen?: string;
 };
 
 type AuthContextValue = {
@@ -56,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       permissions: me.permissions || [],
       subscriptionAccess: me.subscriptionAccess,
       setupComplete: me.setupComplete !== false,
+      homeScreen: me.homeScreen || '/dashboard',
     });
   }, []);
 

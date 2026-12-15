@@ -45,6 +45,7 @@ const DEFAULT_SETTINGS: Array<{ key: string; group: string; value: unknown }> = 
   { key: 'receipt.opTitle', group: 'receipt', value: 'OP Registration Receipt' },
   { key: 'receipt.reviewTitle', group: 'receipt', value: 'OP Review Receipt' },
   { key: 'ui.theme', group: 'ui', value: 'clinical-blue' },
+  { key: 'ui.homeScreen', group: 'ui', value: '/dashboard' },
 ];
 
 function settingString(value: unknown) {

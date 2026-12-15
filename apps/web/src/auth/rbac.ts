@@ -421,3 +421,33 @@ export function navForUser(
       return true;
     });
 }
+
+export const HOME_SCREEN_OPTIONS: ReadonlyArray<{ path: string; label: string; description: string }> = [
+  { path: '/dashboard', label: 'Dashboard (Default)', description: 'Clinic overview & quick stats' },
+  { path: '/doctor-dashboard', label: 'Doctor Dashboard', description: 'Consultation counts & performance summaries' },
+  { path: '/doctor/sessions', label: 'My Patients (Doctor)', description: 'Assigned therapy sessions & SOAP queue' },
+  { path: '/patients/new?intent=op', label: 'New OP Registration', description: 'Front-desk OP patient registration & billing' },
+  { path: '/patients/op-review', label: 'OP Review Registration', description: 'Follow-up & review OP visits' },
+  { path: '/patients/lookup', label: 'Patient Search', description: 'Quick patient lookup & history' },
+  { path: '/appointments/day', label: 'Day Schedule', description: 'Doctor-wise therapy slot scheduler' },
+  { path: '/therapy', label: 'Therapy Dashboard', description: 'Therapy cases, active packages & sessions' },
+  { path: '/therapy/register', label: 'Therapy Registration', description: 'Enroll patient into therapy packages' },
+  { path: '/therapy/cases', label: 'Therapy Cases', description: 'Manage therapy episodes & progress' },
+  { path: '/audio', label: 'Audio / Audiology', description: 'Audiometry queue & reports' },
+  { path: '/billing', label: 'Billing & Invoices', description: 'Invoices, receipts & due collection' },
+];
+
+export function resolveHomeScreen(
+  homeScreen: string | null | undefined,
+  roles: string[] = [],
+  staffType?: string | null,
+  permissions?: readonly string[],
+): string {
+  const candidate = (homeScreen || '').trim();
+  if (!candidate.startsWith('/')) return '/dashboard';
+  const pathname = candidate.split('?')[0] || '/dashboard';
+  if (canAccessPath(pathname, roles, staffType, permissions)) {
+    return candidate;
+  }
+  return '/dashboard';
+}
