@@ -15,7 +15,6 @@ import {
   IndianRupee,
   Printer,
   Stethoscope,
-  FlaskConical,
   X,
   ChevronDown,
   Check,
@@ -24,8 +23,6 @@ import {
 import { patientsApi } from '../../services/patients';
 import { clinicalApi } from '../../services/clinical';
 import { servicesApi, type ServiceMaster } from '../../services/services';
-import { labApi } from '../../services/lab';
-import type { LabProcedure } from '../../types/lab';
 import type { BillingItemInput } from '../../types/clinical';
 import { dobFromAgeYears } from '../../lib/age';
 
@@ -94,13 +91,11 @@ export function PatientCreatePage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [services, setServices] = useState<ServiceMaster[]>([]);
-  const [audioProcedures, setAudioProcedures] = useState<LabProcedure[]>([]);
   const [selectedServices, setSelectedServices] = useState<ServiceMaster[]>([]);
-  const [selectedAudios, setSelectedAudios] = useState<LabProcedure[]>([]);
+  const [otherServiceName, setOtherServiceName] = useState('');
+  const [otherServicePrice, setOtherServicePrice] = useState('');
   const [isServiceDropdownOpen, setIsServiceDropdownOpen] = useState(false);
-  const [isAudioDropdownOpen, setIsAudioDropdownOpen] = useState(false);
   const [serviceSearch, setServiceSearch] = useState('');
-  const [audioSearch, setAudioSearch] = useState('');
   const [customDiscount, setCustomDiscount] = useState<string>('');
   const [createdCaseId, setCreatedCaseId] = useState<string | null>(null);
 
@@ -141,76 +136,62 @@ export function PatientCreatePage() {
     );
   }, [sortedServices, serviceSearch]);
 
-  const audioList = useMemo(() => {
-    const isAudiology = (p: LabProcedure) =>
-      p.department?.toLowerCase().includes('audio') ||
-      p.department?.toLowerCase().includes('vestibular') ||
-      ['PTA', 'IMP', 'OAE', 'BERA', 'VNG', 'PTA2'].includes(p.code) ||
-      p.name.toLowerCase().includes('audiom') ||
-      p.name.toLowerCase().includes('audio') ||
-      p.name.toLowerCase().includes('bera') ||
-      p.name.toLowerCase().includes('oae') ||
-      p.name.toLowerCase().includes('tympan') ||
-      p.name.toLowerCase().includes('hearing') ||
-      p.name.toLowerCase().includes('speech');
-
-    const audios = audioProcedures.filter(isAudiology);
-    return audios.length > 0 ? audios : audioProcedures;
-  }, [audioProcedures]);
-
-  const displayedAudios = useMemo(() => {
-    if (!audioSearch.trim()) return audioList;
-    const q = audioSearch.toLowerCase();
-    return audioProcedures.filter(
-      (p) => p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q) || p.department?.toLowerCase().includes(q)
-    );
-  }, [audioList, audioProcedures, audioSearch]);
-
   useEffect(() => {
     if (!forOp) return;
     servicesApi
       .list({ activeOnly: true, limit: 200 })
       .then((res) => setServices(res.data || []))
       .catch(() => setServices([]));
-    labApi
-      .getProcedures({ limit: 200 })
-      .then((res) => setAudioProcedures((res.data || []).filter((p) => p.isActive !== false)))
-      .catch(() => setAudioProcedures([]));
   }, [forOp]);
 
-  const toggleService = (svc: ServiceMaster) => {
-    setSelectedServices((prev) =>
-      prev.some((s) => s.id === svc.id) ? prev.filter((s) => s.id !== svc.id) : [...prev, svc]
-    );
+  const isOthersService = (svc: ServiceMaster) =>
+    svc.code === 'SVC-OTHERS' || svc.name.trim().toUpperCase() === 'OTHERS';
+
+  const getEffectiveServicePrice = (svc: ServiceMaster) => {
+    if (isOthersService(svc) && otherServicePrice !== '') {
+      return Math.max(0, Number(otherServicePrice) || 0);
+    }
+    return Number(svc.price || 0);
   };
 
-  const toggleAudio = (proc: LabProcedure) => {
-    setSelectedAudios((prev) =>
-      prev.some((a) => a.id === proc.id) ? prev.filter((a) => a.id !== proc.id) : [...prev, proc]
-    );
+  const toggleService = (svc: ServiceMaster) => {
+    setSelectedServices((prev) => {
+      const exists = prev.some((s) => s.id === svc.id);
+      if (exists) {
+        if (isOthersService(svc)) {
+          setOtherServiceName('');
+          setOtherServicePrice('');
+        }
+        return prev.filter((s) => s.id !== svc.id);
+      }
+      return [...prev, svc];
+    });
   };
 
   const removeService = (id: string) => {
-    setSelectedServices((prev) => prev.filter((s) => s.id !== id));
-  };
-
-  const removeAudio = (id: string) => {
-    setSelectedAudios((prev) => prev.filter((a) => a.id !== id));
+    setSelectedServices((prev) => {
+      const target = prev.find((s) => s.id === id);
+      if (target && isOthersService(target)) {
+        setOtherServiceName('');
+        setOtherServicePrice('');
+      }
+      return prev.filter((s) => s.id !== id);
+    });
   };
 
   const clearAllBilling = () => {
     setSelectedServices([]);
-    setSelectedAudios([]);
+    setOtherServiceName('');
+    setOtherServicePrice('');
     setCustomDiscount('');
   };
 
-  const servicesSubtotal = selectedServices.reduce((sum, s) => sum + Number(s.price || 0), 0);
-  const audiosSubtotal = selectedAudios.reduce((sum, a) => sum + Number(a.price || 0), 0);
-  const totalSubtotal = servicesSubtotal + audiosSubtotal;
+  const servicesSubtotal = selectedServices.reduce((sum, s) => sum + getEffectiveServicePrice(s), 0);
+  const totalSubtotal = servicesSubtotal;
   const initialDiscount = selectedServices.reduce((sum, s) => sum + Number(s.discount || 0), 0);
   const totalDiscount = customDiscount !== '' ? Number(customDiscount || 0) : initialDiscount;
   const netPayable = Math.max(0, totalSubtotal - totalDiscount);
-  const hasBillingItems = selectedServices.length > 0 || selectedAudios.length > 0;
+  const hasBillingItems = selectedServices.length > 0;
 
   const onSubmit = async (data: PatientForm) => {
     setIsLoading(true);
@@ -245,30 +226,19 @@ export function PatientCreatePage() {
         const billingItems: BillingItemInput[] = [];
 
         for (const s of selectedServices) {
-          const itemPrice = Number(s.price || 0);
+          const itemPrice = getEffectiveServicePrice(s);
           const itemDiscount = Math.min(itemPrice, remainingDiscount);
           remainingDiscount -= itemDiscount;
+          const itemDescription = isOthersService(s) && otherServiceName.trim()
+            ? `OTHERS - ${otherServiceName.trim()}`
+            : s.name;
           billingItems.push({
             billableType: 'OTHER',
-            description: s.name,
+            description: itemDescription,
             quantity: 1,
             unitPrice: itemPrice,
             discount: itemDiscount,
             referenceId: s.id,
-          });
-        }
-
-        for (const a of selectedAudios) {
-          const itemPrice = Number(a.price || 0);
-          const itemDiscount = Math.min(itemPrice, remainingDiscount);
-          remainingDiscount -= itemDiscount;
-          billingItems.push({
-            billableType: 'LAB_TEST',
-            description: a.name + (a.code ? ` (${a.code})` : ''),
-            quantity: 1,
-            unitPrice: itemPrice,
-            discount: itemDiscount,
-            referenceId: a.id,
           });
         }
 
@@ -461,27 +431,24 @@ export function PatientCreatePage() {
               </div>
             </div>
 
-            {/* Right Column: Service & Audio Billing */}
+            {/* Right Column: Service Billing */}
             <div className="lg:col-span-5 space-y-3.5">
               <div className="flex items-center justify-between pb-2 border-b border-gray-100">
                 <div className="flex items-center gap-2">
                   <IndianRupee className="w-4 h-4 text-blue-600" />
-                  <h2 className="font-semibold text-gray-800 text-xs tracking-wider uppercase">Service &amp; Audio Billing</h2>
+                  <h2 className="font-semibold text-gray-800 text-xs tracking-wider uppercase">Service Billing</h2>
                 </div>
                 <span className="text-xs px-2.5 py-0.5 rounded-full font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                   Optional (Free)
                 </span>
               </div>
 
-              {/* Multi-select Buttons */}
-              <div className="grid grid-cols-2 gap-3">
+              {/* Multi-select Services */}
+              <div>
                 <div className="relative">
                   <button
                     type="button"
-                    onClick={() => {
-                      setIsServiceDropdownOpen((prev) => !prev);
-                      setIsAudioDropdownOpen(false);
-                    }}
+                    onClick={() => setIsServiceDropdownOpen((prev) => !prev)}
                     className={`w-full flex items-center justify-between px-3 py-2 text-sm font-medium rounded-lg border transition-colors ${
                       isServiceDropdownOpen
                         ? 'border-blue-500 bg-blue-50 text-blue-800 ring-2 ring-blue-100'
@@ -551,81 +518,6 @@ export function PatientCreatePage() {
                   )}
                 </div>
 
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsAudioDropdownOpen((prev) => !prev);
-                      setIsServiceDropdownOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between px-3 py-2 text-sm font-medium rounded-lg border transition-colors ${
-                      isAudioDropdownOpen
-                        ? 'border-purple-500 bg-purple-50 text-purple-800 ring-2 ring-purple-100'
-                        : selectedAudios.length > 0
-                        ? 'border-purple-300 bg-purple-50/50 text-purple-900'
-                        : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2 truncate">
-                      <FlaskConical className="w-4 h-4 text-purple-600 shrink-0" />
-                      <span className="truncate">Audio Tests ({selectedAudios.length})</span>
-                    </span>
-                    <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${isAudioDropdownOpen ? 'rotate-180' : ''}`} />
-                  </button>
-
-                  {isAudioDropdownOpen && (
-                    <div className="absolute left-0 right-0 top-full mt-1.5 z-30 bg-white rounded-xl border border-gray-200 shadow-xl p-3 space-y-2.5">
-                      <div className="relative">
-                        <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="text"
-                          value={audioSearch}
-                          onChange={(e) => setAudioSearch(e.target.value)}
-                          placeholder="Search audio tests (PTA, IMP)..."
-                          className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-none focus:border-purple-500"
-                          onClick={(e) => e.stopPropagation()}
-                        />
-                      </div>
-                      <div className="max-h-48 overflow-y-auto space-y-1">
-                        {displayedAudios.length === 0 ? (
-                          <p className="text-xs text-gray-400 text-center py-3">No audio tests found</p>
-                        ) : (
-                          displayedAudios.map((a) => {
-                            const isSelected = selectedAudios.some((item) => item.id === a.id);
-                            return (
-                              <div
-                                key={a.id}
-                                onClick={() => toggleAudio(a)}
-                                className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg cursor-pointer text-xs transition-colors ${
-                                  isSelected ? 'bg-purple-50 text-purple-900 font-medium' : 'hover:bg-gray-50 text-gray-700'
-                                }`}
-                              >
-                                <div className="flex items-center gap-2 truncate pr-2">
-                                  <div className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
-                                    isSelected ? 'bg-purple-600 border-purple-600 text-white' : 'border-gray-300'
-                                  }`}>
-                                    {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                                  </div>
-                                  <span className="truncate">{a.name} {a.code ? `(${a.code})` : ''}</span>
-                                </div>
-                                <span className="shrink-0 font-mono text-gray-500">₹{Number(a.price).toFixed(2)}</span>
-                              </div>
-                            );
-                          })
-                        )}
-                      </div>
-                      <div className="pt-2 border-t border-gray-100 flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() => setIsAudioDropdownOpen(false)}
-                          className="text-xs text-purple-600 hover:text-purple-700 font-medium"
-                        >
-                          Done
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
               </div>
 
               {/* Selected Items or Free Notice */}
@@ -635,14 +527,14 @@ export function PatientCreatePage() {
                   <div>
                     <h3 className="font-semibold text-sm">Free Registration (₹0.00)</h3>
                     <p className="text-emerald-700 text-xs mt-0.5 leading-relaxed">
-                      No services or audio tests selected. Registration will proceed without any fees or bill generation.
+                      No services selected. Registration will proceed without any fees or bill generation.
                     </p>
                   </div>
                 </div>
               ) : (
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between text-xs text-gray-500">
-                    <span className="font-medium">Selected Items ({selectedServices.length + selectedAudios.length})</span>
+                    <span className="font-medium">Selected Items ({selectedServices.length})</span>
                     <button
                       type="button"
                       onClick={clearAllBilling}
@@ -651,45 +543,52 @@ export function PatientCreatePage() {
                       Clear all (free)
                     </button>
                   </div>
-                  <div className="max-h-32 overflow-y-auto space-y-1.5 p-2 bg-gray-50/70 rounded-xl border border-gray-200/80">
-                    {selectedServices.map((s) => (
-                      <div key={s.id} className="flex items-center justify-between px-3 py-1.5 bg-white rounded-lg border border-gray-200 text-xs">
-                        <div className="flex items-center gap-2 truncate">
-                          <Stethoscope className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                          <span className="truncate font-medium text-gray-800">{s.name}</span>
-                          <span className="text-[10px] px-1.5 py-0.5 bg-blue-50 text-blue-700 font-medium rounded">Service</span>
+                  <div className="max-h-48 overflow-y-auto space-y-1.5 p-2 bg-gray-50/70 rounded-xl border border-gray-200/80">
+                    {selectedServices.map((s) => {
+                      const effectivePrice = getEffectiveServicePrice(s);
+                      const showOthersInput = isOthersService(s);
+                      return (
+                        <div key={s.id} className="px-3 py-1.5 bg-white rounded-lg border border-gray-200 text-xs space-y-2">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2 truncate">
+                              <Stethoscope className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                              <span className="truncate font-medium text-gray-800">{s.name}</span>
+                              <span className="text-[10px] px-1.5 py-0.5 bg-blue-50 text-blue-700 font-medium rounded">Service</span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="font-mono font-medium text-gray-700">₹{effectivePrice.toFixed(2)}</span>
+                              <button
+                                type="button"
+                                onClick={() => removeService(s.id)}
+                                className="text-gray-400 hover:text-red-500 p-0.5 rounded transition-colors"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          {showOthersInput && (
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1.5 border-t border-gray-100">
+                              <input
+                                type="text"
+                                className="input py-1 text-xs sm:col-span-2"
+                                placeholder="Type custom service details..."
+                                value={otherServiceName}
+                                onChange={(e) => setOtherServiceName(e.target.value)}
+                              />
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                className="input py-1 text-xs"
+                                placeholder="Price (₹)"
+                                value={otherServicePrice}
+                                onChange={(e) => setOtherServicePrice(e.target.value)}
+                              />
+                            </div>
+                          )}
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-mono font-medium text-gray-700">₹{Number(s.price).toFixed(2)}</span>
-                          <button
-                            type="button"
-                            onClick={() => removeService(s.id)}
-                            className="text-gray-400 hover:text-red-500 p-0.5 rounded transition-colors"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                    {selectedAudios.map((a) => (
-                      <div key={a.id} className="flex items-center justify-between px-3 py-1.5 bg-white rounded-lg border border-gray-200 text-xs">
-                        <div className="flex items-center gap-2 truncate">
-                          <FlaskConical className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-                          <span className="truncate font-medium text-gray-800">{a.name} {a.code ? `(${a.code})` : ''}</span>
-                          <span className="text-[10px] px-1.5 py-0.5 bg-purple-50 text-purple-700 font-medium rounded">Audio</span>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-mono font-medium text-gray-700">₹{Number(a.price).toFixed(2)}</span>
-                          <button
-                            type="button"
-                            onClick={() => removeAudio(a.id)}
-                            className="text-gray-400 hover:text-red-500 p-0.5 rounded transition-colors"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   {/* Subtotal, Discount & Net Payable */}
