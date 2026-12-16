@@ -132,7 +132,7 @@ export const navigation: readonly NavItem[] = [
     href: '/billing',
     icon: 'billing',
     roles: ['ADMIN', 'BILLING'],
-    permission: 'billing.view',
+    permission: 'billing.invoice.view',
     children: [
       { name: 'New billing', href: '/billing/new', roles: ['ADMIN', 'BILLING'] },
       { name: 'Invoices', href: '/billing', roles: ['ADMIN', 'BILLING'] },
@@ -145,7 +145,7 @@ export const navigation: readonly NavItem[] = [
     href: '/inventory',
     icon: 'inventory',
     roles: ['ADMIN', 'INVENTORY'],
-    permission: 'inventory.view',
+    permission: 'inventory.product.view',
     children: [
       { name: 'Overview', href: '/inventory', roles: ['ADMIN', 'INVENTORY'] },
       { name: 'Item master', href: '/inventory/items', roles: ['ADMIN', 'INVENTORY'] },

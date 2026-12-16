@@ -72,11 +72,51 @@ export class BillingService {
     });
     if (!patient) throw new NotFoundException('Patient not found');
 
+    const productIds = [
+      ...new Set(
+        data.items
+          .filter((item) => item.billableType === 'PRODUCT' && item.productId)
+          .map((item) => item.productId as string),
+      ),
+    ];
+    const productMap = new Map<string, any>();
+    if (productIds.length > 0) {
+      const products = await this.prisma.product.findMany({
+        where: { id: { in: productIds }, clinicId: data.clinicId },
+      });
+      for (const product of products) productMap.set(product.id, product);
+    }
+
     const normalized = data.items.map((item) => {
       if (item.unitPrice < 0) throw new BadRequestException('unitPrice cannot be negative');
-      const quantity = item.quantity && item.quantity > 0 ? item.quantity : 1;
-      const discount = item.discount || 0;
-      const tax = item.tax || 0;
+      const quantity = item.quantity == null ? 1 : Number(item.quantity);
+      if (!Number.isFinite(quantity) || quantity <= 0) {
+        throw new BadRequestException('quantity must be greater than 0');
+      }
+      if (item.billableType === 'PRODUCT') {
+        if (!Number.isInteger(quantity)) {
+          throw new BadRequestException('Product quantity must be a whole number');
+        }
+        if (!item.productId || !productMap.has(item.productId)) {
+          throw new BadRequestException('Select a valid product for each product line');
+        }
+        if (!productMap.get(item.productId).isActive) {
+          throw new BadRequestException(`Product ${productMap.get(item.productId).name} is inactive`);
+        }
+      }
+      const discount = Number(item.discount || 0);
+      if (!Number.isFinite(discount) || discount < 0) throw new BadRequestException('discount cannot be negative');
+      const base = roundMoney(item.unitPrice * quantity);
+      if (roundMoney(discount) > base) {
+        throw new BadRequestException('Discount cannot be more than the line amount');
+      }
+      let tax = Number(item.tax || 0);
+      if (!Number.isFinite(tax) || tax < 0) throw new BadRequestException('tax cannot be negative');
+      if (item.billableType === 'PRODUCT') {
+        // Always recompute product tax on the server from the item master rate.
+        const taxRate = Number(productMap.get(item.productId as string).taxRate || 0);
+        tax = roundMoney(Math.max(0, base - roundMoney(discount)) * (taxRate / 100));
+      }
       return {
         billableType: item.billableType,
         referenceId: item.referenceId,
@@ -86,13 +126,15 @@ export class BillingService {
         unitPrice: roundMoney(item.unitPrice),
         discount: roundMoney(discount),
         tax: roundMoney(tax),
-        lineTotal: lineTotal(item),
+        lineTotal: lineTotal({ ...item, quantity, discount, tax }),
         model: item.model || null,
         serialNo: item.serialNo || null,
         warranty: item.warranty || null,
         colour: item.colour || null,
       };
     });
+
+    const productLines = normalized.filter((item) => item.billableType === 'PRODUCT');
 
     const subtotal = roundMoney(normalized.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0));
     const discountTotal = roundMoney(normalized.reduce((sum, item) => sum + item.discount, 0));
@@ -108,21 +150,64 @@ export class BillingService {
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       invoiceNumber = await this.nextInvoiceNumber(data.clinicId);
       try {
-        invoice = await this.prisma.invoice.create({
-          data: {
-            clinicId: data.clinicId,
-            patientId: data.patientId,
-            invoiceNumber,
-            dueDate,
-            status: grandTotal <= 0 ? 'PAID' : 'PENDING',
-            subtotal,
-            discountTotal,
-            taxTotal,
-            grandTotal,
-            notes: data.notes,
-            items: { create: normalized },
-          },
-          include: this.invoiceInclude(),
+        invoice = await this.prisma.$transaction(async (tx: any) => {
+          const created = await tx.invoice.create({
+            data: {
+              clinicId: data.clinicId,
+              patientId: data.patientId,
+              invoiceNumber,
+              dueDate,
+              status: grandTotal <= 0 ? 'PAID' : 'PENDING',
+              subtotal,
+              discountTotal,
+              taxTotal,
+              grandTotal,
+              notes: data.notes,
+              items: { create: normalized },
+            },
+            include: this.invoiceInclude(),
+          });
+
+          // Deduct stock and record the sale for each product line.
+          for (const item of productLines) {
+            const product = productMap.get(item.productId as string);
+            const last = await tx.stockTransaction.findFirst({
+              where: { productId: item.productId },
+              orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            });
+            const previous = last?.balance ?? 0;
+            const balance = previous - item.quantity;
+            if (balance < 0) {
+              throw new BadRequestException(
+                `Insufficient stock for ${product.name} (available ${previous})`,
+              );
+            }
+            await tx.stockTransaction.create({
+              data: {
+                clinicId: data.clinicId,
+                productId: item.productId,
+                type: 'SALE',
+                quantity: -item.quantity,
+                balance,
+                reference: created.id,
+                note: `Sold to ${patient.name}`,
+                createdBy: data.createdBy,
+              },
+            });
+            await tx.productSale.create({
+              data: {
+                clinicId: data.clinicId,
+                patientId: patient.id,
+                productId: item.productId,
+                quantity: item.quantity,
+                unitPrice: item.unitPrice,
+                totalPrice: item.lineTotal,
+                invoiceId: created.id,
+                createdBy: data.createdBy,
+              },
+            });
+          }
+          return created;
         });
         break;
       } catch (err: any) {
@@ -340,6 +425,25 @@ export class BillingService {
     }
 
     const payment = await this.prisma.$transaction(async (tx: any) => {
+      // Lock the invoice row so two concurrent payments cannot both pass the balance check.
+      await tx.$queryRawUnsafe('SELECT id FROM "invoices" WHERE id = $1 FOR UPDATE', invoice.id);
+      const fresh = await tx.invoice.findUnique({
+        where: { id: invoice.id },
+        include: { payments: true, refunds: true },
+      });
+      if (!fresh) throw new NotFoundException('Invoice not found');
+      const current = this.withBalance(fresh);
+      if (['CANCELLED', 'REFUNDED'].includes(current.status)) {
+        throw new BadRequestException(`Cannot pay a ${current.status} invoice`);
+      }
+      const freshOutstanding = money(current.outstanding);
+      if (freshOutstanding <= 0) {
+        throw new BadRequestException('Invoice is already fully paid');
+      }
+      if (roundMoney(data.amount) > freshOutstanding) {
+        throw new BadRequestException(`Payment exceeds outstanding balance of ${freshOutstanding.toFixed(2)}`);
+      }
+
       const created = await tx.payment.create({
         data: {
           clinicId: invoice.clinicId,
@@ -361,8 +465,8 @@ export class BillingService {
         },
       });
 
-      const paidAmount = roundMoney(money(invoice.paidAmount) + data.amount);
-      const grandTotal = money(invoice.grandTotal);
+      const paidAmount = roundMoney(money(current.paidAmount) + data.amount);
+      const grandTotal = money(current.grandTotal);
       const status = paidAmount >= grandTotal ? 'PAID' : 'PARTIALLY_PAID';
 
       await tx.invoice.update({
@@ -867,7 +971,10 @@ export class BillingService {
         .reduce((sum: number, r: any) => sum + money(r.amount), 0),
     );
     const netPaid = roundMoney(paidAmount - refundedAmount);
-    const outstanding = Math.max(0, roundMoney(money(invoice.grandTotal) - netPaid));
+    const outstanding =
+      invoice.status === 'CANCELLED'
+        ? 0
+        : Math.max(0, roundMoney(money(invoice.grandTotal) - netPaid));
     return { ...invoice, paidAmount: netPaid, refundedAmount, outstanding };
   }
 

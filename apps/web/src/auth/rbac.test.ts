@@ -113,7 +113,7 @@ describe('rbac', () => {
     });
 
     it('supports user-wise permission overrides when permissions array is provided', () => {
-      expect(canAccessPath('/billing', [], 'RECEPTIONIST', ['patients.view', 'billing.view'])).toBe(true);
+      expect(canAccessPath('/billing', [], 'RECEPTIONIST', ['patients.view', 'billing.invoice.view'])).toBe(true);
       expect(canAccessPath('/billing', [], 'BILLING', ['patients.view'])).toBe(false);
     });
   });

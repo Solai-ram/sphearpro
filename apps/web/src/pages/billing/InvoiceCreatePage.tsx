@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, FlaskConical, Loader2, Package, Pill, Plus, Search, Stethoscope, Trash2 } from 'lucide-react';
 import { billingApi } from '../../services/billing';
@@ -71,6 +71,7 @@ export function InvoiceCreatePage() {
   const [payRef, setPayRef] = useState('');
   const [notes, setNotes] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -103,7 +104,22 @@ export function InvoiceCreatePage() {
   };
 
   const updateItem = (index: number, patch: Partial<InvoiceItemInput>) => {
-    setItems(items.map((item, i) => (i === index ? { ...item, ...patch } : item)));
+    setItems(items.map((item, i) => {
+      if (i !== index) return item;
+      const next = { ...item, ...patch };
+      if (next.billableType === 'PRODUCT' && next.productId) {
+        const product = catalog.find((p) => p.id === next.productId);
+        if (product) {
+          const qty = next.quantity && next.quantity > 0 ? next.quantity : 1;
+          const taxableBase = Math.max(
+            0,
+            Number(next.unitPrice || 0) * qty - Number(next.discount || 0),
+          );
+          next.tax = Math.round(taxableBase * (Number(product.taxRate || 0) / 100) * 100) / 100;
+        }
+      }
+      return next;
+    }));
   };
 
   const applyService = (index: number, serviceId: string) => {
@@ -180,13 +196,23 @@ export function InvoiceCreatePage() {
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!category || !patientId) return;
+    if (submittingRef.current) return;
+    const billItems = items.filter((item) => item.description && item.unitPrice >= 0);
+    for (const item of billItems) {
+      const qty = item.quantity && item.quantity > 0 ? item.quantity : 1;
+      if (Number(item.discount || 0) > qty * Number(item.unitPrice || 0)) {
+        setError(`Discount for "${item.description}" cannot be more than the line amount.`);
+        return;
+      }
+    }
+    submittingRef.current = true;
     setIsLoading(true);
     setError(null);
     try {
       const invoice = await billingApi.createInvoice({
         patientId,
         notes: notes || undefined,
-        items: items.filter((item) => item.description && item.unitPrice >= 0),
+        items: billItems,
         payment: {
           method: payMethod,
           amount: Math.round(total * 100) / 100,
@@ -196,7 +222,7 @@ export function InvoiceCreatePage() {
       navigate(`/billing/${invoice.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create bill');
-    } finally {
+      submittingRef.current = false;
       setIsLoading(false);
     }
   };

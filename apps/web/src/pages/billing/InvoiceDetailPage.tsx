@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Loader2, AlertCircle, FileDown, MessageSquare } from 'lucide-react';
 import { billingApi } from '../../services/billing';
@@ -20,6 +20,10 @@ export function InvoiceDetailPage() {
   const [method, setMethod] = useState<PaymentMethod>('CASH');
   const [refundAmount, setRefundAmount] = useState('');
   const [refundReason, setRefundReason] = useState('');
+  const [paying, setPaying] = useState(false);
+  const payingRef = useRef(false);
+  const [refunding, setRefunding] = useState(false);
+  const refundingRef = useRef(false);
 
   const reload = async () => {
     if (!id) return;
@@ -141,12 +145,19 @@ export function InvoiceDetailPage() {
           className="card p-4 flex gap-2 items-end"
           onSubmit={async (e) => {
             e.preventDefault();
+            if (payingRef.current) return;
+            payingRef.current = true;
+            setPaying(true);
+            setError(null);
             try {
               await billingApi.recordPayment({ invoiceId: invoice.id, amount: Number(amount), method });
               setAmount('');
               await reload();
             } catch (err) {
               setError(err instanceof Error ? err.message : 'Payment failed');
+            } finally {
+              payingRef.current = false;
+              setPaying(false);
             }
           }}
         >
@@ -157,7 +168,9 @@ export function InvoiceDetailPage() {
           <select className="input w-40" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
             {['CASH', 'CARD', 'UPI', 'NET_BANKING', 'WALLET', 'OTHER'].map((m) => <option key={m}>{m}</option>)}
           </select>
-          <button className="btn-primary" type="submit">Pay</button>
+          <button className="btn-primary" type="submit" disabled={paying}>
+            {paying ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Pay'}
+          </button>
         </form>
       )}
 
@@ -187,6 +200,10 @@ export function InvoiceDetailPage() {
           className="card p-4 space-y-2"
           onSubmit={async (e) => {
             e.preventDefault();
+            if (refundingRef.current) return;
+            refundingRef.current = true;
+            setRefunding(true);
+            setError(null);
             try {
               await billingApi.createRefund({ invoiceId: invoice.id, amount: Number(refundAmount), reason: refundReason });
               setRefundAmount('');
@@ -194,13 +211,16 @@ export function InvoiceDetailPage() {
               await reload();
             } catch (err) {
               setError(err instanceof Error ? err.message : 'Refund failed');
+            } finally {
+              refundingRef.current = false;
+              setRefunding(false);
             }
           }}
         >
           <h2 className="font-semibold">Refund</h2>
           <input className="input" type="number" min={0.01} step="0.01" placeholder="Amount" value={refundAmount} onChange={(e) => setRefundAmount(e.target.value)} required />
           <input className="input" placeholder="Reason" value={refundReason} onChange={(e) => setRefundReason(e.target.value)} />
-          <button className="btn-danger" type="submit">Process refund</button>
+          <button className="btn-danger" type="submit" disabled={refunding}>Process refund</button>
         </form>
       )}
 
@@ -208,6 +228,7 @@ export function InvoiceDetailPage() {
         <button
           className="btn-outline"
           onClick={async () => {
+            if (!window.confirm('Cancel this invoice? This cannot be undone.')) return;
             try {
               await billingApi.cancelInvoice(invoice.id);
               await reload();

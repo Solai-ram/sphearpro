@@ -71,6 +71,75 @@ export interface SaveSoapNoteInput {
   completeSession?: boolean;
 }
 
+function isNonEmptyText(value: unknown): boolean {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function anyListedValue(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some((entry) => isNonEmptyText(entry));
+  return isNonEmptyText(value);
+}
+
+/** True only when the clinician typed real clinical content (auto labels do not count). */
+function hasStructuredClinicalContent(data: {
+  subjectiveData?: Record<string, any> | null;
+  objectiveData?: Record<string, any> | null;
+  assessmentData?: Record<string, any> | null;
+  planData?: Record<string, any> | null;
+  safetyFlags?: string[] | Record<string, any> | null;
+  goalData?: SessionGoalDataInput[];
+}) {
+  const s = data.subjectiveData || {};
+  const o = data.objectiveData || {};
+  const a = data.assessmentData || {};
+  const p = data.planData || {};
+  if (isNonEmptyText(s.generalState) || isNonEmptyText(s.arrivalState) || isNonEmptyText(s.homePracticeDetail)) return true;
+  if (anyListedValue(s.newConcerns)) return true;
+  if (isNonEmptyText(o.domainObservations) || isNonEmptyText(o.behaviourEngagement) || isNonEmptyText(o.functionalOutcome)) return true;
+  if (anyListedValue(o.activities)) return true;
+  if (isNonEmptyText(a.comparisonWithPrevious) || isNonEmptyText(a.overallResponse)) return true;
+  if (anyListedValue(a.factorsAffectingPerformance)) return true;
+  if (isNonEmptyText(p.nextSessionTargets) || isNonEmptyText(p.homeProgram)) return true;
+  if (anyListedValue(p.referrals)) return true;
+  if (Array.isArray(data.goalData)) {
+    for (const g of data.goalData) {
+      if (
+        g.trialsTotal != null ||
+        g.trialsCorrect != null ||
+        g.promptLevel != null ||
+        g.measuredValue != null ||
+        g.countValue != null ||
+        g.rateValue != null ||
+        isNonEmptyText(g.notes)
+      ) {
+        return true;
+      }
+    }
+  }
+  if (data.safetyFlags) {
+    if (Array.isArray(data.safetyFlags) ? data.safetyFlags.length > 0 : Object.values(data.safetyFlags).some(Boolean)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function noteRecordHasContent(note: any): boolean {
+  return (
+    [note.subjective, note.objective, note.activities, note.observations, note.progress, note.challenges, note.nextPlan].some(
+      isNonEmptyText,
+    ) ||
+    hasStructuredClinicalContent({
+      subjectiveData: note.subjectiveData,
+      objectiveData: note.objectiveData,
+      assessmentData: note.assessmentData,
+      planData: note.planData,
+      safetyFlags: note.safetyFlags,
+      goalData: Array.isArray(note.goalData) ? (note.goalData as any[]) : [],
+    })
+  );
+}
+
 function computeAgeLabel(dob?: Date | string | null): string | null {
   if (!dob) return null;
   const birth = new Date(dob);
@@ -322,6 +391,10 @@ export class SoapNoteService {
     const staff = await this.requireStaffForUser(userId, clinicId);
     const session = await this.requireSession(sessionId, clinicId);
 
+    if (data.completeSession && !data.isAiDraft && !hasStructuredClinicalContent(data)) {
+      throw new BadRequestException('Add at least one SOAP field before completing the session');
+    }
+
     // Prevent editing a locked note
     let existingNote: any = null;
     if (data.noteId) {
@@ -426,6 +499,7 @@ export class SoapNoteService {
       }
 
       if (data.completeSession && session.status === 'SCHEDULED') {
+        const existingAttendance = await tx.therapyAttendance.findUnique({ where: { sessionId } });
         await tx.therapyAttendance.upsert({
           where: { sessionId },
           create: { sessionId, status: 'PRESENT', markedBy: userId },
@@ -435,6 +509,13 @@ export class SoapNoteService {
           where: { id: sessionId },
           data: { status: 'COMPLETED' },
         });
+        // Count the used session on the package once, when attendance becomes PRESENT.
+        if (session.patientPackageId && existingAttendance?.status !== 'PRESENT') {
+          await tx.patientPackage.update({
+            where: { id: session.patientPackageId },
+            data: { usedSessions: { increment: 1 } },
+          });
+        }
       }
 
       const notePayload = {
@@ -560,6 +641,9 @@ export class SoapNoteService {
     if (!existing) throw new NotFoundException('SOAP note not found');
     if (existing.status === 'SIGNED_LOCKED' || existing.status === 'ADDENDUM') {
       throw new BadRequestException('Note is already signed and locked');
+    }
+    if (!noteRecordHasContent(existing)) {
+      throw new BadRequestException('Add at least one SOAP field before signing the note');
     }
 
     const now = new Date();

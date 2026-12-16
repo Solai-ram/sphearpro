@@ -139,6 +139,22 @@ export class PatientsService {
       if (existing) throw new ConflictException('Email already registered');
     }
 
+    if (data.phone && data.phone.trim()) {
+      const samePhoneAndName = await this.prisma.patient.findFirst({
+        where: {
+          clinicId: data.clinicId,
+          phone: data.phone.trim(),
+          name: { equals: data.name.trim(), mode: 'insensitive' },
+          deletedAt: null,
+        },
+      });
+      if (samePhoneAndName) {
+        throw new ConflictException(
+          `Patient ${samePhoneAndName.name} (${samePhoneAndName.patientNumber}) is already registered with this name and phone. Open that patient record instead.`,
+        );
+      }
+    }
+
     const generatePatientNumber = async (): Promise<string> => {
       return nextDocumentNumber(
         this.prisma,

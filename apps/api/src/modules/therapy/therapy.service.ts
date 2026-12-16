@@ -23,6 +23,16 @@ import {
 
 const DEFAULT_SESSION_FEE = 500;
 
+/** True when the text has clinician-entered content; auto labels alone do not count. */
+function hasEnteredSoapText(value?: string | null): boolean {
+  if (!value) return false;
+  const parts = String(value)
+    .split('|')
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0 && !/^(reported by:|home practice:)/i.test(part));
+  return parts.length > 0;
+}
+
 @Injectable()
 export class TherapyService {
   constructor(
@@ -701,6 +711,63 @@ export class TherapyService {
     return { data: sessions, meta: { generated: sessions.length } };
   }
 
+  private async assignableDoctorIds(ids: string[], clinicId: string): Promise<string[]> {
+    if (!ids.length) return [];
+    const doctors = await this.prisma.staffProfile.findMany({
+      where: {
+        id: { in: ids },
+        clinicId,
+        staffType: 'DOCTOR',
+        isActive: true,
+        userId: { not: null },
+        user: { status: 'ACTIVE' },
+      },
+      select: { id: true },
+    });
+    const ok = new Set(doctors.map((d: any) => d.id));
+    return ids.filter((id) => ok.has(id));
+  }
+
+  private async assertDoctorAssignable(doctorId: string, clinicId: string) {
+    const doctor = await this.prisma.staffProfile.findFirst({
+      where: { id: doctorId, clinicId, staffType: 'DOCTOR' },
+      include: { user: { select: { status: true } } },
+    });
+    if (!doctor || !doctor.isActive || !doctor.userId || doctor.user?.status !== 'ACTIVE') {
+      throw new BadRequestException(
+        `${doctor?.name || 'This doctor'} has no active login account. Create a user account before assigning sessions.`,
+      );
+    }
+  }
+
+  private async assertNoDoctorConflict(
+    doctorId: string,
+    when: Date | string,
+    clinicId: string,
+    excludeSessionId?: string,
+  ) {
+    const existing = await this.prisma.therapySession.findFirst({
+      where: {
+        clinicId,
+        doctorId,
+        scheduledAt: new Date(when),
+        status: 'SCHEDULED',
+        ...(excludeSessionId ? { id: { not: excludeSessionId } } : {}),
+      },
+      include: {
+        therapyCase: {
+          select: { title: true, patient: { select: { name: true } } },
+        },
+      },
+    });
+    if (existing) {
+      const who = existing.therapyCase?.patient?.name;
+      throw new BadRequestException(
+        `This doctor already has a session at this time${who ? ` (${who})` : ''}. Pick another time or doctor.`,
+      );
+    }
+  }
+
   private async generateSessions(input: {
     clinicId: string;
     therapyCaseId: string;
@@ -769,19 +836,43 @@ export class TherapyService {
 
     if (sessions.length === 0) return [];
 
-    const doctorPool = (input.doctorIds && input.doctorIds.length > 0)
+    const rawPool = (input.doctorIds && input.doctorIds.length > 0)
       ? input.doctorIds
       : [input.therapistId];
+    const doctorPool = await this.assignableDoctorIds(rawPool, input.clinicId);
+
+    // Avoid booking the same doctor twice at the same time across packages.
+    const existingAtTimes = await this.prisma.therapySession.findMany({
+      where: {
+        clinicId: input.clinicId,
+        status: 'SCHEDULED',
+        doctorId: { in: doctorPool },
+        scheduledAt: { in: sessions.map((s) => s.scheduledAt) },
+      },
+      select: { doctorId: true, scheduledAt: true },
+    });
+    const busy = new Set(
+      existingAtTimes.map((s: any) => `${s.doctorId}|${new Date(s.scheduledAt).getTime()}`),
+    );
 
     const generatedAt = new Date();
     await this.prisma.therapySession.createMany({
       data: sessions.map((s, idx) => {
-        const assignedDoctorId = doctorPool[idx % doctorPool.length];
+        let assignedDoctorId: string | null = null;
+        for (let step = 0; step < doctorPool.length; step++) {
+          const candidate = doctorPool[(idx + step) % doctorPool.length];
+          const key = `${candidate}|${s.scheduledAt.getTime()}`;
+          if (!busy.has(key)) {
+            assignedDoctorId = candidate;
+            busy.add(key);
+            break;
+          }
+        }
         return {
           clinicId: input.clinicId,
           therapyCaseId: input.therapyCaseId,
           patientPackageId: input.patientPackageId,
-          therapistId: assignedDoctorId,
+          therapistId: assignedDoctorId || input.therapistId,
           doctorId: assignedDoctorId,
           scheduledAt: s.scheduledAt,
           status: 'SCHEDULED',
@@ -871,12 +962,17 @@ export class TherapyService {
     if (doctor.staffType !== 'DOCTOR') {
       throw new BadRequestException('Assign a doctor. Therapists stay on the therapy case.');
     }
+    await this.assertDoctorAssignable(data.doctorId, clinicId);
 
     const patch: { doctorId: string; scheduledAt?: Date } = { doctorId: data.doctorId };
     if (data.scheduledAt) {
       const when = new Date(data.scheduledAt);
       if (isNaN(when.getTime())) throw new BadRequestException('Invalid scheduledAt');
       patch.scheduledAt = when;
+    }
+    const conflictTime = patch.scheduledAt || session.scheduledAt;
+    if (session.status !== 'CANCELLED' && session.status !== 'COMPLETED') {
+      await this.assertNoDoctorConflict(data.doctorId, conflictTime, clinicId, id);
     }
 
     await this.prisma.therapySession.update({
@@ -922,6 +1018,8 @@ export class TherapyService {
       if (!doctor || doctor.staffType !== 'DOCTOR') {
         throw new BadRequestException('doctorId must be a doctor');
       }
+      await this.assertDoctorAssignable(data.doctorId, clinicId);
+      await this.assertNoDoctorConflict(data.doctorId, when, clinicId);
     }
 
     const patientPackageId =
@@ -966,6 +1064,9 @@ export class TherapyService {
 
     const newTime = new Date(data.scheduledAt);
     if (isNaN(newTime.getTime())) throw new BadRequestException('Invalid scheduledAt');
+    if (session.doctorId) {
+      await this.assertNoDoctorConflict(session.doctorId, newTime, clinicId, id);
+    }
 
     const updatedOriginal = await this.prisma.therapySession.update({
       where: { id },
@@ -978,6 +1079,7 @@ export class TherapyService {
         therapyCaseId: session.therapyCaseId,
         patientPackageId: session.patientPackageId,
         therapistId: session.therapistId,
+        doctorId: session.doctorId,
         scheduledAt: newTime,
         status: 'SCHEDULED',
       },
@@ -1213,7 +1315,7 @@ export class TherapyService {
         data.progress,
         data.challenges,
         data.nextPlan,
-      ].some((field) => field && field.trim());
+      ].some((field) => hasEnteredSoapText(field));
       if (!hasContent) {
         throw new BadRequestException('SOAP note is required when marking the session Completed');
       }
@@ -1284,7 +1386,7 @@ export class TherapyService {
       data.progress,
       data.challenges,
       data.nextPlan,
-    ].some((field) => field && field.trim());
+    ].some((field) => hasEnteredSoapText(field));
     if (!hasContent) throw new BadRequestException('At least one SOAP field is required');
 
     const author = await this.resolveNoteAuthor(data.createdBy, data.therapistId, session);
