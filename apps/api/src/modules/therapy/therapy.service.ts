@@ -548,10 +548,6 @@ export class TherapyService {
       }
     }
 
-    this.communicationService.queueTherapySessions(sessions.map((s: { id: string }) => s.id)).catch((error) => {
-      console.error('Failed to queue therapy WhatsApp:', error);
-    });
-
     return {
       ...withRemaining(patientPackage),
       sessionsGenerated: sessions.length,
@@ -702,10 +698,6 @@ export class TherapyService {
       entityId: therapyCaseId,
       result: 'SUCCESS',
       metadata: { count: sessions.length, frequency, patientPackageId },
-    });
-
-    this.communicationService.queueTherapySessions(sessions.map((s: { id: string }) => s.id)).catch((error) => {
-      console.error('Failed to queue therapy WhatsApp:', error);
     });
 
     return { data: sessions, meta: { generated: sessions.length } };

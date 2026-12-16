@@ -38,6 +38,7 @@ import { InvoicePrintPage } from './pages/billing/InvoicePrintPage';
 import { BillingReportPage } from './pages/billing/BillingReportPage';
 import { RevenueReportPage } from './pages/billing/RevenueReportPage';
 import { OpRegistrationReceiptPage } from './pages/patients/OpRegistrationReceiptPage';
+import { OpReceiptReprintPage } from './pages/patients/OpReceiptReprintPage';
 import { ServiceMasterPage } from './pages/patients/ServiceMasterPage';
 import { PaymentsPage } from './pages/billing/PaymentsPage';
 import { InventoryOverviewPage } from './pages/inventory/InventoryOverviewPage';
@@ -58,6 +59,7 @@ import { EmployeesMasterPage } from './pages/admin/EmployeesMasterPage';
 import { RolesPage } from './pages/admin/RolesPage';
 import { AuditPage } from './pages/admin/AuditPage';
 import { SettingsPage } from './pages/admin/SettingsPage';
+import { WhatsappMonitorPage } from './pages/admin/WhatsappMonitorPage';
 import { AttendanceTodayPage } from './pages/attendance/AttendanceTodayPage';
 import { AttendanceHistoryPage } from './pages/attendance/AttendanceHistoryPage';
 import { AttendanceLeavePage } from './pages/attendance/AttendanceLeavePage';
@@ -164,6 +166,7 @@ function App() {
         <Route path="/patients/op-review" element={<ClinicalCreatePage />} />
         <Route path="/patients/services" element={<ServiceMasterPage />} />
         <Route path="/patients/op-report" element={<OpReportPage />} />
+        <Route path="/patients/receipt-reprint" element={<OpReceiptReprintPage />} />
         <Route path="/patients/:id" element={<PatientDetailPage />} />
         <Route path="/patients/:id/edit" element={<PatientEditPage />} />
         <Route path="/patients/:id/documents" element={<PatientDocumentsPage />} />
@@ -249,6 +252,7 @@ function App() {
         <Route path="/subscription/invoices" element={<SubscriptionInvoicesPage />} />
         <Route path="/audit" element={<AuditPage />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/whatsapp/monitor" element={<WhatsappMonitorPage />} />
         <Route path="/setup" element={<ClinicSetupPage />} />
       </Route>
 

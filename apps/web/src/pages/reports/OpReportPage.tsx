@@ -90,7 +90,7 @@ function doctorDisplay(name?: string | null) {
 }
 
 function isReviewCase(c: any) {
-  return Boolean(c?.vitals?.isReview || (c?.visits && c.visits.length > 0));
+  return c?.vitals?.isReview === true;
 }
 
 function initials(name?: string) {
@@ -107,7 +107,6 @@ export function OpReportPage() {
   const [patientName, setPatientName] = useState('');
   const [phone, setPhone] = useState('');
   const [doctorId, setDoctorId] = useState('');
-  const [department, setDepartment] = useState('');
   const [visitType, setVisitType] = useState<'ALL' | 'NEW' | 'REVIEW'>('ALL');
   const [status, setStatus] = useState<'ALL' | 'OPEN' | 'CLOSED'>('ALL');
 
@@ -166,7 +165,6 @@ export function OpReportPage() {
         regNo: regNo.trim() || undefined,
         patientName: patientName.trim() || undefined,
         phone: phone.trim() || undefined,
-        department: department.trim() || undefined,
         providerId: doctorId || undefined,
         status: status !== 'ALL' ? status : undefined,
         startDate: startDate ? `${startDate}T00:00:00.000Z` : undefined,
@@ -241,7 +239,6 @@ export function OpReportPage() {
     setPatientName('');
     setPhone('');
     setDoctorId('');
-    setDepartment('');
     setVisitType('ALL');
     setStatus('ALL');
     setStartDate(todayIso);
@@ -416,7 +413,6 @@ export function OpReportPage() {
     patientName.trim(),
     phone.trim(),
     doctorId,
-    department,
     visitType !== 'ALL' ? visitType : '',
     status !== 'ALL' ? status : '',
   ].filter(Boolean).length;
@@ -753,22 +749,6 @@ export function OpReportPage() {
                     {doctorDisplay(d.name)}
                   </option>
                 ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="label text-xs text-gray-500">Department</label>
-              <select
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                className="input text-sm"
-              >
-                <option value="">All departments</option>
-                <option value="ENT">ENT</option>
-                <option value="AUDIOLOGY">Audiology</option>
-                <option value="SPEECH">Speech therapy</option>
-                <option value="GENERAL">General medicine</option>
-                <option value="PAEDIATRICS">Paediatrics</option>
               </select>
             </div>
 

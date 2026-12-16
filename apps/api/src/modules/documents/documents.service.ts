@@ -112,35 +112,6 @@ export class DocumentsService {
       },
     });
 
-    const reportCategories: DocCategory[] = [
-      'AUDIOGRAM',
-      'LAB_REPORT',
-      'THERAPY_ASSESSMENT',
-      'PRESCRIPTION',
-    ];
-    if (reportCategories.includes(input.category)) {
-      try {
-        const clinic = await this.prisma.clinic.findUnique({
-          where: { id: input.clinicId },
-          select: { whatsappAutoSendReports: true },
-        });
-        if (clinic?.whatsappAutoSendReports && patient.phone) {
-          await this.openWaService.sendDocumentForClinic(input.clinicId, {
-            to: patient.phone,
-            buffer: input.fileBuffer,
-            mimeType: input.mimeType,
-            filename: input.fileName,
-            caption: `Hello ${patient.name}, your ${input.category.replace(/_/g, ' ').toLowerCase()} (${input.fileName}) is ready.`,
-            patientId: input.patientId,
-            referenceType: 'DOCUMENT',
-            referenceId: document.id,
-          });
-        }
-      } catch (err) {
-        console.error('Auto-send investigation report on WhatsApp failed:', err);
-      }
-    }
-
     return document;
   }
 
@@ -273,35 +244,8 @@ export class DocumentsService {
     return { url, fileName: document.fileName, mimeType: document.mimeType };
   }
 
-  async sendDocumentWhatsapp(id: string, clinicId: string) {
-    const document = await this.findById(id, clinicId);
-    const patient = await this.prisma.patient.findFirst({
-      where: { id: document.patientId, clinicId },
-      select: { id: true, name: true, phone: true },
-    });
-    if (!patient?.phone) {
-      throw new BadRequestException('Patient does not have a phone number on file');
-    }
-
-    const res = await this.s3Client.send(
-      new GetObjectCommand({ Bucket: this.bucket, Key: document.s3Key }),
-    );
-    const chunks: Uint8Array[] = [];
-    for await (const chunk of res.Body as AsyncIterable<Uint8Array>) {
-      chunks.push(chunk);
-    }
-    const buffer = Buffer.concat(chunks);
-
-    return this.openWaService.sendDocumentForClinic(clinicId, {
-      to: patient.phone,
-      buffer,
-      mimeType: document.mimeType || 'application/pdf',
-      filename: document.fileName,
-      caption: `Hello ${patient.name}, please find attached your ${String(document.category).replace(/_/g, ' ').toLowerCase()} (${document.fileName}).`,
-      patientId: patient.id,
-      referenceType: 'DOCUMENT',
-      referenceId: document.id,
-    });
+  async sendDocumentWhatsapp(_id: string, _clinicId: string) {
+    throw new BadRequestException('Only bills/invoices can be sent on WhatsApp now');
   }
 
   async deleteDocument(id: string, clinicId: string, userId?: string) {

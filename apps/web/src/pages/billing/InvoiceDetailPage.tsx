@@ -83,7 +83,7 @@ export function InvoiceDetailPage() {
             setError(null);
             try {
               await whatsappApi.sendInvoiceBill(invoice.id);
-              setWaSent('Bill sent on WhatsApp.');
+              setWaSent('Invoice PDF sent on WhatsApp.');
             } catch (err) {
               setError(err instanceof Error ? err.message : 'WhatsApp send failed');
             } finally {
@@ -92,7 +92,7 @@ export function InvoiceDetailPage() {
           }}
         >
           <MessageSquare className="w-4 h-4 mr-1.5" />
-          {waSending ? 'Sending...' : 'Send on WhatsApp'}
+          {waSending ? 'Sending...' : 'Send PDF on WhatsApp'}
         </button>
       </div>
       {waSent && <div className="p-3 rounded-lg bg-emerald-50 text-emerald-800 text-sm">{waSent}</div>}

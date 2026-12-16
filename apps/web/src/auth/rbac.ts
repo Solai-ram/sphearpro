@@ -68,6 +68,11 @@ export const navigation: readonly NavItem[] = [
         roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST', 'BILLING'],
       },
       {
+        name: 'OP receipt reprint',
+        href: '/patients/receipt-reprint',
+        roles: ['ADMIN', 'RECEPTIONIST', 'BILLING'],
+      },
+      {
         name: 'Patient search',
         href: '/patients/lookup',
         roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST', 'BILLING'],
@@ -232,6 +237,12 @@ export const navigation: readonly NavItem[] = [
     ],
   },
   { name: 'Audit', href: '/audit', icon: 'audit', roles: ['ADMIN'] },
+  {
+    name: 'WhatsApp',
+    href: '/whatsapp/monitor',
+    icon: 'communication',
+    roles: ['ADMIN', 'RECEPTIONIST', 'BILLING'],
+  },
   { name: 'Settings', href: '/settings', icon: 'settings', roles: ['ADMIN'] },
 ];
 

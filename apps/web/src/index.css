@@ -2246,6 +2246,27 @@ button.pricing-cta:disabled {
     padding: 0;
     box-shadow: none;
     border-radius: 0;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .op-receipt-sheet {
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+    border-radius: 0;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .op-receipt-idbar,
+  .op-receipt-badge,
+  .op-receipt-body {
+    break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 
   .report-kpis {

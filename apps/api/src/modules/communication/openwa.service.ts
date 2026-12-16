@@ -227,15 +227,14 @@ export class OpenWaService {
     data: { whatsappAutoSendBills?: boolean; whatsappAutoSendReports?: boolean },
     actorId?: string,
   ) {
+    // Only bills/invoices are sent on WhatsApp now; report auto-send is ignored.
     const updated = await this.prisma.clinic.update({
       where: { id: clinicId },
       data: {
         ...(data.whatsappAutoSendBills !== undefined
           ? { whatsappAutoSendBills: data.whatsappAutoSendBills }
           : {}),
-        ...(data.whatsappAutoSendReports !== undefined
-          ? { whatsappAutoSendReports: data.whatsappAutoSendReports }
-          : {}),
+        whatsappAutoSendReports: false,
       },
       select: {
         whatsappAutoSendBills: true,
@@ -255,6 +254,81 @@ export class OpenWaService {
     });
 
     return updated;
+  }
+
+  async listBillMessages(
+    clinicId: string,
+    params: {
+      page?: number;
+      limit?: number;
+      status?: string;
+      search?: string;
+      startDate?: string;
+      endDate?: string;
+    } = {},
+  ) {
+    const page = Math.max(1, Number(params.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(params.limit) || 20));
+    const skip = (page - 1) * limit;
+
+    const baseWhere: any = {
+      clinicId,
+      channel: 'WHATSAPP',
+      type: { in: ['INVOICE', 'PAYMENT_RECEIPT'] },
+      mediaFilename: { not: null },
+    };
+    const where: any = { ...baseWhere };
+    if (params.status) where.status = params.status;
+    if (params.search?.trim()) {
+      const q = params.search.trim();
+      where.OR = [
+        { to: { contains: q, mode: 'insensitive' } },
+        { patient: { name: { contains: q, mode: 'insensitive' } } },
+        { invoice: { invoiceNumber: { contains: q, mode: 'insensitive' } } },
+      ];
+    }
+    if (params.startDate || params.endDate) {
+      where.createdAt = {};
+      if (params.startDate) where.createdAt.gte = new Date(params.startDate);
+      if (params.endDate) where.createdAt.lte = new Date(params.endDate);
+    }
+
+    const [data, total, grouped] = await Promise.all([
+      this.prisma.communicationMessage.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          patient: { select: { id: true, name: true, patientNumber: true, phone: true } },
+          invoice: { select: { id: true, invoiceNumber: true, grandTotal: true, status: true } },
+        },
+      }),
+      this.prisma.communicationMessage.count({ where }),
+      this.prisma.communicationMessage.groupBy({
+        by: ['status'],
+        where: baseWhere,
+        _count: { _all: true },
+      }),
+    ]);
+
+    const counts: Record<string, number> = {};
+    for (const row of grouped || []) {
+      counts[row.status] = Number(row._count?._all || 0);
+    }
+
+    return {
+      data,
+      meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
+      summary: {
+        total: Object.values(counts).reduce((a, b) => a + b, 0),
+        queued: counts.QUEUED || 0,
+        sent: counts.SENT || 0,
+        delivered: counts.DELIVERED || 0,
+        read: counts.READ || 0,
+        failed: counts.FAILED || 0,
+      },
+    };
   }
 
   async disconnect(clinicId: string, actorId?: string) {

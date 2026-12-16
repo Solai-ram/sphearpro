@@ -1,8 +1,7 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, Download, FileText, Loader2, MessageSquare, Search, Trash2, Upload } from 'lucide-react';
+import { AlertCircle, Download, FileText, Loader2, Search, Trash2, Upload } from 'lucide-react';
 import { documentsApi, type PatientDocument } from '../../services/documents';
-import { whatsappApi } from '../../services/whatsapp';
 import { patientsApi } from '../../services/patients';
 
 export function DocumentsPage() {
@@ -166,17 +165,6 @@ export function DocumentsPage() {
                   <td className="p-3 text-right space-x-2 whitespace-nowrap">
                     <button className="text-blue-700 inline-flex items-center gap-1" onClick={() => documentsApi.download(doc.id).catch((err) => setError(err.message))}>
                       <Download className="w-4 h-4" /> Download
-                    </button>
-                    <button
-                      className="text-emerald-700 inline-flex items-center gap-1"
-                      onClick={() =>
-                        whatsappApi
-                          .sendDocumentReport(doc.id)
-                          .then(() => alert(`Sent ${doc.fileName} on WhatsApp`))
-                          .catch((err) => setError(err.message))
-                      }
-                    >
-                      <MessageSquare className="w-4 h-4" /> WhatsApp
                     </button>
                     <button
                       className="text-red-600 inline-flex items-center gap-1"

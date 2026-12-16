@@ -283,8 +283,8 @@ export class BillingController {
   }
 
   @Post('invoices/:id/send-whatsapp')
-  @Authenticated('billing.view')
-  @ApiOperation({ summary: 'Send patient bill / receipt via clinic WhatsApp' })
+  @Authenticated('billing.invoice.view')
+  @ApiOperation({ summary: 'Send invoice PDF to patient via clinic WhatsApp' })
   async sendInvoiceWhatsapp(
     @Param('id') id: string,
     @CurrentUser() user: { clinicId?: string },

@@ -9,7 +9,7 @@ import { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { CommunicationService } from '../communication/communication.service';
 import { OpenWaService } from '../communication/openwa.service';
-import { buildTextPdf } from './pdf';
+import { buildInvoicePdf, buildPaymentReceiptPdf } from './billing-pdf';
 import { amountInWordsInr } from './inr-words';
 import { resolveRange } from '../dashboard/dashboard.service';
 import { nextDocumentNumber } from '../../common/numbering/document-number';
@@ -267,12 +267,6 @@ export class BillingService {
       metadata: { invoiceId: invoice.id, grandTotal },
     });
 
-    try {
-      await this.communicationService.queueInvoiceNotification(invoice.id);
-    } catch (error) {
-      console.error('Failed to queue invoice WhatsApp:', error);
-    }
-
     if (data.payment?.method) {
       const payAmount = data.payment.amount == null ? grandTotal : roundMoney(data.payment.amount);
       if (payAmount > 0) {
@@ -516,12 +510,6 @@ export class BillingService {
     });
 
     try {
-      await this.communicationService.queuePaymentReceipt(payment.id);
-    } catch (error) {
-      console.error('Failed to queue payment receipt:', error);
-    }
-
-    try {
       const clinic = await this.prisma.clinic.findUnique({
         where: { id: data.clinicId },
         select: { whatsappAutoSendBills: true },
@@ -582,83 +570,57 @@ export class BillingService {
     return payment;
   }
 
-  async invoicePdf(id: string, clinicId: string, actorId?: string) {
-    const invoice = await this.findInvoiceById(id, clinicId);
-    const clinic = await this.clinicSettings();
+  private async buildInvoicePdfFile(invoice: any, clinic: Awaited<ReturnType<BillingService['clinicSettings']>>) {
     const paid = money(invoice.paidAmount);
     const balance = money(invoice.outstanding);
-    const qtyTotal = (invoice.items || []).reduce((s: number, i: any) => s + Number(i.quantity || 0), 0);
-    const discountTotal = money(invoice.discountTotal);
     const amountTotal = money(invoice.grandTotal);
     const lastPay = (invoice.payments || []).find((p: any) => p.status === 'SUCCESS');
     const paymentMode = lastPay?.method || (paid > 0 ? 'Mixed' : 'Credit');
-    const billAddress = this.formatAddress(invoice.patient?.address);
-
-    const hasProducts = (invoice.items || []).some((item: any) => item.billableType === 'PRODUCT');
-    const lines = [
-      clinic.name,
-      clinic.logoText ? `Logo: ${clinic.logoText}` : '',
-      clinic.address,
-      clinic.phone ? `Phone No.: ${clinic.phone}` : '',
-      clinic.email ? `Email: ${clinic.email}` : '',
-      clinic.gstin ? `GSTIN: ${clinic.gstin}` : '',
-      clinic.state ? `State: ${clinic.state}` : '',
-      '',
-      'Bill To',
-      invoice.patient?.name || '',
-      billAddress,
-      invoice.patient?.phone ? `Contact No.: ${invoice.patient.phone}` : '',
-      '',
-      `Invoice No.: ${invoice.invoiceNumber}`,
-      `Date: ${new Date(invoice.issueDate).toLocaleDateString('en-IN')}`,
-      '',
-      hasProducts
-        ? '# | Product Name | Hearing Aid Model | Serial No. | Warranty | Colour | Qty | Price/Unit | Discount | Amount'
-        : '# | Service / Item | Qty | Price/Unit | Discount | Amount',
-      ...(invoice.items || []).map((item: any, index: number) =>
-        hasProducts
-          ? [
-              index + 1,
-              item.description,
-              item.model || '-',
-              item.serialNo || '-',
-              item.warranty || '-',
-              item.colour || '-',
-              item.quantity,
-              `Rs ${money(item.unitPrice).toFixed(2)}`,
-              `Rs ${money(item.discount).toFixed(2)}`,
-              `Rs ${money(item.lineTotal).toFixed(2)}`,
-            ].join(' | ')
-          : [
-              index + 1,
-              item.description,
-              item.quantity,
-              `Rs ${money(item.unitPrice).toFixed(2)}`,
-              `Rs ${money(item.discount).toFixed(2)}`,
-              `Rs ${money(item.lineTotal).toFixed(2)}`,
-            ].join(' | '),
+    const paymentRefs = Array.from(
+      new Set(
+        (invoice.payments || [])
+          .filter((p: any) => p.status === 'SUCCESS' && p.reference)
+          .map((p: any) => `${p.method}: ${p.reference}`),
       ),
-      `Total Qty ${qtyTotal}  Discount Rs ${discountTotal.toFixed(2)}  Amount Rs ${amountTotal.toFixed(2)}`,
-      '',
-      `Invoice Amount In Words: ${amountInWordsInr(amountTotal)}`,
-      '',
-      'Terms and Conditions',
-      ...clinic.terms,
-      '',
-      `Sub Total: Rs ${money(invoice.subtotal).toFixed(2)}`,
-      `Discount: Rs ${discountTotal.toFixed(2)}`,
-      `Total: Rs ${amountTotal.toFixed(2)}`,
-      `Received: Rs ${paid.toFixed(2)}`,
-      `Balance: Rs ${balance.toFixed(2)}`,
-      `Payment mode: ${paymentMode}`,
-      ...Array.from(
-        new Set(
-          (invoice.payments || [])
-            .filter((p: any) => p.status === 'SUCCESS' && p.reference)
-            .map((p: any) => `${p.method}: ${p.reference}`),
-        ),
-      ).map((ref: any) => `Payment reference: ${ref}`),
-    ].filter((line) => line !== '');
+    ).map((ref: any) => {
+      const [method, ...rest] = String(ref).split(':');
+      return { method, reference: rest.join(':').trim() };
+    });
+
+    const buffer = buildInvoicePdf({
+      clinic,
+      invoice: {
+        invoiceNumber: invoice.invoiceNumber,
+        issueDate: invoice.issueDate,
+        dueDate: invoice.dueDate,
+        status: invoice.status,
+        notes: invoice.notes,
+        items: invoice.items || [],
+        subtotal: money(invoice.subtotal),
+        discountTotal: money(invoice.discountTotal),
+        taxTotal: money(invoice.taxTotal),
+        grandTotal: amountTotal,
+        paidAmount: paid,
+        outstanding: balance,
+        paymentMode,
+        paymentRefs,
+      },
+      patient: {
+        name: invoice.patient?.name || 'Patient',
+        patientNumber: invoice.patient?.patientNumber,
+        phone: invoice.patient?.phone,
+        address: this.formatAddress(invoice.patient?.address),
+      },
+      amountInWords: amountInWordsInr(amountTotal),
+    });
+
+    return { fileName: `${invoice.invoiceNumber}.pdf`, buffer };
+  }
+
+  async invoicePdf(id: string, clinicId: string, actorId?: string) {
+    const invoice = await this.findInvoiceById(id, clinicId);
+    const clinic = await this.clinicSettings();
+    const file = await this.buildInvoicePdfFile(invoice, clinic);
 
     await this.auditService.log({
       actorId,
@@ -670,29 +632,35 @@ export class BillingService {
       result: 'SUCCESS',
     });
 
-    return {
-      fileName: `${invoice.invoiceNumber}.pdf`,
-      buffer: buildTextPdf(clinic.title, lines),
-    };
+    return file;
   }
 
   async paymentReceiptPdf(id: string, clinicId: string, actorId?: string) {
     const payment = await this.findPaymentById(id, clinicId);
     const clinic = await this.clinicSettings();
-    const lines = [
-      clinic.name,
-      clinic.address,
-      clinic.phone ? `Phone: ${clinic.phone}` : '',
-      '',
-      `Receipt for payment ${payment.id.slice(-8).toUpperCase()}`,
-      `Date: ${new Date(payment.paidAt).toLocaleString('en-IN')}`,
-      `Patient: ${payment.patient?.name || ''} (${payment.patient?.patientNumber || ''})`,
-      `Invoice: ${payment.invoice?.invoiceNumber || payment.invoiceId}`,
-      `Method: ${payment.method}`,
-      payment.reference ? `Reference: ${payment.reference}` : '',
-      `Amount received: Rs ${money(payment.amount).toFixed(2)}`,
-      `Status: ${payment.status}`,
-    ].filter((line) => line !== '');
+    const buffer = buildPaymentReceiptPdf({
+      clinic,
+      payment: {
+        id: payment.id,
+        paidAt: payment.paidAt,
+        method: payment.method,
+        reference: payment.reference,
+        amount: money(payment.amount),
+        status: payment.status,
+      },
+      patient: {
+        name: payment.patient?.name || 'Patient',
+        patientNumber: payment.patient?.patientNumber,
+        phone: payment.patient?.phone,
+        address: this.formatAddress(payment.patient?.address),
+      },
+      invoice: {
+        invoiceNumber: payment.invoice?.invoiceNumber,
+        grandTotal: payment.invoice?.grandTotal,
+        paidAmount: payment.invoice?.paidAmount,
+        outstanding: payment.invoice?.outstanding,
+      },
+    });
 
     await this.auditService.log({
       actorId,
@@ -706,7 +674,7 @@ export class BillingService {
 
     return {
       fileName: `receipt-${payment.invoice?.invoiceNumber || payment.id}.pdf`,
-      buffer: buildTextPdf('Payment receipt', lines),
+      buffer,
     };
   }
 
@@ -1091,31 +1059,23 @@ export class BillingService {
       where: { id: clinicId },
       select: { name: true },
     });
+    const settings = await this.clinicSettings();
+    const { fileName, buffer } = await this.buildInvoicePdfFile(invoice, settings);
 
-    const itemsSummary = (invoice.items || [])
-      .map(
-        (it: any) =>
-          `• ${it.description} (${it.quantity} x ₹${Number(it.unitPrice).toFixed(2)}) = ₹${Number(it.total).toFixed(2)}`,
-      )
-      .join('\n');
+    const balance = money(invoice.outstanding ?? invoice.balanceDue ?? 0);
+    const caption = [
+      `${clinic?.name || settings.name || 'Clinic'} - ${invoice.status === 'PAID' ? 'Payment Receipt' : 'Invoice'}`,
+      `Invoice ${invoice.invoiceNumber}`,
+      `Total Rs ${money(invoice.grandTotal).toFixed(2)} | Paid Rs ${money(invoice.paidAmount).toFixed(2)} | Balance Rs ${balance.toFixed(2)}`,
+      'Please find the PDF attached.',
+    ].join('\n');
 
-    const text = [
-      `*${clinic?.name || 'Clinic'} — Bill / Receipt*`,
-      `Patient: ${invoice.patient.name} (${invoice.patient.patientNumber})`,
-      `Invoice #: ${invoice.invoiceNumber}`,
-      `Status: ${invoice.status}`,
-      itemsSummary ? `\n*Items:*\n${itemsSummary}` : '',
-      `\nTotal: ₹${Number(invoice.grandTotal).toFixed(2)}`,
-      `Paid: ₹${Number(invoice.paidAmount).toFixed(2)}`,
-      `Balance Due: ₹${Number(invoice.balanceDue ?? 0).toFixed(2)}`,
-      `\nThank you for visiting ${clinic?.name || 'our clinic'}.`,
-    ]
-      .filter(Boolean)
-      .join('\n');
-
-    return this.openWaService.sendTextForClinic(clinicId, {
+    return this.openWaService.sendDocumentForClinic(clinicId, {
       to: phone,
-      text,
+      buffer,
+      mimeType: 'application/pdf',
+      filename: fileName,
+      caption,
       patientId: invoice.patientId,
       invoiceId: invoice.id,
       referenceType: 'INVOICE',

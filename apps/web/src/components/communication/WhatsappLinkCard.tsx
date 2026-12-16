@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   CheckCircle2,
@@ -18,7 +19,7 @@ export function WhatsappLinkCard() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [testPhone, setTestPhone] = useState('');
-  const [testType, setTestType] = useState<'TEXT' | 'SAMPLE_BILL' | 'SAMPLE_REPORT'>('TEXT');
+  const [testType, setTestType] = useState<'TEXT' | 'SAMPLE_BILL'>('TEXT');
   const [testText, setTestText] = useState('');
   const [sendingTest, setSendingTest] = useState(false);
 
@@ -105,7 +106,7 @@ export function WhatsappLinkCard() {
   };
 
   const toggleAutomation = async (
-    field: 'whatsappAutoSendBills' | 'whatsappAutoSendReports',
+    field: 'whatsappAutoSendBills',
     value: boolean,
   ) => {
     setError(null);
@@ -152,7 +153,7 @@ export function WhatsappLinkCard() {
           <div>
             <h2 className="text-lg font-semibold text-gray-900">WhatsApp Integration (OpenWA)</h2>
             <p className="text-xs text-gray-500">
-              Link your clinic WhatsApp by scanning a QR code to send bills and investigation reports automatically.
+              Link your clinic WhatsApp by scanning a QR code to send invoice PDFs to patients.
             </p>
           </div>
         </div>
@@ -266,20 +267,12 @@ export function WhatsappLinkCard() {
           />
         </label>
 
-        <label className="flex items-center justify-between gap-3 p-3 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-50">
-          <div>
-            <p className="text-sm font-medium text-gray-900">Auto-send Investigation & Lab Reports</p>
-            <p className="text-xs text-gray-500">
-              Automatically send Audiograms, Lab Reports, Therapy Assessments, and Prescriptions when uploaded.
-            </p>
-          </div>
-          <input
-            type="checkbox"
-            className="h-4 w-4"
-            checked={Boolean(statusData?.autoSendReports)}
-            onChange={(e) => toggleAutomation('whatsappAutoSendReports', e.target.checked)}
-          />
-        </label>
+        <p className="text-xs text-gray-500">
+          Only invoice/bill PDFs are sent on WhatsApp. Patient documents are not sent on WhatsApp.
+        </p>
+        <Link to="/whatsapp/monitor" className="btn-secondary inline-flex text-xs">
+          Open WhatsApp delivery monitor
+        </Link>
       </div>
 
       {/* Test Option */}
@@ -287,7 +280,7 @@ export function WhatsappLinkCard() {
         <div>
           <h3 className="text-sm font-semibold text-gray-900">Test Option</h3>
           <p className="text-xs text-gray-500">
-            Enter a WhatsApp number and choose what to test (Text message, Sample Bill, or Sample Investigation Report PDF).
+            Enter a WhatsApp number and choose what to test (Text message or Sample Bill PDF).
           </p>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
@@ -301,11 +294,10 @@ export function WhatsappLinkCard() {
           <select
             className="input text-xs"
             value={testType}
-            onChange={(e) => setTestType(e.target.value as 'TEXT' | 'SAMPLE_BILL' | 'SAMPLE_REPORT')}
+            onChange={(e) => setTestType(e.target.value as 'TEXT' | 'SAMPLE_BILL')}
           >
             <option value="TEXT">Text Message</option>
-            <option value="SAMPLE_BILL">Sample Bill / Receipt</option>
-            <option value="SAMPLE_REPORT">Sample Report (PDF)</option>
+            <option value="SAMPLE_BILL">Sample Bill (PDF)</option>
           </select>
           <button type="submit" disabled={sendingTest || !testPhone.trim()} className="btn-primary text-xs">
             <Send className="w-3.5 h-3.5 mr-1" /> {sendingTest ? 'Sending...' : 'Send Test'}
