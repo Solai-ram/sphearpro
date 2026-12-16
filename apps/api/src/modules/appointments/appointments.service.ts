@@ -124,9 +124,15 @@ export class AppointmentsService {
 
   /** Free clinic slots for a doctor on a calendar day (respects schedule + booked sessions). */
   async getDoctorAvailability(doctorId: string, dateYmd: string, clinicId: string, excludeSessionId?: string) {
-    const doctor = await this.prisma.staffProfile.findFirst({ where: { id: doctorId, clinicId } });
+    const doctor = await this.prisma.staffProfile.findFirst({
+      where: { id: doctorId, clinicId },
+      include: { user: { select: { status: true } } },
+    });
     if (!doctor) throw new NotFoundException('Doctor not found');
     if (doctor.staffType !== 'DOCTOR') throw new BadRequestException('Staff must be a doctor');
+    if (!doctor.isActive || (doctor.userId && doctor.user?.status !== 'ACTIVE')) {
+      throw new BadRequestException('Doctor is inactive');
+    }
 
     const day = new Date(`${dateYmd}T12:00:00`);
     if (isNaN(day.getTime())) throw new BadRequestException('Invalid date');
@@ -197,7 +203,13 @@ export class AppointmentsService {
 
     const [doctors, templates, sessions] = await Promise.all([
       this.prisma.staffProfile.findMany({
-        where: { clinicId, staffType: 'DOCTOR', isProvider: true },
+        where: {
+          clinicId,
+          staffType: 'DOCTOR',
+          isProvider: true,
+          isActive: true,
+          OR: [{ userId: null }, { user: { status: 'ACTIVE' } }],
+        },
         orderBy: { name: 'asc' },
         select: { id: true, name: true, specialization: true },
       }),
@@ -224,12 +236,20 @@ export class AppointmentsService {
       }),
     ]);
 
+    // Sessions of a removed or disabled doctor stay visible as unassigned so they can be reassigned.
+    const activeDoctorIds = new Set(doctors.map((d: any) => d.id));
+    const visibleSessions = sessions.map((session: any) =>
+      session.doctorId && !activeDoctorIds.has(session.doctorId)
+        ? { ...session, doctorId: null, doctor: null }
+        : session,
+    );
+
     return {
       date: dateYmd,
       dayOfWeek: dayStart.getDay(),
       doctors,
       slotTemplates: templates,
-      sessions,
+      sessions: visibleSessions,
     };
   }
 
