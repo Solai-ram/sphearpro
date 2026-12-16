@@ -36,7 +36,12 @@ export class StaffService {
 
   async listProvidersDirectory(clinicId: string) {
     const data = await this.prisma.staffProfile.findMany({
-      where: { clinicId, isProvider: true, isActive: true },
+      where: {
+        clinicId,
+        isProvider: true,
+        isActive: true,
+        OR: [{ userId: null }, { user: { status: 'ACTIVE' } }],
+      },
       orderBy: { name: 'asc' },
       select: {
         id: true,
