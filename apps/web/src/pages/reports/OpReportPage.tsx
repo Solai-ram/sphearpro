@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Printer,
@@ -8,14 +8,19 @@ import {
   Columns,
   Calendar,
   RotateCcw,
-  Play,
   ChevronDown,
-  ChevronUp,
   Check,
   Loader2,
   X,
-  ArrowUpDown,
+  Search,
+  SlidersHorizontal,
+  RefreshCw,
+  Users,
+  UserPlus,
+  Repeat,
+  Stethoscope,
   FileCheck,
+  Eye,
 } from 'lucide-react';
 import { clinicalApi } from '../../services/clinical';
 import { appointmentsApi } from '../../services/appointments';
@@ -24,7 +29,32 @@ import { ageFromDob, formatAddress } from '../../lib/age';
 
 type DoctorOption = { id: string; name: string; department?: string };
 
-// Helper to format Date to DD-MM-YYYY HH:mm
+const COLUMN_LABELS: Record<string, string> = {
+  sno: 'S. No',
+  regNo: 'Reg No',
+  tokenNo: 'Token No',
+  visitDate: 'Visit Date',
+  visitType: 'Visit Type',
+  abhaId: 'ABHA ID / UHID',
+  name: 'Patient Name',
+  age: 'Age',
+  gender: 'Gender',
+  department: 'Department',
+  doctor: 'Doctor',
+  relationName: 'Father / Spouse Name',
+  mobile: 'Mobile',
+  address: 'Address',
+};
+
+const DATE_PRESETS: { id: string; label: string }[] = [
+  { id: 'today', label: 'Today' },
+  { id: 'yesterday', label: 'Yesterday' },
+  { id: 'last7', label: 'Last 7 days' },
+  { id: 'last30', label: 'Last 30 days' },
+  { id: 'thisMonth', label: 'This month' },
+  { id: 'lastMonth', label: 'Last month' },
+];
+
 function formatVisitDate(value?: string | Date) {
   if (!value) return '—';
   const d = new Date(value);
@@ -37,7 +67,6 @@ function formatVisitDate(value?: string | Date) {
   return `${dd}-${mm}-${yyyy} ${hh}:${min}`;
 }
 
-// Helper to format Date to DD-MM-YYYY
 function formatDateOnly(value?: string | Date) {
   if (!value) return '—';
   const d = new Date(value);
@@ -48,7 +77,6 @@ function formatDateOnly(value?: string | Date) {
   return `${dd}-${mm}-${yyyy}`;
 }
 
-// Helper for date math
 function toIsoDate(d: Date) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -56,11 +84,25 @@ function toIsoDate(d: Date) {
   return `${y}-${m}-${day}`;
 }
 
+function doctorDisplay(name?: string | null) {
+  if (!name) return '—';
+  return name.startsWith('Dr') ? name : `Dr. ${name}`;
+}
+
+function isReviewCase(c: any) {
+  return Boolean(c?.vitals?.isReview || (c?.visits && c.visits.length > 0));
+}
+
+function initials(name?: string) {
+  if (!name) return '?';
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  return (parts[0][0] + (parts[parts.length - 1][0] || '')).toUpperCase();
+}
+
 export function OpReportPage() {
-  // Collapsible filter panel
   const [filterCollapsed, setFilterCollapsed] = useState(false);
 
-  // Search filter states
   const [regNo, setRegNo] = useState('');
   const [patientName, setPatientName] = useState('');
   const [phone, setPhone] = useState('');
@@ -69,7 +111,6 @@ export function OpReportPage() {
   const [visitType, setVisitType] = useState<'ALL' | 'NEW' | 'REVIEW'>('ALL');
   const [status, setStatus] = useState<'ALL' | 'OPEN' | 'CLOSED'>('ALL');
 
-  // Date range picker states
   const todayIso = toIsoDate(new Date());
   const [startDate, setStartDate] = useState(todayIso);
   const [endDate, setEndDate] = useState(todayIso);
@@ -77,10 +118,8 @@ export function OpReportPage() {
   const [tempStart, setTempStart] = useState(todayIso);
   const [tempEnd, setTempEnd] = useState(todayIso);
 
-  // Doctors & Departments
   const [doctors, setDoctors] = useState<DoctorOption[]>([]);
 
-  // Results & Table states
   const [cases, setCases] = useState<OpCase[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [tableFilter, setTableFilter] = useState('');
@@ -89,7 +128,6 @@ export function OpReportPage() {
   const [copySuccess, setCopySuccess] = useState(false);
   const [groupByDoctor, setGroupByDoctor] = useState(false);
 
-  // Column visibility state
   const [visibleColumns, setVisibleColumns] = useState<Record<string, boolean>>({
     sno: true,
     regNo: true,
@@ -108,10 +146,8 @@ export function OpReportPage() {
   });
   const [isColMenuOpen, setIsColMenuOpen] = useState(false);
 
-  // Print ref
   const tableRef = useRef<HTMLTableElement>(null);
 
-  // Load doctors on mount
   useEffect(() => {
     appointmentsApi
       .getDoctors()
@@ -119,7 +155,6 @@ export function OpReportPage() {
       .catch(() => setDoctors([]));
   }, []);
 
-  // Fetch report data
   const fetchReport = async () => {
     setIsLoading(true);
     setCurrentPage(1);
@@ -140,11 +175,10 @@ export function OpReportPage() {
 
       let list = res.data || [];
 
-      // Client-side Visit Type filter (NEW vs REVIEW)
       if (visitType !== 'ALL') {
         list = list.filter((c: any) => {
-          const isReview = Boolean(c.vitals?.isReview || (c.visits && c.visits.length > 0));
-          return visitType === 'REVIEW' ? isReview : !isReview;
+          const review = isReviewCase(c);
+          return visitType === 'REVIEW' ? review : !review;
         });
       }
 
@@ -156,13 +190,11 @@ export function OpReportPage() {
     }
   };
 
-  // Run on mount
   useEffect(() => {
     fetchReport();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Preset Date range selection
   const applyPreset = (preset: string) => {
     const now = new Date();
     let s = new Date();
@@ -204,7 +236,6 @@ export function OpReportPage() {
     setIsDatePopupOpen(false);
   };
 
-  // Reset all filters
   const handleReset = () => {
     setRegNo('');
     setPatientName('');
@@ -216,9 +247,9 @@ export function OpReportPage() {
     setStartDate(todayIso);
     setEndDate(todayIso);
     setTableFilter('');
+    setCurrentPage(1);
   };
 
-  // Export to Excel / CSV
   const handleExportCsv = () => {
     if (cases.length === 0) return;
 
@@ -242,7 +273,7 @@ export function OpReportPage() {
     const rows = cases.map((c: any, index) => {
       const p = c.patient || {};
       const pAge = ageFromDob(p.dateOfBirth);
-      const isReview = Boolean(c.vitals?.isReview || (c.visits && c.visits.length > 0));
+      const isReview = isReviewCase(c);
       const relData = p.emergencyContact as Record<string, string> | undefined;
       const doc = c.provider?.name || '—';
       const dept = c.provider?.department || c.provider?.specialization || 'OP';
@@ -275,37 +306,43 @@ export function OpReportPage() {
     document.body.removeChild(link);
   };
 
-  // Copy table to clipboard
   const handleCopy = () => {
     if (cases.length === 0) return;
-    const headers = [
-      'S.No\tReg No\tToken No\tVisit Date\tVisit Type\tPatient Name\tAge\tGender\tDepartment\tDoctor\tRelation Name\tMobile\tAddress',
-    ];
+    const header =
+      'S.No\tReg No\tToken No\tVisit Date\tVisit Type\tPatient Name\tAge\tGender\tDepartment\tDoctor\tRelation Name\tMobile\tAddress';
     const rows = cases.map((c: any, idx) => {
       const p = c.patient || {};
       const pAge = ageFromDob(p.dateOfBirth);
-      const isReview = Boolean(c.vitals?.isReview || (c.visits && c.visits.length > 0));
+      const isReview = isReviewCase(c);
       const relData = p.emergencyContact as Record<string, string> | undefined;
       const doc = c.provider?.name || '—';
       const dept = c.provider?.department || c.provider?.specialization || 'OP';
-      return `${idx + 1}\t${p.patientNumber || ''}\tOP-${idx + 1}\t${formatVisitDate(c.createdAt)}\t${
-        isReview ? 'REVIEW' : 'NEW'
-      }\t${p.name || ''}\t${pAge != null ? `${pAge} Y` : ''}\t${p.gender || ''}\t${dept}\t${doc}\t${
-        relData?.name || ''
-      }\t${p.phone || ''}\t${formatAddress(p.address)}`;
+      return [
+        idx + 1,
+        p.patientNumber || '',
+        `OP-${idx + 1}`,
+        formatVisitDate(c.createdAt),
+        isReview ? 'REVIEW' : 'NEW',
+        p.name || '',
+        pAge != null ? `${pAge} Y` : '',
+        p.gender || '',
+        dept,
+        doc,
+        relData?.name || '',
+        p.phone || '',
+        formatAddress(p.address),
+      ].join('\t');
     });
 
-    navigator.clipboard.writeText([headers, ...rows].join('\n'));
+    navigator.clipboard.writeText([header, ...rows].join('\n'));
     setCopySuccess(true);
     setTimeout(() => setCopySuccess(false), 2000);
   };
 
-  // Print report
   const handlePrint = () => {
     window.print();
   };
 
-  // In-table quick search filter
   const filteredCases = useMemo(() => {
     if (!tableFilter.trim()) return cases;
     const q = tableFilter.toLowerCase().trim();
@@ -329,7 +366,22 @@ export function OpReportPage() {
     });
   }, [cases, tableFilter]);
 
-  // Grouped or ungrouped cases
+  const stats = useMemo(() => {
+    let review = 0;
+    const doctorSet = new Set<string>();
+    for (const c of filteredCases as any[]) {
+      if (isReviewCase(c)) review += 1;
+      const name = c.provider?.name;
+      if (name) doctorSet.add(name);
+    }
+    return {
+      total: filteredCases.length,
+      newVisits: filteredCases.length - review,
+      reviewVisits: review,
+      doctors: doctorSet.size,
+    };
+  }, [filteredCases]);
+
   const paginatedData = useMemo(() => {
     if (pageSize === 9999) return filteredCases;
     const start = (currentPage - 1) * pageSize;
@@ -338,260 +390,146 @@ export function OpReportPage() {
 
   const totalPages = pageSize === 9999 ? 1 : Math.ceil(filteredCases.length / pageSize) || 1;
 
+  const rowsWithNumber = useMemo(
+    () =>
+      paginatedData.map((c, index) => ({
+        c: c as any,
+        rowNumber: pageSize === 9999 ? index + 1 : (currentPage - 1) * pageSize + index + 1,
+      })),
+    [paginatedData, currentPage, pageSize],
+  );
+
+  const groupedRows = useMemo(() => {
+    const map = new Map<string, { c: any; rowNumber: number }[]>();
+    for (const row of rowsWithNumber) {
+      const key = doctorDisplay(row.c.provider?.name);
+      const list = map.get(key) || [];
+      list.push(row);
+      map.set(key, list);
+    }
+    return Array.from(map.entries());
+  }, [rowsWithNumber]);
+
+  const visibleCount = Object.values(visibleColumns).filter(Boolean).length || 1;
+  const activeFilterCount = [
+    regNo.trim(),
+    patientName.trim(),
+    phone.trim(),
+    doctorId,
+    department,
+    visitType !== 'ALL' ? visitType : '',
+    status !== 'ALL' ? status : '',
+  ].filter(Boolean).length;
+
+  const renderRow = (c: any, rowNumber: number) => {
+    const p = c.patient || {};
+    const patientAge = ageFromDob(p.dateOfBirth);
+    const review = isReviewCase(c);
+    const relData = p.emergencyContact as Record<string, string> | undefined;
+    const relName = relData?.name || '—';
+    const docName = doctorDisplay(c.provider?.name);
+    const dept = c.provider?.department || c.provider?.specialization || 'OP';
+    const formattedAddr = formatAddress(p.address);
+
+    return (
+      <tr key={c.id} className="group border-b border-slate-100 transition-colors last:border-b-0 hover:bg-blue-50/40">
+        {visibleColumns.sno && (
+          <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-slate-400">{rowNumber}</td>
+        )}
+        {visibleColumns.regNo && (
+          <td className="whitespace-nowrap px-3 py-2.5">
+            <Link
+              to={`/patients/${p.id}`}
+              className="font-mono text-xs font-semibold text-blue-700 hover:underline"
+              title="Open patient profile"
+            >
+              {p.patientNumber || '—'}
+            </Link>
+          </td>
+        )}
+        {visibleColumns.tokenNo && (
+          <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-slate-500">
+            OP-{String(rowNumber).padStart(2, '0')}
+          </td>
+        )}
+        {visibleColumns.visitDate && (
+          <td className="whitespace-nowrap px-3 py-2.5 text-xs text-slate-600">{formatVisitDate(c.createdAt)}</td>
+        )}
+        {visibleColumns.visitType && (
+          <td className="whitespace-nowrap px-3 py-2.5">
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                review ? 'bg-violet-100 text-violet-700' : 'bg-emerald-100 text-emerald-700'
+              }`}
+            >
+              {review ? <Repeat className="h-2.5 w-2.5" /> : <UserPlus className="h-2.5 w-2.5" />}
+              {review ? 'Review' : 'New'}
+            </span>
+          </td>
+        )}
+        {visibleColumns.abhaId && (
+          <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-slate-500">
+            {p.id ? p.id.slice(-8).toUpperCase() : '—'}
+          </td>
+        )}
+        {visibleColumns.name && (
+          <td className="whitespace-nowrap px-3 py-2.5">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[10px] font-semibold text-blue-700">
+                {initials(p.name)}
+              </span>
+              <span className="text-sm font-medium text-slate-900">{p.name || '—'}</span>
+            </div>
+          </td>
+        )}
+        {visibleColumns.age && (
+          <td className="whitespace-nowrap px-3 py-2.5 text-xs text-slate-600">
+            {patientAge != null ? `${patientAge} Y` : '—'}
+          </td>
+        )}
+        {visibleColumns.gender && (
+          <td className="whitespace-nowrap px-3 py-2.5 text-xs uppercase text-slate-600">
+            {p.gender || '—'}
+          </td>
+        )}
+        {visibleColumns.department && (
+          <td className="whitespace-nowrap px-3 py-2.5 text-xs uppercase text-slate-600">{dept}</td>
+        )}
+        {visibleColumns.doctor && (
+          <td className="whitespace-nowrap px-3 py-2.5 text-xs font-medium text-slate-800">{docName}</td>
+        )}
+        {visibleColumns.relationName && (
+          <td className="whitespace-nowrap px-3 py-2.5 text-xs text-slate-600">{relName}</td>
+        )}
+        {visibleColumns.mobile && (
+          <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-slate-700">{p.phone || '—'}</td>
+        )}
+        {visibleColumns.address && (
+          <td className="max-w-[16rem] truncate px-3 py-2.5 text-xs text-slate-600" title={formattedAddr}>
+            {formattedAddr || '—'}
+          </td>
+        )}
+      </tr>
+    );
+  };
+
   return (
     <div className="space-y-4">
-      {/* 1. Header Banner */}
-      <div className="bg-[#2980b9] text-white px-4 py-2.5 rounded-lg flex items-center justify-between shadow-xs">
-        <div className="flex items-center gap-2">
-          <FileCheck className="w-5 h-5 text-white" />
-          <h1 className="text-base font-bold tracking-wide uppercase">OP REPORT</h1>
-          <span className="text-xs text-blue-100 font-normal pl-2 border-l border-blue-400">
-            Real-time Report Builder
+      {/* Header */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-center gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+            <FileCheck className="h-5 w-5" />
           </span>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setFilterCollapsed((p) => !p)}
-          className="p-1 rounded hover:bg-white/10 text-white transition-colors cursor-pointer"
-          title={filterCollapsed ? 'Expand Filter Panel' : 'Collapse Filter Panel'}
-        >
-          {filterCollapsed ? <ChevronDown className="w-5 h-5" /> : <ChevronUp className="w-5 h-5" />}
-        </button>
-      </div>
-
-      {/* 2. Filter Panel (Collapsible) */}
-      {!filterCollapsed && (
-        <div className="card p-4 space-y-3 bg-white border border-gray-200 rounded-lg shadow-2xs">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-3">
-            {/* Column 1 */}
-            <div>
-              <label className="block text-xs text-gray-500 mb-1">Reg No</label>
-              <input
-                type="text"
-                placeholder="Reg No"
-                value={regNo}
-                onChange={(e) => setRegNo(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && fetchReport()}
-                className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden font-mono transition-colors"
-              />
-            </div>
-
-            {/* Column 2 */}
-            <div>
-              <label className="block text-xs text-gray-500 mb-1">Patient Name</label>
-              <input
-                type="text"
-                placeholder="Patient Name"
-                value={patientName}
-                onChange={(e) => setPatientName(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && fetchReport()}
-                className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden transition-colors"
-              />
-            </div>
-
-            {/* Column 3 */}
-            <div>
-              <label className="block text-xs text-gray-500 mb-1">Doctor</label>
-              <select
-                value={doctorId}
-                onChange={(e) => setDoctorId(e.target.value)}
-                className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden text-gray-700 transition-colors"
-              >
-                <option value="">All Doctors / Providers</option>
-                {doctors.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name.startsWith('Dr') ? d.name : `Dr. ${d.name}`}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Column 4 */}
-            <div>
-              <label className="block text-xs text-gray-500 mb-1">Visit Type</label>
-              <select
-                value={visitType}
-                onChange={(e) => setVisitType(e.target.value as any)}
-                className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden text-gray-700 transition-colors"
-              >
-                <option value="ALL">All Visit Types</option>
-                <option value="NEW">NEW</option>
-                <option value="REVIEW">REVIEW</option>
-              </select>
-            </div>
-
-            {/* Row 2: Department, Mobile, Status */}
-            <div>
-              <label className="block text-xs text-gray-500 mb-1">Department</label>
-              <select
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden text-gray-700 transition-colors"
-              >
-                <option value="">All Departments</option>
-                <option value="ENT">OTORHINOLARYNGOLOGY (ENT)</option>
-                <option value="AUDIOLOGY">AUDIOLOGY</option>
-                <option value="SPEECH">SPEECH THERAPY</option>
-                <option value="GENERAL">GENERAL MEDICINE</option>
-                <option value="PAEDIATRICS">PAEDIATRICS</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs text-gray-500 mb-1">Mobile</label>
-              <input
-                type="text"
-                placeholder="Mobile Number"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && fetchReport()}
-                className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden font-mono transition-colors"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs text-gray-500 mb-1">Case Status</label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as any)}
-                className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden text-gray-700 transition-colors"
-              >
-                <option value="ALL">All Statuses</option>
-                <option value="OPEN">OPEN</option>
-                <option value="CLOSED">CLOSED</option>
-              </select>
-            </div>
-
-            <div className="flex items-end pb-1 text-xs text-gray-600">
-              <span className="font-semibold text-blue-700">
-                Total Visits: {filteredCases.length}
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 3. Toolbar Row with Export Actions and Date Range Controls */}
-      <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3 pt-1">
-        {/* Left: Export & View Actions */}
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <button
-            type="button"
-            onClick={handlePrint}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 font-medium cursor-pointer shadow-2xs"
-            title="Print Report"
-          >
-            <Printer className="w-3.5 h-3.5 text-blue-600" />
-            Print
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 font-medium cursor-pointer shadow-2xs"
-            title="Copy Table to Clipboard"
-          >
-            {copySuccess ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-amber-600" />}
-            {copySuccess ? 'Copied!' : 'Copy'}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 font-medium cursor-pointer shadow-2xs"
-            title="Export to Excel / CSV"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-            Excel
-          </button>
-
-          <button
-            type="button"
-            onClick={handlePrint}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 font-medium cursor-pointer shadow-2xs"
-            title="Save as PDF"
-          >
-            <FileText className="w-3.5 h-3.5 text-rose-600" />
-            PDF
-          </button>
-
-          {/* Column View Toggle */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setIsColMenuOpen((p) => !p)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 font-medium cursor-pointer shadow-2xs"
-            >
-              <Columns className="w-3.5 h-3.5 text-indigo-600" />
-              Column View
-            </button>
-
-            {isColMenuOpen && (
-              <div className="absolute left-0 mt-1 w-52 bg-white rounded-lg shadow-xl border border-gray-200 p-2 z-50 text-xs space-y-1">
-                <div className="font-semibold text-gray-700 pb-1 border-b border-gray-100 flex items-center justify-between">
-                  <span>Toggle Columns</span>
-                  <button
-                    type="button"
-                    onClick={() => setIsColMenuOpen(false)}
-                    className="text-gray-400 hover:text-gray-600"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-                {Object.keys(visibleColumns).map((col) => (
-                  <label key={col} className="flex items-center gap-2 p-1 hover:bg-gray-50 rounded cursor-pointer capitalize">
-                    <input
-                      type="checkbox"
-                      checked={visibleColumns[col]}
-                      onChange={(e) =>
-                        setVisibleColumns((prev) => ({ ...prev, [col]: e.target.checked }))
-                      }
-                      className="rounded text-blue-600"
-                    />
-                    <span>{col.replace(/([A-Z])/g, ' $1')}</span>
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Page Length */}
-          <div className="inline-flex items-center gap-1 border border-gray-300 rounded bg-white px-2 py-1 shadow-2xs">
-            <span className="text-gray-500">Page Length:</span>
-            <select
-              value={pageSize}
-              onChange={(e) => {
-                setPageSize(Number(e.target.value));
-                setCurrentPage(1);
-              }}
-              className="bg-transparent font-medium text-gray-800 focus:outline-hidden cursor-pointer"
-            >
-              <option value={10}>10</option>
-              <option value={25}>25</option>
-              <option value={50}>50</option>
-              <option value={100}>100</option>
-              <option value={9999}>All</option>
-            </select>
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">OP Report</h1>
+            <p className="text-sm text-gray-500">
+              Outpatient visit register. Filter, view and export visits.
+            </p>
           </div>
         </div>
 
-        {/* Right: Group toggle, Date Range Pill, GO, RESET */}
-        <div className="flex flex-wrap items-center gap-2 text-xs relative">
-          {/* No Group / Group by Doctor */}
-          <button
-            type="button"
-            onClick={() => setGroupByDoctor((p) => !p)}
-            className={`px-3 py-1.5 rounded font-semibold tracking-wide transition-colors cursor-pointer ${
-              groupByDoctor
-                ? 'bg-blue-600 text-white'
-                : 'bg-[#3c6382] text-white hover:bg-[#2b4c65]'
-            }`}
-          >
-            {groupByDoctor ? 'GROUPED' : 'NO GROUP'}
-          </button>
-
-          {/* Date Range Pill */}
+        <div className="relative flex flex-wrap items-center gap-2">
           <div className="relative">
             <button
               type="button"
@@ -600,109 +538,72 @@ export function OpReportPage() {
                 setTempEnd(endDate);
                 setIsDatePopupOpen((p) => !p);
               }}
-              className="px-3 py-1.5 rounded bg-[#1e272e] hover:bg-[#2f3640] text-white font-mono text-xs flex items-center gap-2 cursor-pointer shadow-xs transition-colors"
-              title="Change Query date range"
+              className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-700 shadow-xs hover:border-blue-300 hover:text-blue-700"
             >
-              <Calendar className="w-3.5 h-3.5 text-cyan-400" />
-              <span>
-                {formatDateOnly(startDate)} TO {formatDateOnly(endDate)}
+              <Calendar className="h-4 w-4 text-blue-600" />
+              <span className="font-mono">
+                {formatDateOnly(startDate)} to {formatDateOnly(endDate)}
               </span>
-              <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
+              <ChevronDown className="h-3.5 w-3.5 text-gray-400" />
             </button>
 
-            {/* Date Range Popover */}
             {isDatePopupOpen && (
-              <div className="absolute right-0 mt-1 w-80 bg-white rounded-xl shadow-2xl border border-gray-200 p-4 z-50 animate-in fade-in zoom-in-95 space-y-3">
-                <div className="flex items-center justify-between pb-2 border-b border-gray-100">
-                  <span className="font-bold text-gray-800 text-xs">Select Date Range</span>
+              <div className="absolute right-0 z-50 mt-2 w-80 space-y-3 rounded-xl border border-gray-200 bg-white p-4 text-xs shadow-xl">
+                <div className="flex items-center justify-between border-b border-gray-100 pb-2">
+                  <span className="text-xs font-semibold text-gray-800">Select date range</span>
                   <button
                     type="button"
                     onClick={() => setIsDatePopupOpen(false)}
                     className="text-gray-400 hover:text-gray-600"
                   >
-                    <X className="w-4 h-4" />
+                    <X className="h-4 w-4" />
                   </button>
                 </div>
 
-                {/* Preset buttons */}
-                <div className="grid grid-cols-2 gap-1.5 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => applyPreset('today')}
-                    className="p-1.5 rounded text-left hover:bg-blue-50 text-gray-700 hover:text-blue-700 font-medium"
-                  >
-                    Today
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyPreset('yesterday')}
-                    className="p-1.5 rounded text-left hover:bg-blue-50 text-gray-700 hover:text-blue-700 font-medium"
-                  >
-                    Yesterday
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyPreset('last7')}
-                    className="p-1.5 rounded text-left hover:bg-blue-50 text-gray-700 hover:text-blue-700 font-medium"
-                  >
-                    Last 7 Days
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyPreset('last30')}
-                    className="p-1.5 rounded text-left hover:bg-blue-50 text-gray-700 hover:text-blue-700 font-medium"
-                  >
-                    Last 30 Days
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyPreset('thisMonth')}
-                    className="p-1.5 rounded text-left hover:bg-blue-50 text-gray-700 hover:text-blue-700 font-medium"
-                  >
-                    This Month
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyPreset('lastMonth')}
-                    className="p-1.5 rounded text-left hover:bg-blue-50 text-gray-700 hover:text-blue-700 font-medium"
-                  >
-                    Last Month
-                  </button>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {DATE_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => applyPreset(preset.id)}
+                      className="rounded-md border border-transparent px-2 py-1.5 text-left font-medium text-gray-700 hover:border-blue-100 hover:bg-blue-50 hover:text-blue-700"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
                 </div>
 
-                {/* Custom inputs */}
-                <div className="pt-2 border-t border-gray-100 space-y-2">
-                  <span className="font-semibold text-gray-600 block text-[11px] uppercase">
-                    Custom Range
+                <div className="space-y-2 border-t border-gray-100 pt-3">
+                  <span className="block text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                    Custom range
                   </span>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[10px] text-gray-500 mb-0.5">FROM</label>
+                      <label className="mb-1 block text-[10px] font-medium text-gray-500">FROM</label>
                       <input
                         type="date"
                         value={tempStart}
                         onChange={(e) => setTempStart(e.target.value)}
-                        className="input h-8 text-xs py-0 px-2"
+                        className="input h-8 px-2 py-0 text-xs"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] text-gray-500 mb-0.5">TO</label>
+                      <label className="mb-1 block text-[10px] font-medium text-gray-500">TO</label>
                       <input
                         type="date"
                         value={tempEnd}
                         onChange={(e) => setTempEnd(e.target.value)}
-                        className="input h-8 text-xs py-0 px-2"
+                        className="input h-8 px-2 py-0 text-xs"
                       />
                     </div>
                   </div>
                 </div>
 
-                {/* Apply / Cancel */}
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
+                <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-3">
                   <button
                     type="button"
                     onClick={() => setIsDatePopupOpen(false)}
-                    className="px-3 py-1 rounded bg-rose-50 text-rose-700 hover:bg-rose-100 font-semibold text-xs"
+                    className="rounded-md px-3 py-1.5 font-medium text-gray-600 hover:bg-gray-100"
                   >
                     Cancel
                   </button>
@@ -713,288 +614,452 @@ export function OpReportPage() {
                       setEndDate(tempEnd);
                       setIsDatePopupOpen(false);
                     }}
-                    className="px-4 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs"
+                    className="rounded-md bg-blue-600 px-4 py-1.5 font-semibold text-white hover:bg-blue-700"
                   >
-                    Apply
+                    Apply dates
                   </button>
                 </div>
               </div>
             )}
           </div>
 
-          {/* GO Button */}
           <button
             type="button"
             onClick={fetchReport}
             disabled={isLoading}
-            className="px-4 py-1.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold uppercase tracking-wider inline-flex items-center gap-1 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+            className="btn-primary px-4 py-2 text-xs"
           >
-            {isLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 fill-current" />}
-            GO
+            {isLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+            Apply filters
           </button>
+          <button type="button" onClick={handleReset} className="btn-secondary px-3 py-2 text-xs">
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset
+          </button>
+        </div>
+      </div>
 
-          {/* RESET Button */}
+      {/* Summary cards */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="card flex items-center gap-3 p-4">
+          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+            <Users className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="text-xs text-gray-500">Total visits</p>
+            <p className="text-xl font-bold text-gray-900">{stats.total}</p>
+          </div>
+        </div>
+        <div className="card flex items-center gap-3 p-4">
+          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+            <UserPlus className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="text-xs text-gray-500">New visits</p>
+            <p className="text-xl font-bold text-gray-900">{stats.newVisits}</p>
+          </div>
+        </div>
+        <div className="card flex items-center gap-3 p-4">
+          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-violet-50 text-violet-600">
+            <Repeat className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="text-xs text-gray-500">Review visits</p>
+            <p className="text-xl font-bold text-gray-900">{stats.reviewVisits}</p>
+          </div>
+        </div>
+        <div className="card flex items-center gap-3 p-4">
+          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+            <Stethoscope className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="text-xs text-gray-500">Doctors seen</p>
+            <p className="text-xl font-bold text-gray-900">{stats.doctors}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter panel */}
+      <div className="card p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <SlidersHorizontal className="h-4 w-4 text-blue-600" />
+            <h2 className="text-sm font-semibold text-gray-900">Filters</h2>
+            {activeFilterCount > 0 && (
+              <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                {activeFilterCount} active
+              </span>
+            )}
+          </div>
           <button
             type="button"
-            onClick={handleReset}
-            className="px-3 py-1.5 rounded bg-rose-600 hover:bg-rose-700 text-white font-bold uppercase tracking-wider inline-flex items-center gap-1 shadow-xs transition-colors cursor-pointer"
+            onClick={() => setFilterCollapsed((p) => !p)}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-700"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
-            RESET
+            <Eye className="h-3.5 w-3.5" />
+            {filterCollapsed ? 'Show filters' : 'Hide filters'}
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${filterCollapsed ? '-rotate-90' : ''}`} />
           </button>
         </div>
+
+        {!filterCollapsed && (
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label className="label text-xs text-gray-500">Reg No</label>
+              <input
+                type="text"
+                placeholder="For example P000112"
+                value={regNo}
+                onChange={(e) => setRegNo(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && fetchReport()}
+                className="input font-mono text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="label text-xs text-gray-500">Patient name</label>
+              <input
+                type="text"
+                placeholder="Search patient name"
+                value={patientName}
+                onChange={(e) => setPatientName(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && fetchReport()}
+                className="input text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="label text-xs text-gray-500">Mobile</label>
+              <input
+                type="text"
+                placeholder="Mobile number"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && fetchReport()}
+                className="input font-mono text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="label text-xs text-gray-500">Doctor</label>
+              <select
+                value={doctorId}
+                onChange={(e) => setDoctorId(e.target.value)}
+                className="input text-sm"
+              >
+                <option value="">All doctors</option>
+                {doctors.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {doctorDisplay(d.name)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="label text-xs text-gray-500">Department</label>
+              <select
+                value={department}
+                onChange={(e) => setDepartment(e.target.value)}
+                className="input text-sm"
+              >
+                <option value="">All departments</option>
+                <option value="ENT">ENT</option>
+                <option value="AUDIOLOGY">Audiology</option>
+                <option value="SPEECH">Speech therapy</option>
+                <option value="GENERAL">General medicine</option>
+                <option value="PAEDIATRICS">Paediatrics</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="label text-xs text-gray-500">Visit type</label>
+              <select
+                value={visitType}
+                onChange={(e) => setVisitType(e.target.value as 'ALL' | 'NEW' | 'REVIEW')}
+                className="input text-sm"
+              >
+                <option value="ALL">All visit types</option>
+                <option value="NEW">New</option>
+                <option value="REVIEW">Review</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="label text-xs text-gray-500">Case status</label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as 'ALL' | 'OPEN' | 'CLOSED')}
+                className="input text-sm"
+              >
+                <option value="ALL">All statuses</option>
+                <option value="OPEN">Open</option>
+                <option value="CLOSED">Closed</option>
+              </select>
+            </div>
+
+            <div className="flex items-end">
+              <p className="w-full rounded-lg bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
+                Showing <strong className="text-slate-900">{filteredCases.length}</strong> visits
+                <br />
+                <span className="font-mono text-[11px]">
+                  {formatDateOnly(startDate)} – {formatDateOnly(endDate)}
+                </span>
+                <br />
+                Press Enter in a field to run the search.
+              </p>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Quick Search inside Table */}
-      <div className="flex items-center justify-end text-xs">
-        <div className="flex items-center gap-2">
-          <span className="text-gray-600 font-medium">Search:</span>
-          <input
-            type="text"
-            placeholder="Quick table filter..."
-            value={tableFilter}
-            onChange={(e) => {
-              setTableFilter(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="border border-gray-300 rounded px-2.5 py-1 text-xs focus:ring-1 focus:ring-cyan-500 focus:outline-hidden bg-white w-48 shadow-2xs"
-          />
+      {/* Table card */}
+      <div className="card overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-gray-100 p-3 sm:p-4">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+            <div className="relative w-full sm:w-72">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search in the loaded visits..."
+                value={tableFilter}
+                onChange={(e) => {
+                  setTableFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="input w-full pl-9 text-sm"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="btn-secondary px-3 py-1.5 text-xs"
+                title="Print report"
+              >
+                <Printer className="h-3.5 w-3.5 text-blue-600" />
+                Print
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="btn-secondary px-3 py-1.5 text-xs"
+                title="Copy table to clipboard"
+              >
+                {copySuccess ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5 text-amber-600" />
+                )}
+                {copySuccess ? 'Copied' : 'Copy'}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="btn-secondary px-3 py-1.5 text-xs"
+                title="Export to Excel or CSV"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                Excel
+              </button>
+
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="btn-secondary px-3 py-1.5 text-xs"
+                title="Save as PDF"
+              >
+                <FileText className="h-3.5 w-3.5 text-rose-600" />
+                PDF
+              </button>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsColMenuOpen((p) => !p)}
+                  className="btn-secondary px-3 py-1.5 text-xs"
+                >
+                  <Columns className="h-3.5 w-3.5 text-indigo-600" />
+                  Columns
+                </button>
+
+                {isColMenuOpen && (
+                  <div className="absolute right-0 z-50 mt-1 max-h-80 w-56 space-y-0.5 overflow-y-auto rounded-xl border border-gray-200 bg-white p-2 text-xs shadow-xl">
+                    <div className="flex items-center justify-between border-b border-gray-100 px-1 pb-1.5 font-semibold text-gray-700">
+                      <span>Show columns</span>
+                      <button
+                        type="button"
+                        onClick={() => setIsColMenuOpen(false)}
+                        className="text-gray-400 hover:text-gray-600"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    {Object.keys(visibleColumns).map((col) => (
+                      <label
+                        key={col}
+                        className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 hover:bg-gray-50"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={visibleColumns[col]}
+                          onChange={(e) =>
+                            setVisibleColumns((prev) => ({ ...prev, [col]: e.target.checked }))
+                          }
+                          className="rounded text-blue-600"
+                        />
+                        <span>{COLUMN_LABELS[col] || col}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <label className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs text-gray-600">
+                Rows
+                <select
+                  value={pageSize}
+                  onChange={(e) => {
+                    setPageSize(Number(e.target.value));
+                    setCurrentPage(1);
+                  }}
+                  className="bg-transparent font-semibold text-gray-800 focus:outline-none"
+                >
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                  <option value={100}>100</option>
+                  <option value={9999}>All</option>
+                </select>
+              </label>
+
+              <button
+                type="button"
+                onClick={() => setGroupByDoctor((p) => !p)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  groupByDoctor
+                    ? 'bg-blue-600 text-white'
+                    : 'border border-gray-200 bg-white text-gray-600 hover:border-blue-300 hover:text-blue-700'
+                }`}
+              >
+                <Users className="h-3.5 w-3.5" />
+                Group by doctor
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
 
-      {/* 4. OP Report Hospital Records Table */}
-      <div className="border border-gray-200 rounded-lg overflow-hidden shadow-2xs bg-white">
         <div className="overflow-x-auto">
-          <table ref={tableRef} className="w-full text-xs text-left">
-            <thead className="bg-[#487eb0] text-white font-semibold">
+          <table ref={tableRef} className="w-full text-left text-xs">
+            <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
               <tr>
-                {visibleColumns.sno && (
-                  <th className="px-2.5 py-2 whitespace-nowrap border-r border-white/20">
-                    <div className="flex items-center gap-1">
-                      <span>S.NO</span>
-                      <ArrowUpDown className="w-3 h-3 opacity-70" />
-                    </div>
-                  </th>
-                )}
-                {visibleColumns.regNo && (
-                  <th className="px-2.5 py-2 whitespace-nowrap border-r border-white/20">
-                    <div className="flex items-center gap-1">
-                      <span>REG NO</span>
-                      <ArrowUpDown className="w-3 h-3 opacity-70" />
-                    </div>
-                  </th>
-                )}
-                {visibleColumns.tokenNo && (
-                  <th className="px-2.5 py-2 whitespace-nowrap border-r border-white/20">
-                    <div className="flex items-center gap-1">
-                      <span>TOKEN NO</span>
-                      <ArrowUpDown className="w-3 h-3 opacity-70" />
-                    </div>
-                  </th>
-                )}
-                {visibleColumns.visitDate && (
-                  <th className="px-2.5 py-2 whitespace-nowrap border-r border-white/20">
-                    <div className="flex items-center gap-1">
-                      <span>VISIT DATE</span>
-                      <ArrowUpDown className="w-3 h-3 opacity-70" />
-                    </div>
-                  </th>
-                )}
-                {visibleColumns.visitType && (
-                  <th className="px-2.5 py-2 whitespace-nowrap border-r border-white/20">
-                    <div className="flex items-center gap-1">
-                      <span>VISIT TYPE</span>
-                      <ArrowUpDown className="w-3 h-3 opacity-70" />
-                    </div>
-                  </th>
-                )}
-                {visibleColumns.abhaId && (
-                  <th className="px-2.5 py-2 whitespace-nowrap border-r border-white/20">ABHA ID / UHID</th>
-                )}
-                {visibleColumns.name && (
-                  <th className="px-2.5 py-2 whitespace-nowrap border-r border-white/20">
-                    <div className="flex items-center gap-1">
-                      <span>NAME</span>
-                      <ArrowUpDown className="w-3 h-3 opacity-70" />
-                    </div>
-                  </th>
-                )}
-                {visibleColumns.age && (
-                  <th className="px-2.5 py-2 whitespace-nowrap border-r border-white/20">AGE</th>
-                )}
-                {visibleColumns.gender && (
-                  <th className="px-2.5 py-2 whitespace-nowrap border-r border-white/20">GENDER</th>
-                )}
-                {visibleColumns.department && (
-                  <th className="px-2.5 py-2 whitespace-nowrap border-r border-white/20">DEPARTMENT</th>
-                )}
-                {visibleColumns.doctor && (
-                  <th className="px-2.5 py-2 whitespace-nowrap border-r border-white/20">DOCTOR</th>
-                )}
+                {visibleColumns.sno && <th className="whitespace-nowrap px-3 py-3">S. No</th>}
+                {visibleColumns.regNo && <th className="whitespace-nowrap px-3 py-3">Reg No</th>}
+                {visibleColumns.tokenNo && <th className="whitespace-nowrap px-3 py-3">Token No</th>}
+                {visibleColumns.visitDate && <th className="whitespace-nowrap px-3 py-3">Visit date</th>}
+                {visibleColumns.visitType && <th className="whitespace-nowrap px-3 py-3">Visit type</th>}
+                {visibleColumns.abhaId && <th className="whitespace-nowrap px-3 py-3">ABHA ID / UHID</th>}
+                {visibleColumns.name && <th className="whitespace-nowrap px-3 py-3">Patient name</th>}
+                {visibleColumns.age && <th className="whitespace-nowrap px-3 py-3">Age</th>}
+                {visibleColumns.gender && <th className="whitespace-nowrap px-3 py-3">Gender</th>}
+                {visibleColumns.department && <th className="whitespace-nowrap px-3 py-3">Department</th>}
+                {visibleColumns.doctor && <th className="whitespace-nowrap px-3 py-3">Doctor</th>}
                 {visibleColumns.relationName && (
-                  <th className="px-2.5 py-2 whitespace-nowrap border-r border-white/20">FATHER / SPOUSE NAME</th>
+                  <th className="whitespace-nowrap px-3 py-3">Father / Spouse name</th>
                 )}
-                {visibleColumns.mobile && (
-                  <th className="px-2.5 py-2 whitespace-nowrap border-r border-white/20">MOBILE</th>
-                )}
-                {visibleColumns.address && (
-                  <th className="px-2.5 py-2 whitespace-nowrap">ADDRESS</th>
-                )}
+                {visibleColumns.mobile && <th className="whitespace-nowrap px-3 py-3">Mobile</th>}
+                {visibleColumns.address && <th className="whitespace-nowrap px-3 py-3">Address</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={14} className="px-4 py-12 text-center text-gray-500">
-                    <Loader2 className="w-6 h-6 animate-spin text-cyan-600 mx-auto mb-2" />
-                    Generating OP report...
-                  </td>
-                </tr>
-              ) : paginatedData.length === 0 ? (
-                <tr>
-                  <td colSpan={14} className="px-4 py-12 text-center text-gray-400">
-                    No OP visits found for the selected query date range ({formatDateOnly(startDate)} to {formatDateOnly(endDate)}).
-                  </td>
-                </tr>
-              ) : (
-                paginatedData.map((c: any, index) => {
-                  const p = c.patient || {};
-                  const patientAge = ageFromDob(p.dateOfBirth);
-                  const isReview = Boolean(c.vitals?.isReview || (c.visits && c.visits.length > 0));
-                  const relData = p.emergencyContact as Record<string, string> | undefined;
-                  const relName = relData?.name || '—';
-                  const docName = c.provider?.name
-                    ? c.provider.name.startsWith('Dr')
-                      ? c.provider.name
-                      : `Dr. ${c.provider.name}`
-                    : '—';
-                  const dept =
-                    c.provider?.department || c.provider?.specialization || 'OP';
-                  const formattedAddr = formatAddress(p.address);
-                  const rowNumber = (currentPage - 1) * pageSize + index + 1;
 
-                  return (
-                    <tr
-                      key={c.id}
-                      className="hover:bg-cyan-50/40 transition-colors group"
+            <tbody>
+              {isLoading ? (
+                Array.from({ length: 5 }).map((_, i) => (
+                  <tr key={`skeleton-${i}`} className="border-b border-slate-100">
+                    <td colSpan={visibleCount} className="px-3 py-3">
+                      <div className="h-4 w-full animate-pulse rounded bg-slate-100" />
+                    </td>
+                  </tr>
+                ))
+              ) : rowsWithNumber.length === 0 ? (
+                <tr>
+                  <td colSpan={visibleCount} className="px-4 py-16 text-center">
+                    <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                      <Search className="h-5 w-5" />
+                    </div>
+                    <p className="text-sm font-medium text-slate-700">No OP visits found</p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      No visits match the selected dates ({formatDateOnly(startDate)} to{' '}
+                      {formatDateOnly(endDate)}) and filters.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleReset}
+                      className="btn-secondary mt-4 px-3 py-1.5 text-xs"
                     >
-                      {visibleColumns.sno && (
-                        <td className="px-2.5 py-1.5 font-mono text-gray-500 border-r border-gray-200">
-                          {rowNumber}
-                        </td>
-                      )}
-                      {visibleColumns.regNo && (
-                        <td className="px-2.5 py-1.5 font-mono font-bold text-blue-700 whitespace-nowrap border-r border-gray-200">
-                          <Link
-                            to={`/patients/${p.id}`}
-                            className="hover:underline"
-                            title="Open patient profile"
-                          >
-                            {p.patientNumber || '—'}
-                          </Link>
-                        </td>
-                      )}
-                      {visibleColumns.tokenNo && (
-                        <td className="px-2.5 py-1.5 font-mono text-gray-600 whitespace-nowrap border-r border-gray-200">
-                          OP-{String(rowNumber).padStart(2, '0')}
-                        </td>
-                      )}
-                      {visibleColumns.visitDate && (
-                        <td className="px-2.5 py-1.5 whitespace-nowrap text-gray-700 border-r border-gray-200">
-                          {formatVisitDate(c.createdAt)}
-                        </td>
-                      )}
-                      {visibleColumns.visitType && (
-                        <td className="px-2.5 py-1.5 whitespace-nowrap border-r border-gray-200">
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                              isReview
-                                ? 'bg-purple-100 text-purple-800'
-                                : 'bg-emerald-100 text-emerald-800'
-                            }`}
-                          >
-                            {isReview ? 'REVIEW' : 'NEW'}
-                          </span>
-                        </td>
-                      )}
-                      {visibleColumns.abhaId && (
-                        <td className="px-2.5 py-1.5 font-mono text-gray-500 whitespace-nowrap border-r border-gray-200">
-                          {p.id ? p.id.slice(-8).toUpperCase() : '—'}
-                        </td>
-                      )}
-                      {visibleColumns.name && (
-                        <td className="px-2.5 py-1.5 font-bold text-gray-900 whitespace-nowrap border-r border-gray-200">
-                          {p.name}
-                        </td>
-                      )}
-                      {visibleColumns.age && (
-                        <td className="px-2.5 py-1.5 whitespace-nowrap text-gray-700 border-r border-gray-200">
-                          {patientAge != null ? `${patientAge} Y` : '—'}
-                        </td>
-                      )}
-                      {visibleColumns.gender && (
-                        <td className="px-2.5 py-1.5 whitespace-nowrap text-gray-700 uppercase border-r border-gray-200">
-                          {p.gender || '—'}
-                        </td>
-                      )}
-                      {visibleColumns.department && (
-                        <td className="px-2.5 py-1.5 whitespace-nowrap text-gray-700 uppercase border-r border-gray-200">
-                          {dept}
-                        </td>
-                      )}
-                      {visibleColumns.doctor && (
-                        <td className="px-2.5 py-1.5 whitespace-nowrap font-medium text-gray-800 border-r border-gray-200">
-                          {docName}
-                        </td>
-                      )}
-                      {visibleColumns.relationName && (
-                        <td className="px-2.5 py-1.5 whitespace-nowrap text-gray-600 border-r border-gray-200">
-                          {relName}
-                        </td>
-                      )}
-                      {visibleColumns.mobile && (
-                        <td className="px-2.5 py-1.5 font-mono text-gray-800 whitespace-nowrap border-r border-gray-200">
-                          {p.phone || '—'}
-                        </td>
-                      )}
-                      {visibleColumns.address && (
-                        <td className="px-2.5 py-1.5 text-gray-600 max-w-xs truncate" title={formattedAddr}>
-                          {formattedAddr || '—'}
-                        </td>
-                      )}
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Clear filters
+                    </button>
+                  </td>
+                </tr>
+              ) : groupByDoctor ? (
+                groupedRows.map(([doctor, rows]) => (
+                  <Fragment key={doctor}>
+                    <tr className="bg-slate-100/70">
+                      <td
+                        colSpan={visibleCount}
+                        className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-600"
+                      >
+                        {doctor}
+                        <span className="ml-2 font-normal text-slate-500">
+                          {rows.length} visit{rows.length === 1 ? '' : 's'}
+                        </span>
+                      </td>
                     </tr>
-                  );
-                })
+                    {rows.map(({ c, rowNumber }) => renderRow(c, rowNumber))}
+                  </Fragment>
+                ))
+              ) : (
+                rowsWithNumber.map(({ c, rowNumber }) => renderRow(c, rowNumber))
               )}
             </tbody>
           </table>
         </div>
 
-        {/* Pagination Bar */}
         {filteredCases.length > 0 && (
-          <div className="px-4 py-2.5 bg-gray-50 border-t border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-gray-600">
+          <div className="flex flex-col items-center justify-between gap-2 border-t border-gray-100 bg-gray-50/70 px-4 py-3 text-xs text-gray-600 sm:flex-row">
             <span>
-              Showing {Math.min((currentPage - 1) * pageSize + 1, filteredCases.length)} to{' '}
-              {Math.min(currentPage * pageSize, filteredCases.length)} of {filteredCases.length} visits
+              Showing{' '}
+              <strong className="text-gray-800">
+                {pageSize === 9999 ? 1 : Math.min((currentPage - 1) * pageSize + 1, filteredCases.length)}
+              </strong>{' '}
+              to{' '}
+              <strong className="text-gray-800">
+                {pageSize === 9999 ? filteredCases.length : Math.min(currentPage * pageSize, filteredCases.length)}
+              </strong>{' '}
+              of <strong className="text-gray-800">{filteredCases.length}</strong> visits
             </span>
 
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 disabled={currentPage === 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="px-2.5 py-1 rounded border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-40 cursor-pointer"
+                className="btn-secondary px-3 py-1 text-xs disabled:opacity-40"
               >
                 Previous
               </button>
-              <span className="px-2 font-medium">
-                {currentPage} / {totalPages}
+              <span className="px-1 font-medium">
+                Page {currentPage} of {totalPages}
               </span>
               <button
                 type="button"
                 disabled={currentPage === totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="px-2.5 py-1 rounded border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-40 cursor-pointer"
+                className="btn-secondary px-3 py-1 text-xs disabled:opacity-40"
               >
                 Next
               </button>
