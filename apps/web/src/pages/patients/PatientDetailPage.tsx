@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { User, Phone, Mail, MapPin, Calendar, Stethoscope, Pill, DollarSign, FileText, Clock, ArrowLeft, Loader2, Edit, AlertCircle } from 'lucide-react';
 import { patientsApi } from '../../services/patients';
+import { formatAddress } from '../../lib/age';
 
 interface PatientDetail {
   id: string;
@@ -207,10 +208,7 @@ export function PatientDetailPage() {
                   Address
                 </dt>
                 <dd className="text-sm font-medium text-gray-900 mt-1">
-                  {[patient.address.street, patient.address.city, patient.address.state]
-                    .filter(Boolean)
-                    .join(', ')}
-                  {patient.address.pincode ? ` - ${patient.address.pincode}` : ''}
+                  {formatAddress(patient.address)}
                 </dd>
               </div>
             )}

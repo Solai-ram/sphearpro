@@ -36,7 +36,7 @@ export const navigation: readonly NavItem[] = [
     roles: ['ADMIN', 'DOCTOR'],
   },
   {
-    name: 'My patients',
+    name: 'My sessions',
     href: '/doctor/sessions',
     icon: 'day',
     roles: ['DOCTOR'],

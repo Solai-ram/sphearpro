@@ -135,11 +135,29 @@ export class BillingService {
     });
 
     const productLines = normalized.filter((item) => item.billableType === 'PRODUCT');
-
+    const seenProductIds = new Set<string>();
+    for (const item of productLines) {
+      if (seenProductIds.has(item.productId as string)) {
+        throw new BadRequestException('Same product is added on more than one line. Combine them into one line.');
+      }
+      seenProductIds.add(item.productId as string);
+    }
+    const seenServiceRefs = new Set<string>();
+    for (const item of normalized) {
+      if (item.billableType === 'OTHER' && item.referenceId) {
+        if (seenServiceRefs.has(item.referenceId)) {
+          throw new BadRequestException('Same service is added on more than one line. Combine them into one line.');
+        }
+        seenServiceRefs.add(item.referenceId);
+      }
+    }
     const subtotal = roundMoney(normalized.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0));
     const discountTotal = roundMoney(normalized.reduce((sum, item) => sum + item.discount, 0));
     const taxTotal = roundMoney(normalized.reduce((sum, item) => sum + item.tax, 0));
     const grandTotal = roundMoney(normalized.reduce((sum, item) => sum + item.lineTotal, 0));
+    if (grandTotal <= 0) {
+      throw new BadRequestException('Bill total must be more than zero');
+    }
 
     const dueDate = data.dueDate ? new Date(data.dueDate) : addDays(new Date(), 14);
 
@@ -576,8 +594,8 @@ export class BillingService {
     const paymentMode = lastPay?.method || (paid > 0 ? 'Mixed' : 'Credit');
     const billAddress = this.formatAddress(invoice.patient?.address);
 
+    const hasProducts = (invoice.items || []).some((item: any) => item.billableType === 'PRODUCT');
     const lines = [
-      clinic.title,
       clinic.name,
       clinic.logoText ? `Logo: ${clinic.logoText}` : '',
       clinic.address,
@@ -594,20 +612,31 @@ export class BillingService {
       `Invoice No.: ${invoice.invoiceNumber}`,
       `Date: ${new Date(invoice.issueDate).toLocaleDateString('en-IN')}`,
       '',
-      '# | Product Name | Hearing Aid Model | Serial No. | Warranty | Colour | Qty | Price/Unit | Discount | Amount',
+      hasProducts
+        ? '# | Product Name | Hearing Aid Model | Serial No. | Warranty | Colour | Qty | Price/Unit | Discount | Amount'
+        : '# | Service / Item | Qty | Price/Unit | Discount | Amount',
       ...(invoice.items || []).map((item: any, index: number) =>
-        [
-          index + 1,
-          item.description,
-          item.model || '-',
-          item.serialNo || '-',
-          item.warranty || '-',
-          item.colour || '-',
-          item.quantity,
-          `Rs ${money(item.unitPrice).toFixed(2)}`,
-          `Rs ${money(item.discount).toFixed(2)}`,
-          `Rs ${money(item.lineTotal).toFixed(2)}`,
-        ].join(' | '),
+        hasProducts
+          ? [
+              index + 1,
+              item.description,
+              item.model || '-',
+              item.serialNo || '-',
+              item.warranty || '-',
+              item.colour || '-',
+              item.quantity,
+              `Rs ${money(item.unitPrice).toFixed(2)}`,
+              `Rs ${money(item.discount).toFixed(2)}`,
+              `Rs ${money(item.lineTotal).toFixed(2)}`,
+            ].join(' | ')
+          : [
+              index + 1,
+              item.description,
+              item.quantity,
+              `Rs ${money(item.unitPrice).toFixed(2)}`,
+              `Rs ${money(item.discount).toFixed(2)}`,
+              `Rs ${money(item.lineTotal).toFixed(2)}`,
+            ].join(' | '),
       ),
       `Total Qty ${qtyTotal}  Discount Rs ${discountTotal.toFixed(2)}  Amount Rs ${amountTotal.toFixed(2)}`,
       '',
@@ -622,6 +651,13 @@ export class BillingService {
       `Received: Rs ${paid.toFixed(2)}`,
       `Balance: Rs ${balance.toFixed(2)}`,
       `Payment mode: ${paymentMode}`,
+      ...Array.from(
+        new Set(
+          (invoice.payments || [])
+            .filter((p: any) => p.status === 'SUCCESS' && p.reference)
+            .map((p: any) => `${p.method}: ${p.reference}`),
+        ),
+      ).map((ref: any) => `Payment reference: ${ref}`),
     ].filter((line) => line !== '');
 
     await this.auditService.log({
@@ -695,7 +731,7 @@ export class BillingService {
     const map = Object.fromEntries(
       rows.map((row: any) => [row.key, typeof row.value === 'string' ? row.value : row.value == null ? '' : String(row.value)]),
     );
-    const termsRaw = map['invoice.terms'] || 'Exempted from Sales Tax.\nReceived the above goods in sound condition & correct quantity.\nGoods once sold cannot be taken back.';
+    const termsRaw = map['invoice.terms'] || 'Thank you for your visit.\nReceived the above goods in sound condition & correct quantity.\nGoods once sold cannot be taken back.';
     return {
       name: map['clinic.name'] || process.env.PRODUCT_NAME || 'SPHEAR',
       address: map['clinic.address'] || '',

@@ -768,6 +768,36 @@ export class TherapyService {
     }
   }
 
+  private async assertTimeInSlotTemplate(when: Date, clinicId: string) {
+    const hhmm = `${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}`;
+    const templates = await this.prisma.appointmentSlotTemplate.findMany({
+      where: { clinicId, isActive: true },
+      select: { startTime: true, endTime: true },
+    });
+    if (!templates.length) return;
+    const ok = templates.some((t: any) => hhmm >= t.startTime && hhmm < t.endTime);
+    if (!ok) {
+      throw new BadRequestException(`Time ${hhmm} is not inside any active slot timing. Pick a valid slot.`);
+    }
+  }
+
+  private async assertPackageHasRoom(session: { patientPackageId?: string | null; therapyCaseId: string }, clinicId: string) {
+    if (!session.patientPackageId) return;
+    const pkg = await this.prisma.patientPackage.findUnique({ where: { id: session.patientPackageId } });
+    if (!pkg) return;
+    const totalSessions = Number(pkg.totalSessions || 0);
+    if (!totalSessions) return;
+    const used = await this.prisma.therapySession.count({
+      where: {
+        patientPackageId: session.patientPackageId,
+        status: { notIn: ['CANCELLED', 'RESCHEDULED'] },
+      },
+    });
+    if (used >= totalSessions) {
+      throw new BadRequestException('This package already has all its sessions. Increase the package or add a session without a package.');
+    }
+  }
+
   private async generateSessions(input: {
     clinicId: string;
     therapyCaseId: string;
@@ -971,6 +1001,9 @@ export class TherapyService {
       patch.scheduledAt = when;
     }
     const conflictTime = patch.scheduledAt || session.scheduledAt;
+    if (patch.scheduledAt) {
+      await this.assertTimeInSlotTemplate(patch.scheduledAt, clinicId);
+    }
     if (session.status !== 'CANCELLED' && session.status !== 'COMPLETED') {
       await this.assertNoDoctorConflict(data.doctorId, conflictTime, clinicId, id);
     }
@@ -1021,6 +1054,8 @@ export class TherapyService {
       await this.assertDoctorAssignable(data.doctorId, clinicId);
       await this.assertNoDoctorConflict(data.doctorId, when, clinicId);
     }
+    await this.assertTimeInSlotTemplate(when, clinicId);
+    await this.assertPackageHasRoom({ patientPackageId: data.patientPackageId || therapyCase.packages?.[0]?.id || null, therapyCaseId }, clinicId);
 
     const patientPackageId =
       data.patientPackageId || therapyCase.packages?.[0]?.id || null;
@@ -1064,6 +1099,7 @@ export class TherapyService {
 
     const newTime = new Date(data.scheduledAt);
     if (isNaN(newTime.getTime())) throw new BadRequestException('Invalid scheduledAt');
+    await this.assertTimeInSlotTemplate(newTime, clinicId);
     if (session.doctorId) {
       await this.assertNoDoctorConflict(session.doctorId, newTime, clinicId, id);
     }

@@ -40,6 +40,10 @@ export class AppointmentsService {
     clinicId: string;
   }) {
     this.assertTimes(data.startTime, data.endTime);
+    const duplicate = await this.prisma.appointmentSlotTemplate.findFirst({
+      where: { clinicId: data.clinicId, startTime: data.startTime, endTime: data.endTime },
+    });
+    if (duplicate) throw new BadRequestException('This slot timing already exists');
     const max = await this.prisma.appointmentSlotTemplate.aggregate({
       where: { clinicId: data.clinicId },
       _max: { sortOrder: true },
@@ -84,6 +88,10 @@ export class AppointmentsService {
     const startTime = data.startTime ?? existing.startTime;
     const endTime = data.endTime ?? existing.endTime;
     this.assertTimes(startTime, endTime);
+    const duplicate = await this.prisma.appointmentSlotTemplate.findFirst({
+      where: { clinicId, startTime, endTime, id: { not: existing.id } },
+    });
+    if (duplicate) throw new BadRequestException('This slot timing already exists');
     const updated = await this.prisma.appointmentSlotTemplate.update({
       where: { id },
       data: {
@@ -218,7 +226,8 @@ export class AppointmentsService {
         where: {
           clinicId,
           scheduledAt: { gte: dayStart, lte: dayEnd },
-          status: { not: 'CANCELLED' },
+          // A rescheduled session moved to another date; show only the new session.
+          status: { notIn: ['CANCELLED', 'RESCHEDULED'] },
         },
         orderBy: { scheduledAt: 'asc' },
         include: {

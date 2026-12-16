@@ -73,6 +73,8 @@ export function InvoiceCreatePage() {
   const [isLoading, setIsLoading] = useState(false);
   const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const [serviceQuery, setServiceQuery] = useState('');
+  const [productQuery, setProductQuery] = useState('');
 
   useEffect(() => {
     servicesApi.list({ limit: 100, activeOnly: true }).then((res) => setServicesList(res.data || [])).catch(() => undefined);
@@ -125,6 +127,11 @@ export function InvoiceCreatePage() {
   const applyService = (index: number, serviceId: string) => {
     const s = servicesList.find((item) => item.id === serviceId);
     if (!s) return;
+    if (items.some((it, i) => i !== index && it.referenceId === s.id && it.billableType === 'OTHER')) {
+      setError(`"${s.name}" is already added. Change its quantity on that line instead.`);
+      return;
+    }
+    setError(null);
     updateItem(index, {
       billableType: 'OTHER',
       referenceId: s.id,
@@ -138,6 +145,11 @@ export function InvoiceCreatePage() {
   const applyProduct = (index: number, productId: string) => {
     const product = catalog.find((p) => p.id === productId);
     if (!product) return;
+    if (items.some((it, i) => i !== index && it.productId === product.id)) {
+      setError(`"${product.name}" is already added. Change its quantity on that line instead.`);
+      return;
+    }
+    setError(null);
     const unitPrice = Number(product.unitPrice || 0);
     const taxRate = Number(product.taxRate || 0);
     const qty = items[index].quantity || 1;
@@ -199,6 +211,14 @@ export function InvoiceCreatePage() {
     if (submittingRef.current) return;
     const billItems = items.filter((item) => item.description && item.unitPrice >= 0);
     for (const item of billItems) {
+      if (!(Number(item.quantity) >= 1)) {
+        setError(`Quantity for "${item.description}" must be at least 1.`);
+        return;
+      }
+      if (item.billableType === 'PRODUCT' && !Number.isInteger(Number(item.quantity))) {
+        setError(`Quantity for "${item.description}" must be a whole number.`);
+        return;
+      }
       const qty = item.quantity && item.quantity > 0 ? item.quantity : 1;
       if (Number(item.discount || 0) > qty * Number(item.unitPrice || 0)) {
         setError(`Discount for "${item.description}" cannot be more than the line amount.`);
@@ -306,24 +326,44 @@ export function InvoiceCreatePage() {
             {items.map((item, index) => (
               <div key={index} className="card p-4 space-y-3 bg-white border border-gray-200 shadow-sm">
                 {category === 'SERVICE' && (
-                  <div>
+                  <div className="space-y-1.5">
                     <label className="label text-xs">Select Service</label>
+                    <input
+                      className="input text-xs py-1.5"
+                      placeholder="Search service by name or code..."
+                      value={serviceQuery}
+                      onChange={(e) => setServiceQuery(e.target.value)}
+                    />
                     <select className="input" value={item.referenceId || ''} onChange={(e) => applyService(index, e.target.value)} required>
                       <option value="">-- Choose clinic service --</option>
-                      {servicesList.map((s) => (
-                        <option key={s.id} value={s.id}>{s.name} · ₹{Number(s.price).toFixed(2)}</option>
-                      ))}
+                      {servicesList
+                        .filter((s) => !serviceQuery.trim() || `${s.code} ${s.name}`.toLowerCase().includes(serviceQuery.trim().toLowerCase()))
+                        .map((s) => (
+                          <option key={s.id} value={s.id}>{s.name} · ₹{Number(s.price).toFixed(2)}</option>
+                        ))}
                     </select>
+                    {item.referenceId && servicesList.find((s) => s.id === item.referenceId)?.description && (
+                      <p className="text-xs text-gray-500">{servicesList.find((s) => s.id === item.referenceId)?.description}</p>
+                    )}
                   </div>
                 )}
                 {category === 'PRODUCT' && (
-                  <div>
+                  <div className="space-y-1.5">
                     <label className="label text-xs">Select Product</label>
+                    <input
+                      className="input text-xs py-1.5"
+                      placeholder="Search product by SKU or name..."
+                      value={productQuery}
+                      onChange={(e) => setProductQuery(e.target.value)}
+                    />
                     <select className="input" value={item.productId || ''} onChange={(e) => applyProduct(index, e.target.value)} required>
                       <option value="">-- Choose product --</option>
-                      {catalog.filter((p) => p.isActive).map((p) => (
-                        <option key={p.id} value={p.id}>{p.sku} — {p.name} · ₹{Number(p.unitPrice).toFixed(2)}</option>
-                      ))}
+                      {catalog
+                        .filter((p) => p.isActive)
+                        .filter((p) => !productQuery.trim() || `${p.sku} ${p.name}`.toLowerCase().includes(productQuery.trim().toLowerCase()))
+                        .map((p) => (
+                          <option key={p.id} value={p.id}>{p.sku} — {p.name} · ₹{Number(p.unitPrice).toFixed(2)}</option>
+                        ))}
                     </select>
                   </div>
                 )}
@@ -378,7 +418,7 @@ export function InvoiceCreatePage() {
                     />
                   </div>
                   <div className="md:col-span-2">
-                    <label className="label text-xs text-gray-500">Net Amount</label>
+                    <label className="label text-xs text-gray-500">Net (before tax)</label>
                     <div className="input bg-gray-50 font-semibold text-gray-800 flex items-center">
                       {money(Math.max(0, (item.quantity || 1) * Number(item.unitPrice || 0) - Number(item.discount || 0)))}
                     </div>

@@ -36,7 +36,7 @@ const requiredText = (message: string) => z.string().trim().min(1, message);
 
 function patientSchema(forOp: boolean) {
   return z.object({
-    name: z.string().min(2, 'Name must be at least 2 characters'),
+    name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100, 'Name must be 100 characters or less'),
     dateOfBirth: z.string().optional(),
     age: forOp
       ? z
@@ -56,8 +56,16 @@ function patientSchema(forOp: boolean) {
     gender: forOp
       ? requiredText('Gender is required').pipe(z.enum(['MALE', 'FEMALE', 'OTHER']))
       : z.enum(['MALE', 'FEMALE', 'OTHER', 'UNKNOWN']).optional(),
-    phone: z.string().optional(),
-    alternatePhone: z.string().optional(),
+    phone: z
+      .string()
+      .trim()
+      .optional()
+      .refine((v) => !v || /^\+?[0-9][0-9\s-]{6,14}$/.test(v), 'Enter a valid phone number (7–15 digits)'),
+    alternatePhone: z
+      .string()
+      .trim()
+      .optional()
+      .refine((v) => !v || /^\+?[0-9][0-9\s-]{6,14}$/.test(v), 'Enter a valid phone number (7–15 digits)'),
     email: z.string().email('Invalid email').optional().or(z.literal('')),
     address: forOp
       ? z.object({ line: requiredText('Address is required') })
@@ -98,6 +106,7 @@ export function PatientCreatePage() {
   const [serviceSearch, setServiceSearch] = useState('');
   const [customDiscount, setCustomDiscount] = useState<string>('');
   const [createdCaseId, setCreatedCaseId] = useState<string | null>(null);
+  const [createdHasBill, setCreatedHasBill] = useState(false);
 
   const {
     register,
@@ -253,6 +262,7 @@ export function PatientCreatePage() {
           paymentReference: hasBilling ? (data.paymentReference || undefined) : undefined,
           billingItems: billingItems.length > 0 ? billingItems : undefined,
         });
+        setCreatedHasBill(hasBilling);
         setCreatedCaseId(opCase.id);
       } else {
         navigate(`/patients/${result.id}`);
@@ -863,7 +873,7 @@ export function PatientCreatePage() {
               </div>
               <div>
                 <h2 className="text-lg font-semibold text-gray-900">OP registered</h2>
-                <p className="text-sm text-gray-500 mt-1">Bill created. Do you want to print the receipt?</p>
+                <p className="text-sm text-gray-500 mt-1">{createdHasBill ? 'Bill created. Do you want to print the receipt?' : 'Do you want to print the registration receipt?'}</p>
               </div>
             </div>
             <div className="flex justify-end gap-3 pt-2">

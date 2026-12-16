@@ -183,7 +183,7 @@ export class TherapyDashboardService {
 
       totalAttended += attended;
       totalFinished += finished;
-      const attendancePercent = finished > 0 ? Math.round((attended / finished) * 100) : 100;
+      const attendancePercent = finished > 0 ? Math.round((attended / finished) * 100) : 0;
 
       const stgs = c.shortTermGoals || [];
       let stgAchieved = 0;

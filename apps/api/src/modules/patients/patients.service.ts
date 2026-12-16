@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
@@ -132,6 +132,11 @@ export class PatientsService {
     createdBy?: string;
     clinicId: string;
   }) {
+    if (!data.name || !data.name.trim()) throw new BadRequestException('Patient name is required');
+    if (data.name.trim().length > 100) throw new BadRequestException('Patient name must be 100 characters or less');
+    if (data.phone && data.phone.trim() && !/^\+?[0-9][0-9\s-]{6,14}$/.test(data.phone.trim())) {
+      throw new BadRequestException('Enter a valid phone number (7–15 digits)');
+    }
     if (data.email) {
       const existing = await this.prisma.patient.findFirst({
         where: { clinicId: data.clinicId, email: data.email, deletedAt: null },

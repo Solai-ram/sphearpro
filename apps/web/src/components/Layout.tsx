@@ -159,7 +159,7 @@ export function Layout() {
             </button>
           </div>
 
-          <nav className="sidebar-scroll flex-1 overflow-y-auto py-3 px-2 space-y-0.5" role="navigation" aria-label="Main navigation">
+          <nav className="sidebar-scroll flex-1 overflow-y-auto py-3 pb-8 px-2 space-y-0.5" role="navigation" aria-label="Main navigation">
             {filteredNav.map((item) => {
               const Icon = icons[item.icon as keyof typeof icons];
               const children = 'children' in item ? item.children : undefined;

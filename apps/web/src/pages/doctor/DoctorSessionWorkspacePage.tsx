@@ -66,6 +66,14 @@ export function DoctorSessionWorkspacePage() {
     try {
       const data = await therapyApi.getDoctorSessionWorkspace(sessionId);
       setWorkspace(data);
+      // Reopen a saved draft directly instead of hiding the SOAP form.
+      const sessionNotes = ((data as any).session?.notes || []) as { status?: string }[];
+      if (
+        data.session?.status === 'SCHEDULED' &&
+        sessionNotes.some((n) => n.status === 'DRAFT' || n.status === 'IN_REVIEW')
+      ) {
+        setOutcome('COMPLETED');
+      }
     } catch (err) {
       if (!opts?.silent) {
         setError(err instanceof Error ? err.message : 'Failed to load session');

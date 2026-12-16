@@ -133,10 +133,14 @@ export function ServiceMasterPage() {
   };
 
   const toggleActive = async (row: ServiceMaster) => {
+    const verb = row.isActive ? 'Deactivate' : 'Activate';
+    if (!window.confirm(`${verb} service "${row.name}"?`)) return;
     setError(null);
+    setSaved(null);
     try {
       await servicesApi.update(row.id, { isActive: !row.isActive });
       await load();
+      setSaved(`Service "${row.name}" ${row.isActive ? 'deactivated' : 'activated'}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update service');
     }

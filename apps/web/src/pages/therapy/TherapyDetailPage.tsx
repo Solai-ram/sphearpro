@@ -254,7 +254,62 @@ export function TherapyDetailPage() {
             </p>
           </div>
         </div>
-        <span className={therapyCase.status === 'ACTIVE' ? 'badge-info' : 'badge-gray'}>{therapyCase.status}</span>
+        <div className="flex items-center gap-2">
+          <span className={therapyCase.status === 'ACTIVE' ? 'badge-info' : 'badge-gray'}>{therapyCase.status}</span>
+          {therapyCase.status === 'ACTIVE' ? (
+            <>
+              <button
+                type="button"
+                className="btn-secondary text-xs py-1.5 px-3"
+                onClick={async () => {
+                  if (!id || !window.confirm('Mark this therapy case as completed?')) return;
+                  try {
+                    await therapyApi.updateCase(id, { status: 'COMPLETED' });
+                    setMessage('Therapy case marked completed.');
+                    await reload();
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Failed to complete case');
+                  }
+                }}
+              >
+                Mark completed
+              </button>
+              <button
+                type="button"
+                className="btn-ghost text-xs text-red-600"
+                onClick={async () => {
+                  if (!id || !window.confirm('Discontinue this therapy case?')) return;
+                  try {
+                    await therapyApi.updateCase(id, { status: 'DISCONTINUED' });
+                    setMessage('Therapy case discontinued.');
+                    await reload();
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Failed to discontinue case');
+                  }
+                }}
+              >
+                Discontinue
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="btn-secondary text-xs py-1.5 px-3"
+              onClick={async () => {
+                if (!id) return;
+                try {
+                  await therapyApi.updateCase(id, { status: 'ACTIVE' });
+                  setMessage('Therapy case reopened.');
+                  await reload();
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'Failed to reopen case');
+                }
+              }}
+            >
+              Reopen case
+            </button>
+          )}
+        </div>
       </div>
 
       {error && <div className="p-4 rounded-lg bg-red-50 text-red-700 flex gap-2"><AlertCircle className="w-5 h-5 shrink-0" />{error}</div>}
@@ -289,12 +344,14 @@ export function TherapyDetailPage() {
             </div>
             {dueInvoice && (
               <div className="flex items-center gap-2">
-                <Link
-                  to={`/billing/${dueInvoice.id}/print`}
-                  className="btn-secondary text-xs py-1.5 px-3"
-                >
-                  Print Receipt
-                </Link>
+                {totalPaid > 0 && (
+                  <Link
+                    to={`/billing/${dueInvoice.id}/print`}
+                    className="btn-secondary text-xs py-1.5 px-3"
+                  >
+                    Print Receipt
+                  </Link>
+                )}
                 <Link
                   to={`/billing/${dueInvoice.id}`}
                   className={totalDue > 0 ? 'btn-primary text-xs py-1.5 px-3' : 'btn-secondary text-xs py-1.5 px-3'}

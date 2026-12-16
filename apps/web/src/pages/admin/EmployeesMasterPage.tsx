@@ -104,8 +104,11 @@ export function EmployeesMasterPage() {
   };
 
   useEffect(() => {
-    load();
-  }, [typeFilter, loginFilter]);
+    const timer = setTimeout(() => {
+      load();
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [typeFilter, loginFilter, search]);
 
   const flash = (msg: string) => {
     setMessage(msg);

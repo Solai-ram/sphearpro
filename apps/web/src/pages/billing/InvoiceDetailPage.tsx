@@ -179,7 +179,7 @@ export function InvoiceDetailPage() {
           <h2 className="font-semibold mb-3">Payments</h2>
           {(invoice.payments || []).map((p) => (
             <div key={p.id} className="flex justify-between text-sm py-1 items-center">
-              <span>{p.method} · {new Date(p.paidAt).toLocaleString()}</span>
+              <span>{p.method}{p.reference ? ` · Ref ${p.reference}` : ''} · {new Date(p.paidAt).toLocaleString()}</span>
               <span className="flex items-center gap-3">
                 {rupees(p.amount)}
                 <button

@@ -452,7 +452,7 @@ export function StructuredSoapEditor({
                   <Printer className="w-3.5 h-3.5 mr-1" /> Print PDF
                 </button>
                 <button type="button" className="btn-ghost text-xs" onClick={() => setShowAudit(!showAudit)}>
-                  <History className="w-3.5 h-3.5 mr-1" /> Audit ({activeNote.editLogs?.length || 0})
+                  <History className="w-3.5 h-3.5 mr-1" /> Audit ({(activeNote.editLogs?.length || 0) + (activeNote.addendums?.length || 0)})
                 </button>
               </>
             )}

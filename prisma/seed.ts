@@ -150,6 +150,7 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
     'patients.timeline.view',
     'appointments.view',
     'clinical.op.view',
+    'clinical.op.create',
     'clinical.diagnosis.create',
     'clinical.prescription.create',
     'clinical.followup.create',

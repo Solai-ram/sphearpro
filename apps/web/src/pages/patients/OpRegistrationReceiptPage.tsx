@@ -70,7 +70,7 @@ export function OpRegistrationReceiptPage() {
   const [opCase, setOpCase] = useState<OpCase | null>(null);
   const [patient, setPatient] = useState<PatientCard | null>(null);
   const [clinic, setClinic] = useState<ClinicInfo>({ name: PRODUCT_NAME, mark: PRODUCT_MARK });
-  const [consultation, setConsultation] = useState<{ fee: number; method?: string } | null>(null);
+  const [consultation, setConsultation] = useState<{ fee: number; method?: string; invoiceNumber?: string; description?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -98,6 +98,8 @@ export function OpRegistrationReceiptPage() {
           setConsultation({
             fee: Number(feeItem.lineTotal || feeItem.unitPrice || 0),
             method: billed?.payments?.[0]?.method,
+            invoiceNumber: billed?.invoiceNumber,
+            description: feeItem.description,
           });
         }
       } catch (err) {
@@ -215,10 +217,14 @@ export function OpRegistrationReceiptPage() {
             <div className="op-receipt-fields">
               <Field label="Type" value={isReview ? 'OP review' : 'New OP registration'} />
               {consultation && (
-                <Field
-                  label="Consultation fee"
-                  value={`₹${consultation.fee.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${consultation.method ? ` · ${consultation.method}` : ''}`}
-                />
+                <>
+                  {consultation.description && <Field label="Service" value={consultation.description} />}
+                  {consultation.invoiceNumber && <Field label="Invoice" value={consultation.invoiceNumber} />}
+                  <Field
+                    label="Consultation fee"
+                    value={`₹${consultation.fee.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${consultation.method ? ` · ${consultation.method}` : ''}`}
+                  />
+                </>
               )}
             </div>
           </section>

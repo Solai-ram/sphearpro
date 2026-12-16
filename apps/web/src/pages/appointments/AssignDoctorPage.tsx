@@ -481,7 +481,10 @@ export function AssignDoctorPage() {
                     {formatDate(`${day}T12:00:00`)}
                     <span className="ml-2 font-normal text-gray-500">
                       {daySessions.length} session{daySessions.length === 1 ? '' : 's'}
-                      {daySessions.length > 1 ? ' · multiple doctors OK' : ''}
+                      {daySessions.length > 1 &&
+                      new Set(daySessions.map((s) => pendingDrafts[s.id]?.doctorId ?? s.doctorId)).size > 1
+                        ? ' · multiple doctors OK'
+                        : ''}
                     </span>
                   </h3>
                   <div className="flex items-center gap-3">

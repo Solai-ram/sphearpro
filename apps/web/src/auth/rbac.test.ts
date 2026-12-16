@@ -122,7 +122,7 @@ describe('rbac', () => {
     it('shows only doctor modules', () => {
       const nav = navForUser([], 'DOCTOR');
       const names = nav.map((n) => n.name);
-      expect(names).toContain('My patients');
+      expect(names).toContain('My sessions');
       expect(names).toContain('Patients');
       expect(names).toContain('Appointments');
       expect(names).toContain('AI');
@@ -155,7 +155,7 @@ describe('rbac', () => {
       expect(names).toContain('Therapy');
       expect(names).not.toContain('Billing');
       expect(names).not.toContain('Users');
-      expect(names).not.toContain('My patients');
+      expect(names).not.toContain('My sessions');
     });
 
     it('shows Subscription for admin and hides Communication in v1', () => {
