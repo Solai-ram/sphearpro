@@ -115,12 +115,16 @@ export const inventoryApi = {
       requests: import('../types/inventory').StockReturnRequest[];
     }>(`/inventory/reports/returns?${params.toString()}`);
   },
-  getSales(filters?: { limit?: number; startDate?: string; endDate?: string }) {
+  getSales(filters?: { limit?: number; page?: number; startDate?: string; endDate?: string; patientId?: string }) {
     const params = new URLSearchParams();
     params.append('limit', String(filters?.limit || 40));
+    if (filters?.page) params.append('page', String(filters.page));
+    if (filters?.patientId) params.append('patientId', filters.patientId);
     if (filters?.startDate) params.append('startDate', filters.startDate);
     if (filters?.endDate) params.append('endDate', filters.endDate);
-    return fetchApi<{ data: ProductSale[] }>(`/inventory/sales?${params.toString()}`);
+    return fetchApi<{ data: ProductSale[]; meta?: { page: number; limit: number; total: number; totalPages: number } }>(
+      `/inventory/sales?${params.toString()}`,
+    );
   },
   getStockReport() {
     return fetchApi<{

@@ -207,7 +207,7 @@ export function PlatformValidityModal({
                 <label className="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-2">
                   Select Quick Duration
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {VALIDITY_PRESETS.map((p) => (
                     <button
                       key={p.days}

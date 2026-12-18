@@ -228,12 +228,18 @@ export class TherapyService {
     });
     if (!patient) throw new NotFoundException('Patient not found');
 
-    const opWhere: any = { patientId: data.patientId, clinicId: data.clinicId };
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const opWhere: any = {
+      patientId: data.patientId,
+      clinicId: data.clinicId,
+      createdAt: { gte: todayStart },
+    };
     if (data.opCaseId) opWhere.id = data.opCaseId;
     const opCase = await this.prisma.opCase.findFirst({ where: opWhere, orderBy: { createdAt: 'desc' } });
     if (!opCase) {
       throw new BadRequestException(
-        'Therapy can only be started for a patient who already has an OP consultation. Create an OP case first.',
+        'Patient requires an OP Registration or OP Review Registration for today before starting therapy.',
       );
     }
 

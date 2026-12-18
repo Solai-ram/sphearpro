@@ -17,6 +17,7 @@ import { RequirePermissions } from '../../common/decorators/require-permissions.
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Authenticated } from '../../common/decorators/auth.decorator';
 import { requireClinicId } from '../../common/tenant/clinic-context';
+import { AdminSetPasswordDto } from '../auth/dto/password.dto';
 
 @ApiTags('Users')
 @ApiBearerAuth()
@@ -94,6 +95,17 @@ export class UsersController {
     },
   ) {
     return this.usersService.update(id, body, requireClinicId(user));
+  }
+
+  @Post(':id/reset-password')
+  @Authenticated('users.edit')
+  @ApiOperation({ summary: 'Admin set a new password for a user' })
+  async resetPassword(
+    @Param('id') id: string,
+    @Body() body: AdminSetPasswordDto,
+    @CurrentUser() user: { sub?: string; clinicId?: string },
+  ) {
+    return this.usersService.setPassword(id, body.newPassword, user.sub, requireClinicId(user));
   }
 
   @Delete(':id')

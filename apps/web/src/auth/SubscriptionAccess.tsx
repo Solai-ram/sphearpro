@@ -29,6 +29,7 @@ export const SUBSCRIPTION_OPEN_PATHS = [
   '/login',
   '/forgot-password',
   '/reset-password',
+  '/change-password',
   '/platform',
   '/setup',
 ];

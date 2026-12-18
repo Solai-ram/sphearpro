@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, FlaskConical, Loader2, Package, Pill, Plus, Search, Stethoscope, Trash2 } from 'lucide-react';
 import { billingApi } from '../../services/billing';
+import { clinicalApi } from '../../services/clinical';
 import { inventoryApi } from '../../services/inventory';
 import { patientsApi } from '../../services/patients';
 import { labApi } from '../../services/lab';
@@ -62,6 +63,7 @@ export function InvoiceCreatePage() {
   const [patients, setPatients] = useState<{ id: string; name: string; patientNumber: string }[]>([]);
   const [patientId, setPatientId] = useState('');
   const [selectedName, setSelectedName] = useState('');
+  const [hasTodayOp, setHasTodayOp] = useState<boolean | null>(null);
   const [servicesList, setServicesList] = useState<ServiceMaster[]>([]);
   const [catalog, setCatalog] = useState<Product[]>([]);
   const [labCatalog, setLabCatalog] = useState<LabProcedure[]>([]);
@@ -90,6 +92,22 @@ export function InvoiceCreatePage() {
       setSelectedName(`${p.name} (${p.patientNumber})`);
     }).catch(() => undefined);
   }, [presetPatientId]);
+
+  useEffect(() => {
+    if (!patientId) {
+      setHasTodayOp(null);
+      return;
+    }
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    clinicalApi
+      .getByPatient(patientId, { limit: 1 })
+      .then((res) => {
+        const latest = res.data?.[0];
+        setHasTodayOp(Boolean(latest && new Date(latest.createdAt) >= todayStart));
+      })
+      .catch(() => setHasTodayOp(null));
+  }, [patientId]);
 
   useEffect(() => {
     const timer = setTimeout(async () => {
@@ -285,9 +303,24 @@ export function InvoiceCreatePage() {
         <div className="card p-4 space-y-2">
           <label className="label text-xs uppercase font-semibold text-gray-500 block">2. Select Patient *</label>
           {patientId ? (
-            <div className="flex justify-between items-center p-3 bg-green-50 border border-green-200 rounded-lg text-sm">
-              <span className="font-medium text-green-900">{selectedName}</span>
-              <button type="button" className="text-blue-600 font-semibold hover:underline" onClick={() => { setPatientId(''); setSelectedName(''); }}>Change Patient</button>
+            <div className="space-y-2">
+              <div className="flex justify-between items-center p-3 bg-green-50 border border-green-200 rounded-lg text-sm">
+                <span className="font-medium text-green-900">{selectedName}</span>
+                <button type="button" className="text-blue-600 font-semibold hover:underline" onClick={() => { setPatientId(''); setSelectedName(''); }}>Change Patient</button>
+              </div>
+              {hasTodayOp === false && (
+                <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                  <span>
+                    No OP or Review registration found for today. Complete OP Review Registration before billing.
+                  </span>
+                  <Link
+                    to={`/patients/op-review?patientId=${patientId}`}
+                    className="font-semibold text-blue-700 hover:underline whitespace-nowrap"
+                  >
+                    Register OP Review &rarr;
+                  </Link>
+                </div>
+              )}
             </div>
           ) : (
             <div className="relative">

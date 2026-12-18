@@ -65,6 +65,12 @@ export const usersApi = {
   disable(id: string) {
     return fetchApi<{ message: string }>(`/users/${id}`, { method: 'DELETE' });
   },
+  resetPassword(id: string, newPassword: string) {
+    return fetchApi<{ success: boolean }>(`/users/${id}/reset-password`, {
+      method: 'POST',
+      body: JSON.stringify({ newPassword }),
+    });
+  },
   assignRoles(id: string, roleIds: string[]) {
     return fetchApi<AdminUser>(`/users/${id}/roles`, { method: 'POST', body: JSON.stringify({ roleIds }) });
   },

@@ -38,7 +38,7 @@ export function CommunicationPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Communication</h1>
           <p className="text-gray-500">WhatsApp reminders, invoices, and receipts</p>
@@ -47,7 +47,7 @@ export function CommunicationPage() {
       </div>
 
       {metrics && (
-        <div className="grid grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
           {(['waiting', 'active', 'completed', 'failed'] as const).map((key) => (
             <div key={key} className="card p-4">
               <p className="text-sm text-gray-500 capitalize">{key}</p>
@@ -59,7 +59,7 @@ export function CommunicationPage() {
 
       {error && <div className="p-4 rounded-lg bg-red-50 text-red-700 flex gap-2"><AlertCircle className="w-5 h-5" />{error}</div>}
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {['', 'QUEUED', 'SENT', 'DELIVERED', 'READ', 'FAILED'].map((value) => (
           <button key={value || 'all'} className={status === value ? 'btn-primary' : 'btn-secondary'} onClick={() => setStatus(value)}>
             {value || 'All'}
@@ -70,7 +70,7 @@ export function CommunicationPage() {
       {isLoading ? (
         <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>
       ) : (
-        <div className="card overflow-hidden">
+        <div className="card overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-left text-gray-500">
               <tr>

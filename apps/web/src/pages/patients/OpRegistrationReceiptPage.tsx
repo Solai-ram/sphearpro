@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Loader2, Printer } from 'lucide-react';
+import { ArrowLeft, FileText, Loader2, Printer } from 'lucide-react';
 import { clinicalApi } from '../../services/clinical';
 import { patientsApi } from '../../services/patients';
 import { billingApi } from '../../services/billing';
@@ -161,9 +161,14 @@ export function OpRegistrationReceiptPage() {
           <p>{title}</p>
           <span>{patient.patientNumber} · {displayName(patient.name)}</span>
         </div>
-        <button className="btn-primary" type="button" onClick={() => window.print()}>
-          <Printer className="w-4 h-4 mr-2" /> Print receipt
-        </button>
+        <div className="flex items-center gap-2">
+          <Link to={`/patients/${opCase.patientId}/history`} className="btn-secondary">
+            <FileText className="w-4 h-4 mr-2" /> Full history
+          </Link>
+          <button className="btn-primary" type="button" onClick={() => window.print()}>
+            <Printer className="w-4 h-4 mr-2" /> Print receipt
+          </button>
+        </div>
       </div>
 
       <article className="invoice-sheet op-receipt-sheet">

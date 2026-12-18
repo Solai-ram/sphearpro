@@ -8,4 +8,5 @@ export const THROTTLE_POLICY = {
   refresh: { limit: 30, ttlMs: 60_000 },
   forgotPassword: { limit: 5, ttlMs: 60_000 },
   resetPassword: { limit: 5, ttlMs: 60_000 },
+  changePassword: { limit: 5, ttlMs: 60_000 },
 } as const;

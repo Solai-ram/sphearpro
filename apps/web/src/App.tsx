@@ -3,6 +3,7 @@ import { Layout } from './components/Layout';
 import { LoginPage } from './pages/auth/LoginPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
+import { ChangePasswordPage } from './pages/auth/ChangePasswordPage';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
 import { DashboardBuilderPage } from './pages/dashboard/DashboardBuilderPage';
 import { PatientsListPage } from './pages/patients/PatientsListPage';
@@ -12,6 +13,8 @@ import { PatientSearchPage } from './pages/patients/PatientSearchPage';
 import { PatientDetailPage } from './pages/patients/PatientDetailPage';
 import { PatientEditPage } from './pages/patients/PatientEditPage';
 import { PatientDocumentsPage } from './pages/patients/PatientDocumentsPage';
+import { PatientHistoryPage } from './pages/patients/PatientHistoryPage';
+import { OpVisitDetailPage } from './pages/patients/OpVisitDetailPage';
 import { ClinicalCreatePage } from './pages/clinical/ClinicalCreatePage';
 import { TherapyCasesListPage } from './pages/therapy/TherapyCasesListPage';
 import { TherapyCreatePage } from './pages/therapy/TherapyCreatePage';
@@ -167,6 +170,8 @@ function App() {
         <Route path="/patients/services" element={<ServiceMasterPage />} />
         <Route path="/patients/op-report" element={<OpReportPage />} />
         <Route path="/patients/receipt-reprint" element={<OpReceiptReprintPage />} />
+        <Route path="/patients/op-visit/:id" element={<OpVisitDetailPage />} />
+        <Route path="/patients/:id/history" element={<PatientHistoryPage />} />
         <Route path="/patients/:id" element={<PatientDetailPage />} />
         <Route path="/patients/:id/edit" element={<PatientEditPage />} />
         <Route path="/patients/:id/documents" element={<PatientDocumentsPage />} />
@@ -254,6 +259,7 @@ function App() {
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/whatsapp/monitor" element={<WhatsappMonitorPage />} />
         <Route path="/setup" element={<ClinicSetupPage />} />
+        <Route path="/change-password" element={<ChangePasswordPage />} />
       </Route>
 
       {/* Redirect root/unknown to clinic default home screen */}

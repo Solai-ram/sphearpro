@@ -687,6 +687,12 @@ export function PatientSearchPage() {
               </div>
               <div className="flex items-center gap-2">
                 <Link
+                  to={`/patients/${selectedPatient.id}/history`}
+                  className="px-3 py-1.5 rounded-lg bg-white/15 text-white font-semibold text-xs hover:bg-white/25 inline-flex items-center gap-1"
+                >
+                  <FileText className="w-3.5 h-3.5" /> Full history
+                </Link>
+                <Link
                   to={`/patients/${selectedPatient.id}`}
                   className="px-3 py-1.5 rounded-lg bg-white text-blue-900 font-semibold text-xs hover:bg-blue-50 inline-flex items-center gap-1"
                 >
@@ -771,7 +777,7 @@ export function PatientSearchPage() {
                   Recent OP Visits
                 </h3>
                 {selectedPatient.opCases && selectedPatient.opCases.length > 0 ? (
-                  <div className="border border-gray-200 rounded-xl overflow-hidden">
+                  <div className="border border-gray-200 rounded-xl overflow-x-auto">
                     <table className="w-full text-xs text-left">
                       <thead className="bg-gray-50 text-gray-600 border-b">
                         <tr>
@@ -813,7 +819,7 @@ export function PatientSearchPage() {
                   Recent Invoices & Bills
                 </h3>
                 {selectedPatient.invoices && selectedPatient.invoices.length > 0 ? (
-                  <div className="border border-gray-200 rounded-xl overflow-hidden">
+                  <div className="border border-gray-200 rounded-xl overflow-x-auto">
                     <table className="w-full text-xs text-left">
                       <thead className="bg-gray-50 text-gray-600 border-b">
                         <tr>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Download, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { attendanceApi } from '../../../services/attendance';
+import { formatMonthYear } from '../../../lib/format';
 
 function AttendanceBar({ value, total }: { value: number; total: number }) {
   const pct = total > 0 ? Math.round((value / total) * 100) : 0;
@@ -66,9 +67,7 @@ export function AdminAttendanceReportsPage() {
     );
   }, [data]);
 
-  const monthLabel = new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString(undefined, {
-    month: 'long', year: 'numeric',
-  });
+  const monthLabel = formatMonthYear(new Date(year, month - 1, 1));
 
   const prevMonth = () => {
     if (month === 1) { setYear(y => y - 1); setMonth(12); }

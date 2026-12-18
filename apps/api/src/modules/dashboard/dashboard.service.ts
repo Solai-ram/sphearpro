@@ -126,10 +126,21 @@ export class DashboardService {
       return sum + Math.max(0, Number(inv.grandTotal) - paid + refunded);
     }, 0);
     const productRows = Array.isArray(products) ? products : [];
-    const lowStockCount = productRows.filter((p: any) => {
-      const stock = p.transactions?.[0]?.balance ?? 0;
-      return stock <= p.lowStockThreshold;
-    }).length;
+    const lowStockMatches = productRows
+      .map((p: any) => {
+        const stock = Number(p.transactions?.[0]?.balance ?? 0);
+        const threshold = Number(p.lowStockThreshold ?? 0);
+        return {
+          id: p.id,
+          name: p.name,
+          sku: p.sku || null,
+          unit: p.unit || null,
+          stock,
+          lowStockThreshold: threshold,
+        };
+      })
+      .filter((p) => p.stock <= p.lowStockThreshold)
+      .sort((a, b) => a.stock - b.stock);
 
     return {
       totalPatients,
@@ -142,7 +153,8 @@ export class DashboardService {
       todayRevenue,
       pendingInvoices: invoiceRows.length,
       outstanding: money(outstanding),
-      lowStockCount,
+      lowStockCount: lowStockMatches.length,
+      lowStockItems: lowStockMatches.slice(0, 8),
       whatsappFailed: failedMessages,
       whatsappQueued: queuedMessages,
       aiRequestsToday: aiToday._count || 0,

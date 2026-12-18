@@ -24,6 +24,9 @@ import { appointmentsApi } from '../../services/appointments';
 import type { OpCase } from '../../types/clinical';
 import type { LabDashboard, LabProcedure } from '../../types/lab';
 import type { TherapyCase } from '../../types/therapy';
+import { settingsApi } from '../../services/admin';
+import { LetterheadMark } from '../../components/LetterheadMark';
+import { PRODUCT_MARK, PRODUCT_NAME } from '../../lib/product';
 import { ageFromDob } from '../../lib/age';
 
 type ReportId = 'clinical' | 'op' | 'therapy' | 'lab' | 'billing' | 'revenue' | 'stock' | 'sales' | 'returns' | 'ai';
@@ -162,6 +165,38 @@ function ReportViewer({ id }: { id: ReportId }) {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [providerFilter, setProviderFilter] = useState('ALL');
   const [doctors, setDoctors] = useState<{ id: string; name: string }[]>([]);
+  const [clinic, setClinic] = useState<{
+    name: string;
+    mark: string;
+    logoUrl?: string | null;
+    address?: string;
+    phone?: string;
+    email?: string;
+  }>({ name: PRODUCT_NAME, mark: PRODUCT_MARK });
+
+  useEffect(() => {
+    Promise.all([
+      settingsApi.list(),
+      settingsApi.getLogo().catch(() => ({ url: null as string | null })),
+    ])
+      .then(([rows, logo]) => {
+        const map: Record<string, string> = {};
+        for (const row of rows) {
+          map[row.key] =
+            typeof row.value === 'string' || typeof row.value === 'number' ? String(row.value) : '';
+        }
+        const name = map['clinic.name'] || PRODUCT_NAME;
+        setClinic({
+          name,
+          mark: map['clinic.logoText'] || name.trim().slice(0, 2).toUpperCase() || PRODUCT_MARK,
+          logoUrl: logo.url,
+          address: map['clinic.address'],
+          phone: map['clinic.phone'],
+          email: map['clinic.email'],
+        });
+      })
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     appointmentsApi
@@ -214,8 +249,27 @@ function ReportViewer({ id }: { id: ReportId }) {
 
   return (
     <div className="space-y-3">
+      {/* Print-only Clinic Letterhead */}
+      <header className="hidden print:flex items-start justify-between gap-4 pb-4 mb-4 border-b border-gray-300">
+        <div className="flex items-start gap-3">
+          <LetterheadMark logoUrl={clinic.logoUrl} mark={clinic.mark} />
+          <div>
+            <p className="text-lg font-bold text-gray-900">{clinic.name}</p>
+            {clinic.address && <p className="text-xs text-gray-600">{clinic.address}</p>}
+            <p className="text-xs text-gray-600">{[clinic.phone, clinic.email].filter(Boolean).join(' · ')}</p>
+          </div>
+        </div>
+        <div className="text-right">
+          <p className="text-[11px] uppercase tracking-wider text-gray-500 font-semibold">Clinic report</p>
+          <h2 className="text-base font-bold text-gray-900">{headerMeta.title}</h2>
+          <p className="text-xs text-gray-600">
+            {range.startDate} to {range.endDate}
+          </p>
+        </div>
+      </header>
+
       {/* 1. Header Banner */}
-      <div className="flex items-center justify-between px-4 py-2.5 bg-[#2980b9] text-white rounded-lg shadow-sm">
+      <div className="print:hidden flex items-center justify-between px-4 py-2.5 bg-[#2980b9] text-white rounded-lg shadow-sm">
         <div className="flex items-center gap-2">
           {headerMeta.icon}
           <span className="font-bold text-sm tracking-wide uppercase">{headerMeta.title}</span>
@@ -370,27 +424,29 @@ function ReportViewer({ id }: { id: ReportId }) {
       )}
 
       {/* 3. Query Bar */}
-      <HospitalReportQueryBar
-        startDate={range.startDate}
-        endDate={range.endDate}
-        onDateChange={({ startDate, endDate }: ReportDateRange) => {
-          setRange({ period: 'custom', startDate, endDate });
-        }}
-        onExecute={loadData}
-        onReset={handleReset}
-        isLoading={isLoading}
-        pageSize={pageSize}
-        onPageSizeChange={setPageSize}
-        onExportCsv={
-          meta.csv
-            ? () => {
-                reportsApi.exportCsv(meta.csv!, range.startDate, range.endDate).catch(() => undefined);
-              }
-            : undefined
-        }
-        onPrint={handlePrint}
-        onCopy={handleCopy}
-      />
+      <div className="print:hidden">
+        <HospitalReportQueryBar
+          startDate={range.startDate}
+          endDate={range.endDate}
+          onDateChange={({ startDate, endDate }: ReportDateRange) => {
+            setRange({ period: 'custom', startDate, endDate });
+          }}
+          onExecute={loadData}
+          onReset={handleReset}
+          isLoading={isLoading}
+          pageSize={pageSize}
+          onPageSizeChange={setPageSize}
+          onExportCsv={
+            meta.csv
+              ? () => {
+                  reportsApi.exportCsv(meta.csv!, range.startDate, range.endDate).catch(() => undefined);
+                }
+              : undefined
+          }
+          onPrint={handlePrint}
+          onCopy={handleCopy}
+        />
+      </div>
 
       {error && (
         <div className="p-3 rounded-lg bg-red-50 text-red-700 flex gap-2 text-sm border border-red-200">

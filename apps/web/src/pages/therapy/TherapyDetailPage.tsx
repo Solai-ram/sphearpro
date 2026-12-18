@@ -3,6 +3,7 @@ import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Loader2, AlertCircle, Plus, Mic, Square, Calendar, Clock, Stethoscope, IndianRupee } from 'lucide-react';
 import { therapyApi } from '../../services/therapy';
 import { billingApi } from '../../services/billing';
+import { formatDate as formatCalendarDate } from '../../lib/format';
 import type { Invoice } from '../../types/billing';
 import type { TherapyCase, TherapyPackage, AttendanceStatus, TherapyNote } from '../../types/therapy';
 import { useAuth } from '../../auth/AuthContext';
@@ -455,7 +456,7 @@ export function TherapyDetailPage() {
                 <p className="font-medium">{p.package?.name}</p>
                 <p className="text-sm text-gray-500">{p.usedSessions} used / {p.remainingSessions} remaining</p>
               </div>
-              <p className="text-sm">Expires {p.expiryDate ? new Date(p.expiryDate).toLocaleDateString() : '—'}</p>
+              <p className="text-sm">Expires {formatCalendarDate(p.expiryDate)}</p>
             </div>
           ))}
         </div>
@@ -475,7 +476,7 @@ export function TherapyDetailPage() {
               Assign Doctors & Slots &rarr;
             </Link>
           </div>
-          <div className="card overflow-hidden">
+          <div className="card overflow-x-auto">
           <table className="w-full">
             <thead className="bg-gray-50 border-b">
               <tr>

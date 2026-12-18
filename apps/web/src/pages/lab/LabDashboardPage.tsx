@@ -113,7 +113,7 @@ export function LabDashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <div className="card overflow-hidden">
+        <div className="card overflow-x-auto">
           <div className="px-3 py-2 border-b text-sm font-semibold">This month — by department</div>
           <table className="w-full text-sm">
             <tbody className="divide-y">
@@ -132,7 +132,7 @@ export function LabDashboardPage() {
           </table>
         </div>
 
-        <div className="card overflow-hidden">
+        <div className="card overflow-x-auto">
           <div className="px-3 py-2 border-b text-sm font-semibold">This month — top procedures</div>
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b">
@@ -163,7 +163,7 @@ export function LabDashboardPage() {
         </div>
       </div>
 
-      <div className="card overflow-hidden">
+      <div className="card overflow-x-auto">
         <div className="px-3 py-2 border-b text-sm font-semibold">Recently billed audio tests</div>
         <table className="w-full text-sm">
           <thead className="bg-gray-50 border-b">

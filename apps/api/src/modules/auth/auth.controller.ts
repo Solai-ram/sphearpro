@@ -6,7 +6,7 @@ import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { ClinicSignupDto } from './dto/clinic-signup.dto';
 import { RefreshDto } from './dto/refresh.dto';
-import { ForgotPasswordDto, ResetPasswordDto } from './dto/password.dto';
+import { ChangePasswordDto, ForgotPasswordDto, ResetPasswordDto } from './dto/password.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { OptionalJwtAuthGuard } from './guards/optional-jwt-auth.guard';
@@ -130,6 +130,55 @@ export class AuthController {
   @ApiOperation({ summary: 'Reset password with token' })
   async resetPassword(@Body() dto: ResetPasswordDto, @Req() req: Request) {
     return this.authService.resetPassword(dto.token, dto.newPassword, req.ip, req.get('user-agent'));
+  }
+
+  @Post('change-password')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Throttle({
+    default: {
+      limit: THROTTLE_POLICY.changePassword.limit,
+      ttl: THROTTLE_POLICY.changePassword.ttlMs,
+    },
+  })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Change own password' })
+  async changePassword(
+    @Body() dto: ChangePasswordDto,
+    @CurrentUser() jwtUser: any,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const userId = jwtUser?.sub || jwtUser?.id;
+    const result = await this.authService.changePassword(
+      userId,
+      dto.currentPassword,
+      dto.newPassword,
+      req.ip,
+      req.get('user-agent'),
+    );
+    // All sessions are revoked after a password change.
+    this.clearRefreshCookie(res);
+    return result;
+  }
+
+  @Post('exit-support')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Exit clinic support session and return to Super Admin platform console' })
+  async exitSupport(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const returnToken = req.cookies?.platformReturnToken;
+    if (!returnToken) {
+      return { restored: false };
+    }
+    const tokens = await this.authService.restorePlatformSession(returnToken);
+    this.setRefreshCookie(res, tokens.refreshToken);
+    res.clearCookie('platformReturnToken', { path: '/api/auth' });
+    return { restored: true, accessToken: tokens.accessToken };
   }
 
   @Get('me')

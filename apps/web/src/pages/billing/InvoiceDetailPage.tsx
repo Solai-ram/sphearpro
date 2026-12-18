@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Loader2, AlertCircle, FileDown, MessageSquare } from 'lucide-react';
 import { billingApi } from '../../services/billing';
+import { formatDateTime } from '../../lib/format';
 import { whatsappApi } from '../../services/whatsapp';
 import type { Invoice, PaymentMethod } from '../../types/billing';
 
@@ -52,11 +53,21 @@ export function InvoiceDetailPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Link to="/billing" className="btn-ghost"><ArrowLeft className="w-4 h-4" /></Link>
         <div>
           <h1 className="text-2xl font-bold font-mono">{invoice.invoiceNumber}</h1>
-          <p className="text-gray-500">{invoice.patient?.name} · {invoice.status.replace('_', ' ')}</p>
+          <p className="text-gray-500 flex flex-wrap items-center gap-2">
+            <span>{invoice.patient?.name} · {invoice.status.replace('_', ' ')}</span>
+            {invoice.patientId && (
+              <Link
+                to={`/patients/${invoice.patientId}/history`}
+                className="text-xs font-medium text-blue-600 hover:underline"
+              >
+                Full history
+              </Link>
+            )}
+          </p>
         </div>
         <Link to={`/billing/${invoice.id}/print`} className="btn-secondary ml-auto">
           <FileDown className="w-4 h-4 mr-2" /> Preview & print
@@ -98,7 +109,7 @@ export function InvoiceDetailPage() {
       {waSent && <div className="p-3 rounded-lg bg-emerald-50 text-emerald-800 text-sm">{waSent}</div>}
       {error && <div className="p-4 rounded-lg bg-red-50 text-red-700 flex gap-2"><AlertCircle className="w-5 h-5" />{error}</div>}
 
-      <div className={`grid gap-4 ${Number(invoice.discountTotal || 0) > 0 ? 'grid-cols-2 md:grid-cols-4' : 'grid-cols-3'}`}>
+      <div className={`grid gap-3 sm:gap-4 ${Number(invoice.discountTotal || 0) > 0 ? 'grid-cols-2 md:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3'}`}>
         <div className="card p-4"><p className="text-sm text-gray-500">Total</p><p className="text-xl font-semibold">{rupees(invoice.grandTotal)}</p></div>
         {Number(invoice.discountTotal || 0) > 0 && (
           <div className="card p-4"><p className="text-sm text-gray-500">Discount</p><p className="text-xl font-semibold text-green-700">− {rupees(invoice.discountTotal)}</p></div>
@@ -107,7 +118,7 @@ export function InvoiceDetailPage() {
         <div className="card p-4"><p className="text-sm text-gray-500">Outstanding</p><p className="text-xl font-semibold">{rupees(invoice.outstanding)}</p></div>
       </div>
 
-      <div className="card overflow-hidden">
+      <div className="card overflow-x-auto">
         <table className="w-full">
           <thead className="bg-gray-50 border-b">
             <tr>
@@ -179,7 +190,7 @@ export function InvoiceDetailPage() {
           <h2 className="font-semibold mb-3">Payments</h2>
           {(invoice.payments || []).map((p) => (
             <div key={p.id} className="flex justify-between text-sm py-1 items-center">
-              <span>{p.method}{p.reference ? ` · Ref ${p.reference}` : ''} · {new Date(p.paidAt).toLocaleString()}</span>
+              <span>{p.method}{p.reference ? ` · Ref ${p.reference}` : ''} · {formatDateTime(p.paidAt)}</span>
               <span className="flex items-center gap-3">
                 {rupees(p.amount)}
                 <button

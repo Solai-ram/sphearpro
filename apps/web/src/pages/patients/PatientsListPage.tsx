@@ -18,6 +18,7 @@ import {
 import type { Patient } from '@his-lite/shared-types';
 import { fetchApi } from '../../lib/api';
 import { ageFromDob } from '../../lib/age';
+import { formatDate } from '../../lib/format';
 
 interface PatientsListResponse {
   data: Patient[];
@@ -119,7 +120,21 @@ export function PatientsListPage() {
     {
       accessorKey: 'createdAt',
       header: 'Registered',
-      cell: ({ row }) => new Date(row.getValue('createdAt') as string).toLocaleDateString(),
+      cell: ({ row }) => formatDate(row.getValue('createdAt') as string),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      cell: ({ row }) => (
+        <div className="flex items-center gap-3 whitespace-nowrap">
+          <Link
+            to={`/patients/${row.original.id}/history`}
+            className="text-xs font-medium text-blue-600 hover:underline"
+          >
+            Full history
+          </Link>
+        </div>
+      ),
     },
   ];
 

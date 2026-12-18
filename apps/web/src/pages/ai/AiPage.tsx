@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, Brain, CheckCircle, Loader2, Mic, Sparkles } from 'lucide-react';
 import { aiApi, type AiRequestRow, type AiStatus } from '../../services/ai';
+import { formatDateTime } from '../../lib/format';
 import { therapyApi } from '../../services/therapy';
 
 type Tab = 'overview' | 'transcribe' | 'history';
@@ -199,7 +200,7 @@ export function AiPage() {
                 const output = row.outputs[0];
                 return (
                   <tr key={row.id} className="border-t align-top">
-                    <td className="p-3 whitespace-nowrap">{new Date(row.createdAt).toLocaleString()}</td>
+                    <td className="p-3 whitespace-nowrap">{formatDateTime(row.createdAt)}</td>
                     <td className="p-3">{row.type}</td>
                     <td className="p-3">{row.provider}{row.model ? ` · ${row.model}` : ''}</td>
                     <td className="p-3">{row.status}</td>

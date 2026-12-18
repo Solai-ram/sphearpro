@@ -15,6 +15,18 @@ export class AiService {
     private auditService: AuditService,
   ) {}
 
+  private async assertAiEnabled(clinicId: string) {
+    const row = await this.prisma.setting.findUnique({
+      where: { clinicId_key: { clinicId, key: 'features.aiEnabled' } },
+    });
+    if (row) {
+      const v = row.value as unknown;
+      if (v === false || v === 'false' || v === 0) {
+        throw new BadRequestException('AI features are disabled in clinic settings');
+      }
+    }
+  }
+
   async transcribeAudio(input: {
     buffer: Buffer;
     mimeType: string;
@@ -24,6 +36,7 @@ export class AiService {
     inputRef?: string;
     clinicId: string;
   }) {
+    await this.assertAiEnabled(input.clinicId);
     const request = await this.prisma.aiRequest.create({
       data: {
         clinicId: input.clinicId,
@@ -281,6 +294,7 @@ export class AiService {
     inputRef?: string;
     clinicId: string;
   }) {
+    await this.assertAiEnabled(input.clinicId);
     const request = await this.prisma.aiRequest.create({
       data: {
         clinicId: input.clinicId,

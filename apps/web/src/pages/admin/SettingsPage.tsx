@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, Home, ImagePlus, Loader2, Save, Palette, Trash2 } from 'lucide-react';
+import { AlertCircle, ChevronDown, Home, ImagePlus, Loader2, Save, Palette, Sparkles, MessageSquare, Trash2 } from 'lucide-react';
 import { settingsApi } from '../../services/admin';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useAuth } from '../../auth/AuthContext';
@@ -36,6 +36,8 @@ const EMPTY: FormState = {
   'receipt.reviewTitle': 'OP Review Receipt',
   'ui.theme': DEFAULT_THEME,
   'ui.homeScreen': '/dashboard',
+  'features.whatsappEnabled': 'true',
+  'features.aiEnabled': 'true',
 };
 
 function previewNumber(opts: {
@@ -195,6 +197,16 @@ export function SettingsPage() {
         { key: 'clinic.setupComplete', group: 'clinic', value: true },
         { key: 'ui.theme', group: 'ui', value: form['ui.theme'] || DEFAULT_THEME },
         { key: 'ui.homeScreen', group: 'ui', value: form['ui.homeScreen'] || '/dashboard' },
+        {
+          key: 'features.whatsappEnabled',
+          group: 'features',
+          value: asBoolString(form['features.whatsappEnabled'] ?? 'true'),
+        },
+        {
+          key: 'features.aiEnabled',
+          group: 'features',
+          value: asBoolString(form['features.aiEnabled'] ?? 'true'),
+        },
       ]);
       if (isThemeId(form['ui.theme'])) setTheme(form['ui.theme'] as ThemeId);
       await reload();
@@ -272,13 +284,18 @@ export function SettingsPage() {
         </div>
       )}
 
-      <div className="grid lg:grid-cols-2 gap-3">
-        <div className="card p-3 space-y-2">
-          <div className="flex items-center gap-2">
-            <Palette className="w-4 h-4" style={{ color: 'var(--primary)' }} />
-            <h2 className="text-sm font-semibold">Application theme</h2>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
+      <div className="space-y-3">
+        {/* Dropdown 1: Appearance & Default Home Screen */}
+        <details className="card overflow-hidden group" open>
+          <summary className="flex items-center justify-between gap-2 px-4 py-3 cursor-pointer select-none hover:bg-slate-50/70 list-none">
+            <span className="flex items-center gap-2 text-sm font-semibold text-gray-900">
+              <Palette className="w-4 h-4" style={{ color: 'var(--primary)' }} />
+              Appearance &amp; Default Home Screen
+            </span>
+            <ChevronDown className="w-4 h-4 text-gray-400 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="p-4 pt-2 border-t border-gray-100 space-y-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {THEMES.map((theme) => {
               const selected = (form['ui.theme'] || DEFAULT_THEME) === theme.id;
               return (
@@ -334,10 +351,66 @@ export function SettingsPage() {
               ))}
             </select>
           </div>
-        </div>
+          </div>
+        </details>
 
-        <div className="card p-3 space-y-2">
-          <h2 className="text-sm font-semibold">Invoice letterhead</h2>
+        {/* Dropdown 2: Phase 4 & Phase 5 Feature Toggles */}
+        <details className="card overflow-hidden group" open>
+          <summary className="flex items-center justify-between gap-2 px-4 py-3 cursor-pointer select-none hover:bg-slate-50/70 list-none">
+            <span className="flex items-center gap-2 text-sm font-semibold text-gray-900">
+              <Sparkles className="w-4 h-4 text-indigo-600" />
+              Modules &amp; Integrations (WhatsApp &amp; AI)
+            </span>
+            <ChevronDown className="w-4 h-4 text-gray-400 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="p-4 pt-3 border-t border-gray-100 space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <label className="flex items-start gap-3 rounded-xl border border-gray-200 p-3 cursor-pointer hover:bg-slate-50/70">
+                <input
+                  type="checkbox"
+                  className="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600"
+                  checked={asBoolString(form['features.whatsappEnabled'] ?? 'true')}
+                  onChange={(e) => set('features.whatsappEnabled', e.target.checked ? 'true' : 'false')}
+                />
+                <div>
+                  <span className="text-sm font-semibold text-gray-900 flex items-center gap-1.5">
+                    <MessageSquare className="w-4 h-4 text-emerald-600" />
+                    Enable WhatsApp Automation (Phase 4)
+                  </span>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Send appointment reminders, invoices, OP receipts, and audio reports via clinic WhatsApp.
+                  </p>
+                </div>
+              </label>
+
+              <label className="flex items-start gap-3 rounded-xl border border-gray-200 p-3 cursor-pointer hover:bg-slate-50/70">
+                <input
+                  type="checkbox"
+                  className="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600"
+                  checked={asBoolString(form['features.aiEnabled'] ?? 'true')}
+                  onChange={(e) => set('features.aiEnabled', e.target.checked ? 'true' : 'false')}
+                />
+                <div>
+                  <span className="text-sm font-semibold text-gray-900 flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-indigo-600" />
+                    Enable AI Assistant &amp; Voice-to-SOAP (Phase 5)
+                  </span>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Enable AI case summaries and voice dictation to structured SOAP drafts (always doctor-reviewed).
+                  </p>
+                </div>
+              </label>
+            </div>
+          </div>
+        </details>
+
+        {/* Dropdown 3: Clinic Letterhead & Profile */}
+        <details className="card overflow-hidden group">
+          <summary className="flex items-center justify-between gap-2 px-4 py-3 cursor-pointer select-none hover:bg-slate-50/70 list-none">
+            <span className="text-sm font-semibold text-gray-900">Clinic Profile &amp; Invoice Letterhead</span>
+            <ChevronDown className="w-4 h-4 text-gray-400 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="p-4 pt-3 border-t border-gray-100 space-y-2">
           <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3 flex flex-wrap items-center gap-3">
             <LetterheadMark logoUrl={logoUrl} mark={previewMark} />
             <div className="min-w-0 flex-1">
@@ -445,56 +518,66 @@ export function SettingsPage() {
               />
             </div>
           </div>
-        </div>
-
-        <div className="card p-3 space-y-2">
-          <h2 className="text-sm font-semibold">Invoice wording</h2>
-          <div>
-            <label className="label">Document title</label>
-            <input
-              className="input"
-              value={form['invoice.title'] || ''}
-              onChange={(e) => set('invoice.title', e.target.value)}
-            />
           </div>
-          <div>
-            <label className="label">Terms (one per line)</label>
-            <textarea
-              className="input"
-              rows={3}
-              value={form['invoice.terms'] || ''}
-              onChange={(e) => set('invoice.terms', e.target.value)}
-            />
-          </div>
-        </div>
+        </details>
 
-        <div className="card p-3 space-y-2">
-          <h2 className="text-sm font-semibold">Billing</h2>
-          <div className="grid grid-cols-2 gap-2">
+        {/* Dropdown 4: Invoice Wording & Billing Settings */}
+        <details className="card overflow-hidden group">
+          <summary className="flex items-center justify-between gap-2 px-4 py-3 cursor-pointer select-none hover:bg-slate-50/70 list-none">
+            <span className="text-sm font-semibold text-gray-900">Invoice Wording &amp; Tax Settings</span>
+            <ChevronDown className="w-4 h-4 text-gray-400 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="p-4 pt-3 border-t border-gray-100 space-y-3">
             <div>
-              <label className="label">Default tax rate (%)</label>
+              <label className="label">Document title</label>
               <input
                 className="input"
-                type="number"
-                min={0}
-                placeholder="0"
-                value={form['billing.defaultTaxRate'] ?? ''}
-                onChange={(e) => set('billing.defaultTaxRate', e.target.value)}
+                value={form['invoice.title'] || ''}
+                onChange={(e) => set('invoice.title', e.target.value)}
               />
             </div>
             <div>
-              <label className="label">Currency</label>
-              <input
+              <label className="label">Terms (one per line)</label>
+              <textarea
                 className="input"
-                value={form['billing.currency'] || ''}
-                onChange={(e) => set('billing.currency', e.target.value)}
+                rows={3}
+                value={form['invoice.terms'] || ''}
+                onChange={(e) => set('invoice.terms', e.target.value)}
               />
             </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label className="label">Default tax rate (%)</label>
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  placeholder="0"
+                  value={form['billing.defaultTaxRate'] ?? ''}
+                  onChange={(e) => set('billing.defaultTaxRate', e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label">Currency</label>
+                <input
+                  className="input"
+                  value={form['billing.currency'] || ''}
+                  onChange={(e) => set('billing.currency', e.target.value)}
+                />
+              </div>
+            </div>
           </div>
-        </div>
+        </details>
 
-        <div className="card p-3 space-y-2 lg:col-span-2">
-          <h2 className="text-sm font-semibold">Patient ID format</h2>
+        {/* Dropdown 5: Patient ID & Numbering Formats */}
+        <details className="card overflow-hidden group">
+          <summary className="flex items-center justify-between gap-2 px-4 py-3 cursor-pointer select-none hover:bg-slate-50/70 list-none">
+            <span className="text-sm font-semibold text-gray-900">Patient ID, Invoice Numbering &amp; OP Receipt Titles</span>
+            <ChevronDown className="w-4 h-4 text-gray-400 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="p-4 pt-3 border-t border-gray-100 space-y-4">
+            <div className="space-y-2">
+              <h2 className="text-sm font-semibold">Patient ID format</h2>
           <p className="text-xs text-[var(--muted)]">
             Used when registering new patients. Existing IDs are not changed.
           </p>
@@ -565,7 +648,7 @@ export function SettingsPage() {
           </div>
         </div>
 
-        <div className="card p-3 space-y-2 lg:col-span-2">
+        <div className="space-y-2 pt-3 border-t border-gray-100">
           <h2 className="text-sm font-semibold">Bill / invoice number format</h2>
           <p className="text-xs text-[var(--muted)]">
             Applied to new invoices only. Changing format starts a new sequence under that prefix.
@@ -632,30 +715,32 @@ export function SettingsPage() {
           </div>
         </div>
 
-        <div className="card p-3 space-y-2 lg:col-span-2">
-          <h2 className="text-sm font-semibold">OP receipt titles</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            <div>
-              <label className="label">New OP receipt title</label>
-              <input
-                className="input"
-                value={form['receipt.opTitle'] || ''}
-                onChange={(e) => set('receipt.opTitle', e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="label">Review receipt title</label>
-              <input
-                className="input"
-                value={form['receipt.reviewTitle'] || ''}
-                onChange={(e) => set('receipt.reviewTitle', e.target.value)}
-              />
+            <div className="space-y-2 pt-3 border-t border-gray-100">
+              <h2 className="text-sm font-semibold">OP receipt titles</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                <div>
+                  <label className="label">New OP receipt title</label>
+                  <input
+                    className="input"
+                    value={form['receipt.opTitle'] || ''}
+                    onChange={(e) => set('receipt.opTitle', e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="label">Review receipt title</label>
+                  <input
+                    className="input"
+                    value={form['receipt.reviewTitle'] || ''}
+                    onChange={(e) => set('receipt.reviewTitle', e.target.value)}
+                  />
+                </div>
+              </div>
             </div>
           </div>
-        </div>
+        </details>
       </div>
     </form>
-      <WhatsappLinkCard />
+      {asBoolString(form['features.whatsappEnabled'] ?? 'true') && <WhatsappLinkCard />}
     </div>
   );
 }

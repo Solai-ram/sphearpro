@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom';
-import { Loader2, Server, Users, Building2, Activity } from 'lucide-react';
+import { Loader2, Server, Users, Building2, Activity, Stethoscope, CalendarCheck, UserRound } from 'lucide-react';
 import { fetchApi } from '../../lib/api';
 import { usePlatformLoad } from './PlatformLayout';
 import { PlatformClinicCard, UsageMeter, type PlatformClinicCardData } from './PlatformClinicCard';
 import {
+  ClinicActivityBarChart,
   ResourceCompareBarChart,
   ResourceDonutChart,
   SubscriptionStatusChart,
@@ -53,6 +54,13 @@ type Kpis = {
   clinicsTotal: number;
   usersTotal: number;
   patientsTotal: number;
+  opVisitsTotal?: number;
+  opVisitsToday?: number;
+  therapyCasesActive?: number;
+  therapySessionsTotal?: number;
+  therapySessionsCompleted?: number;
+  invoicesTotal?: number;
+  clinicRevenueDisplay?: string;
   subscriptionsByStatus: {
     active: number;
     trialing: number;
@@ -149,6 +157,119 @@ export function PlatformDashboardPage() {
         <Stat label="MRR" value={data.mrrDisplay} icon={Activity} />
         <Stat label="Payments this month" value={data.paymentsThisMonthDisplay} icon={Activity} />
       </div>
+
+      <section>
+        <div className="mb-3 flex items-center gap-2">
+          <Stethoscope className="h-4 w-4 text-emerald-400" />
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-400">
+            Overall clinical &amp; patient activity
+          </h3>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Stat label="Total Patients" value={data.patientsTotal} icon={UserRound} />
+          <Stat
+            label={`OP Visits (${data.opVisitsToday ?? 0} today)`}
+            value={data.opVisitsTotal ?? 0}
+            icon={Stethoscope}
+          />
+          <Stat
+            label={`Therapy Sessions (${data.therapySessionsCompleted ?? 0} done)`}
+            value={data.therapySessionsTotal ?? 0}
+            icon={CalendarCheck}
+          />
+          <Stat
+            label={`Active Therapy Cases (${data.invoicesTotal ?? 0} bills)`}
+            value={data.therapyCasesActive ?? 0}
+            icon={Activity}
+          />
+        </div>
+
+        {!clinics.loading && clinics.data && clinics.data.items.length > 0 && (
+          <div className="mt-4 grid gap-4 lg:grid-cols-5">
+            <div className="rounded-2xl border border-slate-700/80 bg-slate-900/80 p-5 lg:col-span-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                Clinic-wise volume
+              </p>
+              <p className="mt-1 text-sm text-slate-500">
+                Patients, OP visits &amp; therapy sessions per clinic
+              </p>
+              <div className="mt-2">
+                <ClinicActivityBarChart
+                  clinics={clinics.data.items.map((item) => ({
+                    name: item.clinic.name,
+                    patients: item.usage?.patients ?? 0,
+                    opVisits: item.usage?.opVisits ?? 0,
+                    therapySessions: item.usage?.therapySessions ?? 0,
+                  }))}
+                />
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-700/80 bg-slate-900/80 p-5 lg:col-span-3">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                    Clinic-wise breakdown
+                  </p>
+                  <p className="mt-0.5 text-sm text-slate-500">
+                    Live counts across all clinics
+                  </p>
+                </div>
+                {data.clinicRevenueDisplay && (
+                  <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
+                    Clinic Revenue: {data.clinicRevenueDisplay}
+                  </span>
+                )}
+              </div>
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-left text-xs">
+                  <thead className="border-b border-slate-800 text-[11px] uppercase tracking-wide text-slate-400">
+                    <tr>
+                      <th className="py-2 pr-3">Clinic</th>
+                      <th className="py-2 px-2 text-right">Users</th>
+                      <th className="py-2 px-2 text-right">Patients</th>
+                      <th className="py-2 px-2 text-right">OP Visits</th>
+                      <th className="py-2 px-2 text-right">Sessions</th>
+                      <th className="py-2 px-2 text-right">Active Cases</th>
+                      <th className="py-2 pl-2 text-right">Bills</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/80 text-slate-200">
+                    {clinics.data.items.map((item) => (
+                      <tr key={item.id} className="hover:bg-slate-800/40">
+                        <td className="py-2 pr-3 font-medium text-white">
+                          <Link
+                            to={`/platform/subscriptions/${item.id}`}
+                            className="hover:text-sky-400 hover:underline"
+                          >
+                            {item.clinic.name}
+                          </Link>
+                        </td>
+                        <td className="py-2 px-2 text-right tabular-nums">{item.usage?.users ?? 0}</td>
+                        <td className="py-2 px-2 text-right tabular-nums font-semibold text-sky-300">
+                          {item.usage?.patients ?? 0}
+                        </td>
+                        <td className="py-2 px-2 text-right tabular-nums font-semibold text-emerald-300">
+                          {item.usage?.opVisits ?? 0}
+                        </td>
+                        <td className="py-2 px-2 text-right tabular-nums text-violet-300">
+                          {item.usage?.therapySessions ?? 0}
+                        </td>
+                        <td className="py-2 px-2 text-right tabular-nums">
+                          {item.usage?.therapyCasesActive ?? 0}
+                        </td>
+                        <td className="py-2 pl-2 text-right tabular-nums">
+                          {item.usage?.invoices ?? 0}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
 
       <section>
         <div className="mb-3 flex items-center gap-2">

@@ -153,7 +153,7 @@ export const navigation: readonly NavItem[] = [
     permission: 'inventory.product.view',
     children: [
       { name: 'Overview', href: '/inventory', roles: ['ADMIN', 'INVENTORY'] },
-      { name: 'Item master', href: '/inventory/items', roles: ['ADMIN', 'INVENTORY'] },
+      { name: 'Item master', href: '/inventory/items', roles: ['ADMIN'] },
       { name: 'Stock report', href: '/inventory/stock', roles: ['ADMIN', 'INVENTORY'] },
       { name: 'Sales report', href: '/inventory/sales', roles: ['ADMIN', 'INVENTORY'] },
       { name: 'Stock entry', href: '/inventory/movements', roles: ['ADMIN', 'INVENTORY'] },
@@ -306,8 +306,9 @@ function extraAllowedPath(path: string, role: AppRole): boolean {
   // Patient profile / documents / OP receipt
   if (
     /^\/patients\/[^/]+$/.test(path) ||
-    /^\/patients\/[^/]+\/(edit|documents)$/.test(path) ||
+    /^\/patients\/[^/]+\/(edit|documents|history)$/.test(path) ||
     path.startsWith('/patients/op-receipt/') ||
+    path.startsWith('/patients/op-visit/') ||
     path === '/patients/op-new'
   ) {
     return (['ADMIN', 'DOCTOR', 'RECEPTIONIST', 'BILLING'] as AppRole[]).includes(role);
@@ -367,6 +368,7 @@ export function canAccessPath(
   staffType?: string | null,
   permissions?: readonly string[],
 ) {
+  if (path === '/change-password') return true;
   if (roles.includes('SUPER_ADMIN')) {
     return path === '/platform' || path.startsWith('/platform/');
   }

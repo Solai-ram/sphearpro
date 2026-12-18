@@ -171,7 +171,7 @@ export function AttendanceTodayPage() {
         <div>
           <h1 className="text-xl font-bold">Today's Attendance</h1>
           <p className="text-sm text-[var(--muted)]">
-            {new Date(data.date + 'T12:00:00').toLocaleDateString(undefined, {
+            {new Date(data.date + 'T12:00:00').toLocaleDateString('en-IN', {
               weekday: 'long',
               day: 'numeric',
               month: 'long',

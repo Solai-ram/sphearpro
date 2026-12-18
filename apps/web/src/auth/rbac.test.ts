@@ -52,6 +52,17 @@ describe('rbac', () => {
       expect(canAccessPath('/appointments/slots', ['DOCTOR'], 'DOCTOR')).toBe(false);
     });
 
+    it('lets clinic roles open patient history and OP visit detail pages', () => {
+      expect(canAccessPath('/patients/p1/history', [], 'RECEPTIONIST')).toBe(true);
+      expect(canAccessPath('/patients/p1/history', [], 'DOCTOR')).toBe(true);
+      expect(canAccessPath('/patients/p1/history', [], 'BILLING')).toBe(true);
+      expect(canAccessPath('/patients/p1/history', [], 'INVENTORY')).toBe(false);
+      expect(canAccessPath('/patients/op-visit/c1', [], 'DOCTOR')).toBe(true);
+      expect(canAccessPath('/patients/op-visit/c1', [], 'RECEPTIONIST')).toBe(true);
+      expect(canAccessPath('/patients/op-visit/c1', [], 'BILLING')).toBe(true);
+      expect(canAccessPath('/patients/op-visit/c1', [], 'INVENTORY')).toBe(false);
+    });
+
     it('blocks non-admin from dashboard builder', () => {
       expect(canAccessPath('/dashboard-builder', ['DOCTOR'], 'DOCTOR')).toBe(false);
     });
@@ -72,7 +83,8 @@ describe('rbac', () => {
     });
 
     it('lets inventory open stock but not patients desk', () => {
-      expect(canAccessPath('/inventory/items', [], 'INVENTORY')).toBe(true);
+      expect(canAccessPath('/inventory/items', [], 'INVENTORY')).toBe(false);
+      expect(canAccessPath('/inventory/stock', [], 'INVENTORY')).toBe(true);
       expect(canAccessPath('/reports/stock', [], 'INVENTORY')).toBe(true);
       expect(canAccessPath('/patients', [], 'INVENTORY')).toBe(false);
     });

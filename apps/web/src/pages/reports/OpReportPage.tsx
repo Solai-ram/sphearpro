@@ -475,6 +475,15 @@ export function OpReportPage() {
                 {initials(p.name)}
               </span>
               <span className="text-sm font-medium text-slate-900">{p.name || '—'}</span>
+              {p.id && (
+                <Link
+                  to={`/patients/${p.id}/history`}
+                  className="text-[11px] font-medium text-blue-600 hover:underline"
+                  title="View full patient history"
+                >
+                  Full history
+                </Link>
+              )}
             </div>
           </td>
         )}

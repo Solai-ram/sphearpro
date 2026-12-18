@@ -378,3 +378,79 @@ export function DiskBreakdownChart({
 
   return <ReactECharts option={option} style={{ height: 240 }} opts={{ renderer: 'svg' }} />;
 }
+
+export function ClinicActivityBarChart({
+  clinics,
+}: {
+  clinics: Array<{
+    name: string;
+    patients: number;
+    opVisits: number;
+    therapySessions: number;
+  }>;
+}) {
+  const topClinics = clinics.slice(0, 10);
+  const option = useMemo(() => {
+    if (!topClinics.length) {
+      return {
+        graphic: {
+          type: 'text',
+          left: 'center',
+          top: 'middle',
+          style: { text: 'No clinic activity yet', fill: '#64748b', fontSize: 13 },
+        },
+      };
+    }
+    return {
+      tooltip: {
+        ...TOOLTIP_DARK,
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+      },
+      legend: {
+        top: 0,
+        right: 0,
+        textStyle: { color: '#94a3b8', fontSize: 11 },
+        itemWidth: 10,
+        itemHeight: 10,
+      },
+      grid: { left: 10, right: 10, top: 36, bottom: 24, containLabel: true },
+      xAxis: {
+        type: 'category',
+        data: topClinics.map((c) => (c.name.length > 14 ? `${c.name.slice(0, 13)}…` : c.name)),
+        axisLabel: { color: '#94a3b8', fontSize: 11 },
+        axisLine: { lineStyle: { color: '#334155' } },
+      },
+      yAxis: {
+        type: 'value',
+        axisLabel: { color: '#94a3b8', fontSize: 11 },
+        splitLine: { lineStyle: { color: '#1e293b' } },
+      },
+      series: [
+        {
+          name: 'Patients',
+          type: 'bar',
+          barMaxWidth: 18,
+          data: topClinics.map((c) => c.patients),
+          itemStyle: { color: '#38bdf8', borderRadius: [4, 4, 0, 0] },
+        },
+        {
+          name: 'OP Visits',
+          type: 'bar',
+          barMaxWidth: 18,
+          data: topClinics.map((c) => c.opVisits),
+          itemStyle: { color: '#34d399', borderRadius: [4, 4, 0, 0] },
+        },
+        {
+          name: 'Therapy Sessions',
+          type: 'bar',
+          barMaxWidth: 18,
+          data: topClinics.map((c) => c.therapySessions),
+          itemStyle: { color: '#a78bfa', borderRadius: [4, 4, 0, 0] },
+        },
+      ],
+    };
+  }, [topClinics]);
+
+  return <ReactECharts option={option} style={{ height: 260 }} opts={{ renderer: 'svg' }} />;
+}

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlertCircle, Download, FileText, Loader2, Search, Trash2, Upload } from 'lucide-react';
 import { documentsApi, type PatientDocument } from '../../services/documents';
 import { patientsApi } from '../../services/patients';
+import { formatDateTime } from '../../lib/format';
 
 export function DocumentsPage() {
   const [documents, setDocuments] = useState<PatientDocument[]>([]);
@@ -161,7 +162,7 @@ export function DocumentsPage() {
                     ) : '—'}
                   </td>
                   <td className="p-3">{doc.category.replace(/_/g, ' ')}</td>
-                  <td className="p-3 text-gray-600">{new Date(doc.uploadedAt).toLocaleString()}</td>
+                  <td className="p-3 text-gray-600">{formatDateTime(doc.uploadedAt)}</td>
                   <td className="p-3 text-right space-x-2 whitespace-nowrap">
                     <button className="text-blue-700 inline-flex items-center gap-1" onClick={() => documentsApi.download(doc.id).catch((err) => setError(err.message))}>
                       <Download className="w-4 h-4" /> Download

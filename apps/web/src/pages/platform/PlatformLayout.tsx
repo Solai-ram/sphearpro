@@ -58,7 +58,7 @@ export function PlatformLayout() {
             </button>
           </div>
         </div>
-        <nav className="relative mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 pb-3">
+        <nav className="relative mx-auto flex max-w-7xl flex-wrap gap-1 px-4 pb-3">
           {nav.map((item) => {
             const active =
               item.href === '/platform'
@@ -68,7 +68,7 @@ export function PlatformLayout() {
               <Link
                 key={item.href}
                 to={item.href}
-                className={`rounded-lg px-3 py-1.5 text-sm transition ${
+                className={`whitespace-nowrap shrink-0 rounded-lg px-3 py-1.5 text-sm transition ${
                   active
                     ? 'bg-sky-500 text-slate-950 font-medium'
                     : 'text-slate-400 hover:bg-slate-900 hover:text-slate-100'
@@ -80,7 +80,7 @@ export function PlatformLayout() {
           })}
         </nav>
       </header>
-      <main className="relative mx-auto max-w-7xl px-4 py-8">
+      <main className="relative mx-auto max-w-7xl px-4 py-5 sm:py-8 overflow-x-hidden">
         <Outlet />
       </main>
     </div>

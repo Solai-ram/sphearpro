@@ -11,6 +11,16 @@ export type PatientPayload = {
   emergencyContact?: Record<string, string | undefined>;
 };
 
+export type PatientTimelineEvent = {
+  id: string;
+  eventType: string;
+  referenceId?: string;
+  title: string;
+  description?: string;
+  occurredAt: string;
+  metadata?: Record<string, unknown>;
+};
+
 export type PatientSearchHit = {
   id: string;
   name: string;
@@ -71,20 +81,24 @@ export const patientsApi = {
     return fetchApi<T>(`/patients/number/${encodeURIComponent(patientNumber)}`);
   },
 
-  getTimeline(id: string, limit = 50) {
-    return fetchApi<{ data?: Array<{
-      id: string;
-      eventType: string;
-      title: string;
-      description?: string;
-      occurredAt: string;
-    }>; } | Array<{
-      id: string;
-      eventType: string;
-      title: string;
-      description?: string;
-      occurredAt: string;
-    }>>(`/patients/${id}/timeline?limit=${limit}`);
+  getStats(id: string) {
+    return fetchApi<{ appointments: number; opCases: number; therapyCases: number; invoices: number; documents?: number; totalPaid: number }>(`/patients/${id}/stats`);
+  },
+
+  getTimeline(
+    id: string,
+    options?: { page?: number; limit?: number; eventType?: string; startDate?: string; endDate?: string },
+  ) {
+    const params = new URLSearchParams();
+    if (options?.page) params.set('page', String(options.page));
+    if (options?.limit) params.set('limit', String(options.limit));
+    if (options?.eventType) params.set('eventType', options.eventType);
+    if (options?.startDate) params.set('startDate', options.startDate);
+    if (options?.endDate) params.set('endDate', options.endDate);
+    const q = params.toString();
+    return fetchApi<{ data: PatientTimelineEvent[]; meta: { page: number; limit: number; total: number; totalPages: number } }>(
+      `/patients/${id}/timeline${q ? `?${q}` : ''}`,
+    );
   },
 
   update(id: string, data: PatientPayload) {

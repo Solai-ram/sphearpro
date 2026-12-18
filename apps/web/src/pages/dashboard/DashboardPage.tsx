@@ -335,6 +335,59 @@ export function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {(role === 'ADMIN' || role === 'INVENTORY') && (
+        <div className="card dashboard-panel p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
+                <Package className="w-4 h-4 text-orange-600" />
+                Low-stock alerts
+                {(stats?.lowStockCount || 0) > 0 && (
+                  <span className="badge-warning text-xs">{stats?.lowStockCount}</span>
+                )}
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Active inventory items at or below reorder threshold
+              </p>
+            </div>
+            <div className="flex items-center gap-3 text-xs font-medium">
+              <Link to="/inventory/stock" className="text-blue-600 hover:underline">
+                Stock report
+              </Link>
+              <Link to="/inventory/movements" className="btn-secondary text-xs py-1 px-2.5">
+                Restock
+              </Link>
+            </div>
+          </div>
+
+          {!stats?.lowStockItems?.length ? (
+            <p className="text-sm text-emerald-700 bg-emerald-50 border border-emerald-200/80 rounded-xl px-3.5 py-2.5">
+              All active inventory items are above their low-stock threshold.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5">
+              {stats.lowStockItems.map((item) => (
+                <Link
+                  key={item.id}
+                  to="/inventory/movements"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-orange-200/80 bg-orange-50/40 px-3.5 py-2.5 hover:bg-orange-50 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-900 truncate">{item.name}</p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {item.sku ? `${item.sku} · ` : ''}Threshold: {item.lowStockThreshold} {item.unit || 'units'}
+                    </p>
+                  </div>
+                  <span className={`shrink-0 text-xs font-bold px-2 py-0.5 rounded-full ${item.stock <= 0 ? 'bg-red-100 text-red-700' : 'bg-orange-100 text-orange-800'}`}>
+                    {item.stock} left
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -12,6 +12,14 @@ export interface DashboardMetrics {
   pendingInvoices: number;
   outstanding: number;
   lowStockCount: number;
+  lowStockItems?: Array<{
+    id: string;
+    name: string;
+    sku?: string | null;
+    unit?: string | null;
+    stock: number;
+    lowStockThreshold: number;
+  }>;
   whatsappFailed: number;
   whatsappQueued: number;
   aiRequestsToday: number;

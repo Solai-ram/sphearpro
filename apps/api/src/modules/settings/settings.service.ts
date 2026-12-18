@@ -46,6 +46,8 @@ const DEFAULT_SETTINGS: Array<{ key: string; group: string; value: unknown }> = 
   { key: 'receipt.reviewTitle', group: 'receipt', value: 'OP Review Receipt' },
   { key: 'ui.theme', group: 'ui', value: 'clinical-blue' },
   { key: 'ui.homeScreen', group: 'ui', value: '/dashboard' },
+  { key: 'features.whatsappEnabled', group: 'features', value: true },
+  { key: 'features.aiEnabled', group: 'features', value: true },
 ];
 
 function settingString(value: unknown) {

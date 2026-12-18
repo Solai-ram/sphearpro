@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Loader2, AlertCircle } from 'lucide-react';
 import { billingApi } from '../../services/billing';
+import { formatDateTime } from '../../lib/format';
 import type { Payment } from '../../types/billing';
 
 export function PaymentsPage() {
@@ -58,7 +59,7 @@ export function PaymentsPage() {
             <tbody className="divide-y">
               {payments.map((p) => (
                 <tr key={p.id}>
-                  <td className="px-4 py-3 text-sm">{new Date(p.paidAt).toLocaleString()}</td>
+                  <td className="px-4 py-3 text-sm">{formatDateTime(p.paidAt)}</td>
                   <td className="px-4 py-3">{p.patient?.name}</td>
                   <td className="px-4 py-3 font-mono text-sm">
                     {p.invoice ? <Link className="text-blue-600" to={`/billing/${p.invoice.id}`}>{p.invoice.invoiceNumber}</Link> : '—'}

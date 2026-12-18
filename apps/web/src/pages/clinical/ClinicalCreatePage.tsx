@@ -10,6 +10,7 @@ import { servicesApi, type ServiceMaster } from '../../services/services';
 import { labApi } from '../../services/lab';
 import type { LabProcedure } from '../../types/lab';
 import type { BillingItemInput } from '../../types/clinical';
+import { formatDate } from '../../lib/format';
 
 const PAY_METHODS = [
   { id: 'CASH' as const, label: 'Cash' },
@@ -56,6 +57,7 @@ export function ClinicalCreatePage() {
   const [selectedPatientName, setSelectedPatientName] = useState('');
   const [lastOpSummary, setLastOpSummary] = useState<string | null>(null);
   const [createdCaseId, setCreatedCaseId] = useState<string | null>(null);
+  const [createdPatientId, setCreatedPatientId] = useState<string | null>(null);
   const [services, setServices] = useState<ServiceMaster[]>([]);
   const [audioProcedures, setAudioProcedures] = useState<LabProcedure[]>([]);
   const [selectedServices, setSelectedServices] = useState<ServiceMaster[]>([]);
@@ -247,7 +249,7 @@ export function ClinicalCreatePage() {
   const lastOpLabel = (patient: any) => {
     const last = patient?.opCases?.[0];
     if (!last) return null;
-    const when = new Date(last.createdAt).toLocaleDateString();
+    const when = formatDate(last.createdAt);
     return last.chiefComplaint ? `Last OP ${when} — ${last.chiefComplaint}` : `Last OP ${when}`;
   };
 
@@ -351,6 +353,7 @@ export function ClinicalCreatePage() {
           });
 
       setCreatedCaseId(opCase.id);
+      setCreatedPatientId(opCase.patientId || data.patientId);
     } catch (err) {
       setError(err instanceof Error ? err.message : isReview ? 'Failed to register OP review' : 'Failed to create OP case');
     } finally {
@@ -1065,7 +1068,7 @@ export function ClinicalCreatePage() {
                 <p className="text-sm text-gray-500 mt-1">Do you want to print the receipt?</p>
               </div>
             </div>
-            <div className="flex justify-end gap-3 pt-2">
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
               <button
                 type="button"
                 className="btn-secondary"
@@ -1073,6 +1076,15 @@ export function ClinicalCreatePage() {
               >
                 No, skip
               </button>
+              {createdPatientId && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => navigate(`/patients/${createdPatientId}/history`)}
+                >
+                  View full history
+                </button>
+              )}
               <button
                 type="button"
                 className="btn-primary"

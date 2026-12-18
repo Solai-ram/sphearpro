@@ -294,6 +294,23 @@ export function TherapyCreatePage() {
                     <button type="button" className="text-sm text-blue-600" onClick={clearPatient}>Change</button>
                   )}
                 </div>
+                {opCases.length > 0 && !opCases.some((op) => {
+                  const todayStart = new Date();
+                  todayStart.setHours(0, 0, 0, 0);
+                  return new Date(op.createdAt) >= todayStart;
+                }) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                    <span>
+                      No OP or Review registration found for today. Complete OP Review Registration before starting therapy.
+                    </span>
+                    <Link
+                      to={`/patients/op-review?patientId=${patientId}`}
+                      className="font-semibold text-blue-700 hover:underline whitespace-nowrap"
+                    >
+                      Register OP Review &rarr;
+                    </Link>
+                  </div>
+                )}
                 {opCases.length > 1 && (
                   <select className="input" value={opCaseId} onChange={(e) => setOpCaseId(e.target.value)}>
                     {opCases.map((op) => (
@@ -673,7 +690,7 @@ export function TherapyCreatePage() {
             </div>
 
             {/* 7 Days of the Week Selection Buttons */}
-            <div className="grid grid-cols-7 gap-1">
+            <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
               {[
                 { full: 'Every Monday', short: 'Mon' },
                 { full: 'Every Tuesday', short: 'Tue' },

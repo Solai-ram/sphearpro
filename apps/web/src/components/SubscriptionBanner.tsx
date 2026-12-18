@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
 import { useSubscriptionAccess } from '../auth/SubscriptionAccess';
 import { useAuth } from '../auth/AuthContext';
+import { formatDate } from '../lib/format';
 
 export function SubscriptionBanner() {
   const { isGrace, isRestricted, access } = useSubscriptionAccess();
@@ -38,7 +39,7 @@ export function SubscriptionBanner() {
           <span>
             Payment issue — you are in a grace period. Update billing soon to avoid losing access.
             {access?.currentPeriodEnd
-              ? ` Current period ends ${new Date(access.currentPeriodEnd).toLocaleDateString()}.`
+              ? ` Current period ends ${formatDate(access.currentPeriodEnd)}.`
               : ''}
           </span>
         </p>

@@ -428,6 +428,15 @@ export class CommunicationService {
     return this.applyTemplate(map[templateName] || 'Hi {{patientName}}.', vars);
   }
 
+  private async isWhatsappEnabled(clinicId: string): Promise<boolean> {
+    const row = await this.prisma.setting.findUnique({
+      where: { clinicId_key: { clinicId, key: 'features.whatsappEnabled' } },
+    });
+    if (!row) return true;
+    const v = row.value as unknown;
+    return !(v === false || v === 'false' || v === 0);
+  }
+
   private async enqueue(input: {
     clinicId: string;
     patientId: string;
@@ -442,6 +451,9 @@ export class CommunicationService {
     delayMs?: number;
     vars: Record<string, string>;
   }) {
+    if (!(await this.isWhatsappEnabled(input.clinicId))) {
+      return { skipped: true, reason: 'WHATSAPP_DISABLED' };
+    }
     if (!input.phone) {
       console.warn(`Skipping WhatsApp ${input.jobId}: patient has no phone`);
       return null;

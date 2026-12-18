@@ -22,8 +22,15 @@ export const documentsApi = {
     if (params?.patientId) q.set('patientId', params.patientId);
     return fetchApi<{ data: PatientDocument[]; meta: { total: number; page: number; totalPages: number } }>(`/documents?${q.toString()}`);
   },
-  listByPatient(patientId: string) {
-    return fetchApi<{ data: PatientDocument[] }>(`/documents/patients/${patientId}`);
+  listByPatient(patientId: string, params?: { page?: number; limit?: number; category?: string }) {
+    const q = new URLSearchParams();
+    if (params?.page) q.set('page', String(params.page));
+    if (params?.limit) q.set('limit', String(params.limit));
+    if (params?.category) q.set('category', params.category);
+    const query = q.toString();
+    return fetchApi<{ data: PatientDocument[]; meta?: { page: number; limit: number; total: number; totalPages: number } }>(
+      `/documents/patients/${patientId}${query ? `?${query}` : ''}`,
+    );
   },
   categories() {
     return fetchApi<Array<{ value: string; label: string }>>('/documents/categories');

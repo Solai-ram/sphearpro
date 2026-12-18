@@ -46,6 +46,10 @@ export type PlatformClinicCardData = {
   usage?: {
     users: number;
     patients: number;
+    opVisits?: number;
+    therapySessions?: number;
+    therapyCasesActive?: number;
+    invoices?: number;
     maxStaffUsers?: number;
     maxAdminUsers?: number;
     seatCap?: number;
@@ -237,6 +241,23 @@ export function PlatformClinicCard({
             <UserRound className="h-3 w-3" /> Patients
           </p>
           <p className="mt-1 text-lg font-semibold text-slate-100">{row.usage?.patients ?? '—'}</p>
+        </div>
+        <div className="rounded-xl bg-slate-950/60 px-3 py-2">
+          <p className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-slate-500">
+            OP Visits
+          </p>
+          <p className="mt-1 text-lg font-semibold text-slate-100">{row.usage?.opVisits ?? 0}</p>
+        </div>
+        <div className="rounded-xl bg-slate-950/60 px-3 py-2">
+          <p className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-slate-500">
+            Therapy Sessions
+          </p>
+          <p className="mt-1 text-lg font-semibold text-slate-100">
+            {row.usage?.therapySessions ?? 0}
+            {typeof row.usage?.therapyCasesActive === 'number' && row.usage.therapyCasesActive > 0 ? (
+              <span className="text-xs font-normal text-slate-500"> · {row.usage.therapyCasesActive} active</span>
+            ) : null}
+          </p>
         </div>
       </div>
 

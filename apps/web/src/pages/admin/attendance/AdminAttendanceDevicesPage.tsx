@@ -5,6 +5,7 @@ import {
   Search, ShieldX, CheckCircle2, Clock,
 } from 'lucide-react';
 import { attendanceApi } from '../../../services/attendance';
+import { formatDate } from '../../../lib/format';
 
 function relativeTime(iso?: string | null) {
   if (!iso) return '—';
@@ -15,7 +16,7 @@ function relativeTime(iso?: string | null) {
   if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
   if (diff < 86400 * 7) return `${Math.floor(diff / 86400)}d ago`;
-  return new Date(iso).toLocaleDateString();
+  return formatDate(iso);
 }
 
 function PlatformIcon({ platform }: { platform?: string }) {
@@ -174,7 +175,7 @@ export function AdminAttendanceDevicesPage() {
                   <td className="px-4 py-3 text-xs text-[var(--muted)]">
                     <span className="flex items-center gap-1">
                       <Clock className="h-3 w-3" />
-                      {new Date(r.registeredAt).toLocaleDateString()}
+                      {formatDate(r.registeredAt)}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-xs text-[var(--muted)]">

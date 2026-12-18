@@ -139,10 +139,10 @@ export function HospitalReportQueryBar({
           type="button"
           onClick={handlePrintClick}
           className="inline-flex items-center gap-1 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 font-medium cursor-pointer shadow-2xs"
-          title="Print Report"
+          title="Print / Save PDF"
         >
           <Printer className="w-3.5 h-3.5 text-blue-600" />
-          Print
+          Print / Save PDF
         </button>
 
         {onCopy && (
@@ -222,6 +222,31 @@ export function HospitalReportQueryBar({
             {groupLabel || (isGrouped ? 'GROUPED' : 'NO GROUP')}
           </button>
         )}
+
+        {/* Quick Period Presets: Daily / Weekly / Monthly */}
+        <div className="inline-flex items-center rounded border border-gray-300 bg-white overflow-hidden">
+          <button
+            type="button"
+            onClick={() => handleApplyPreset('today')}
+            className="px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-blue-50 hover:text-blue-700 border-r border-gray-200 cursor-pointer"
+          >
+            Daily
+          </button>
+          <button
+            type="button"
+            onClick={() => handleApplyPreset('last7')}
+            className="px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-blue-50 hover:text-blue-700 border-r border-gray-200 cursor-pointer"
+          >
+            Weekly
+          </button>
+          <button
+            type="button"
+            onClick={() => handleApplyPreset('thisMonth')}
+            className="px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-blue-50 hover:text-blue-700 cursor-pointer"
+          >
+            Monthly
+          </button>
+        </div>
 
         {/* Date Range Pill */}
         <div className="relative">

@@ -29,6 +29,10 @@ export const therapyApi = {
     return fetchApi(`/therapy/cases/${id}`);
   },
 
+  async getPatientCases(patientId: string, limit = 100, page = 1): Promise<Paginated<TherapyCase>> {
+    return fetchApi(`/therapy/patients/${patientId}/cases?limit=${limit}&page=${page}`);
+  },
+
   async createCase(data: {
     patientId: string;
     therapistId: string;

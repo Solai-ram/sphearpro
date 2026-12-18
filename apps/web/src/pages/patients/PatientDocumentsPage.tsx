@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Upload, FileText, Download, Loader2, AlertCircle, Trash2 } from 'lucide-react';
 import { documentsApi, type PatientDocument } from '../../services/documents';
 import { patientsApi } from '../../services/patients';
+import { formatDate } from '../../lib/format';
 
 export function PatientDocumentsPage() {
   const { id } = useParams<{ id: string }>();
@@ -110,7 +111,7 @@ export function PatientDocumentsPage() {
                   <div className="flex items-center gap-2 mt-1">
                     <span className="badge-info">{doc.category.replace(/_/g, ' ')}</span>
                     <span className="text-xs text-gray-400">{(doc.sizeBytes / 1024).toFixed(1)} KB</span>
-                    <span className="text-xs text-gray-400">{new Date(doc.uploadedAt).toLocaleDateString()}</span>
+                    <span className="text-xs text-gray-400">{formatDate(doc.uploadedAt)}</span>
                   </div>
                 </div>
                 <button

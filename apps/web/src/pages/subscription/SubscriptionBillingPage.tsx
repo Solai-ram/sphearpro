@@ -99,7 +99,7 @@ function StatusBanner({
         {daysLeft !== null ? (
           <>
             🎉 You're on a <strong>free trial</strong> — <strong>{daysLeft} day{daysLeft !== 1 ? 's' : ''}</strong> remaining
-            {trialEnd && <span className="ml-1 text-sky-700">(expires {trialEnd.toLocaleDateString()})</span>}.
+            {trialEnd && <span className="ml-1 text-sky-700">(expires {formatDate(trialEnd.toISOString())})</span>}.
             {' '}Subscribe before the trial ends to keep using all features.
           </>
         ) : (

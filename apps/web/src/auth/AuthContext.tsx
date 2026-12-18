@@ -25,6 +25,9 @@ export type AuthUser = {
   setupComplete?: boolean;
   /** Default landing route configured by clinic admin. */
   homeScreen?: string;
+  /** Clinic-level feature toggles managed by Admin in Settings. */
+  whatsappEnabled?: boolean;
+  aiEnabled?: boolean;
 };
 
 type AuthContextValue = {
@@ -59,6 +62,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       subscriptionAccess: me.subscriptionAccess,
       setupComplete: me.setupComplete !== false,
       homeScreen: me.homeScreen || '/dashboard',
+      whatsappEnabled: me.whatsappEnabled !== false,
+      aiEnabled: me.aiEnabled !== false,
     });
   }, []);
 

@@ -202,6 +202,12 @@ export function AppointmentsListPage() {
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="badge-info">{group.sessions.length}</span>
                   <Link
+                    to={`/patients/${group.patientId}/history`}
+                    className="btn-secondary text-xs py-1.5 px-2.5 whitespace-nowrap"
+                  >
+                    Full history
+                  </Link>
+                  <Link
                     to={`/appointments/assign/${group.patientId}?date=${filterDate}`}
                     className="btn-primary inline-flex items-center gap-1.5 whitespace-nowrap"
                   >

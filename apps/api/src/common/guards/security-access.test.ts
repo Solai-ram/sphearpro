@@ -80,7 +80,12 @@ describe('Security Access & Authorization Guardrails', () => {
       await service.listProvidersDirectory('c1');
       expect(prisma.staffProfile.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { clinicId: 'c1', isProvider: true, isActive: true },
+          where: {
+            clinicId: 'c1',
+            isProvider: true,
+            isActive: true,
+            OR: [{ userId: null }, { user: { status: 'ACTIVE' } }],
+          },
           select: {
             id: true,
             userId: true,

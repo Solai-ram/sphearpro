@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { auditApi, type AuditLog } from '../../services/admin';
+import { formatDateTime } from '../../lib/format';
 
 export function AuditPage() {
   const [logs, setLogs] = useState<AuditLog[]>([]);
@@ -78,7 +79,7 @@ export function AuditPage() {
             <tbody>
               {logs.map((log) => (
                 <tr key={log.id} className="border-t">
-                  <td className="p-3 whitespace-nowrap text-gray-600">{new Date(log.createdAt).toLocaleString()}</td>
+                  <td className="p-3 whitespace-nowrap text-gray-600">{formatDateTime(log.createdAt)}</td>
                   <td className="p-3">{log.actor?.name || log.actor?.email || 'System'}</td>
                   <td className="p-3 font-medium">{log.action}</td>
                   <td className="p-3">{[log.entityType, log.entityId].filter(Boolean).join(' / ') || '—'}</td>

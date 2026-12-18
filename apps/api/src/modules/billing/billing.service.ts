@@ -72,6 +72,23 @@ export class BillingService {
     });
     if (!patient) throw new NotFoundException('Patient not found');
 
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const todayOpCase = await this.prisma.opCase.findFirst({
+      where: {
+        patientId: data.patientId,
+        clinicId: data.clinicId,
+        createdAt: { gte: todayStart },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    });
+    if (!todayOpCase) {
+      throw new BadRequestException(
+        'Patient requires an OP Registration or OP Review Registration for today before billing.',
+      );
+    }
+
     const productIds = [
       ...new Set(
         data.items

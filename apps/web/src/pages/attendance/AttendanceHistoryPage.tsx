@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { attendanceApi } from '../../services/attendance';
+import { formatMonthYear } from '../../lib/format';
 
 function formatTime(iso?: string | null) {
   if (!iso) return '—';
@@ -83,10 +84,7 @@ export function AttendanceHistoryPage() {
     else setMonth(m => m + 1);
   };
 
-  const monthLabel = new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString(undefined, {
-    month: 'long',
-    year: 'numeric',
-  });
+  const monthLabel = formatMonthYear(new Date(year, month - 1, 1));
 
   return (
     <div className="mx-auto max-w-lg space-y-4">
@@ -117,7 +115,7 @@ export function AttendanceHistoryPage() {
 
       {/* Monthly summary stats */}
       {!loading && rows.length > 0 && (
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {[
             { label: 'Present', value: stats.present, cls: 'text-emerald-600' },
             { label: 'Late',    value: stats.late,    cls: 'text-amber-600'   },
@@ -198,7 +196,7 @@ export function AttendanceHistoryPage() {
           {selected && (
             <div className="card space-y-2 p-4 text-sm">
               <p className="font-semibold">
-                {new Date(selected.date).toLocaleDateString(undefined, {
+                {new Date(selected.date).toLocaleDateString('en-IN', {
                   weekday: 'long',
                   day: 'numeric',
                   month: 'long',
@@ -245,7 +243,7 @@ export function AttendanceHistoryPage() {
                 >
                   <div>
                     <p className="font-medium">
-                      {new Date(r.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                      {new Date(r.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
                     </p>
                     <p className="text-[var(--muted)]">
                       {formatTime(r.checkIn)} – {formatTime(r.checkOut)}

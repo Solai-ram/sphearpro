@@ -1,13 +1,15 @@
-import { Outlet, NavLink, useLocation, Navigate } from 'react-router-dom';
-import { useEffect, useState } from 'react';
-import { Menu, ChevronLeft, ChevronRight, ChevronDown, LogOut, User, LayoutDashboard, Users, Pill, FileText, DollarSign, Package, FolderOpen, MessageSquare, Brain, BarChart2, Settings, Shield, RefreshCw, FlaskConical, Calendar, Clock, Fingerprint } from 'lucide-react';
+import { Outlet, NavLink, Link, useLocation, useNavigate, Navigate } from 'react-router-dom';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Menu, ChevronLeft, ChevronRight, ChevronDown, LogOut, User, KeyRound, LayoutDashboard, Users, Pill, FileText, DollarSign, Package, FolderOpen, MessageSquare, Brain, BarChart2, Settings, Shield, RefreshCw, FlaskConical, Calendar, Clock, Fingerprint } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
+import { fetchApi, setAccessToken } from '../lib/api';
 import { canAccessPath, navForUser, primaryAppRole, type NavChild } from '../auth/rbac';
 import { useSubscriptionAccess, isSubscriptionOpenPath, needsClinicSetup } from '../auth/SubscriptionAccess';
 import { SubscriptionBanner } from './SubscriptionBanner';
 import { NotificationBell } from './NotificationBell';
 import { PRODUCT_NAME } from '../lib/product';
 import { ProductLogo } from './ProductLogo';
+import { SidebarPatientList } from './SidebarPatientList';
 
 const icons = {
   dashboard: LayoutDashboard,
@@ -47,11 +49,13 @@ function SidebarChildLinks({
   pathname,
   search,
   onNavigate,
+  footer,
 }: {
   items: readonly NavChild[];
   pathname: string;
   search: string;
   onNavigate?: () => void;
+  footer?: ReactNode;
 }) {
   return (
     <div className="ml-4 mt-1 mb-2 space-y-0.5 border-l border-white/10 pl-2">
@@ -71,6 +75,7 @@ function SidebarChildLinks({
           </NavLink>
         );
       })}
+      {footer}
     </div>
   );
 }
@@ -80,8 +85,30 @@ export function Layout() {
   const [collapsed, setCollapsed] = useState(false);
   const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({});
   const [refreshing, setRefreshing] = useState(false);
+  const [exitingSupport, setExitingSupport] = useState(false);
   const location = useLocation();
-  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const { user, logout, refresh } = useAuth();
+
+  const exitSupport = async () => {
+    setExitingSupport(true);
+    try {
+      const res = await fetchApi<{ restored: boolean; accessToken?: string }>('/auth/exit-support', {
+        method: 'POST',
+      });
+      if (res?.restored && res.accessToken) {
+        setAccessToken(res.accessToken);
+        await refresh();
+        navigate('/platform', { replace: true });
+        return;
+      }
+    } catch {
+      // Fallback to normal logout if return token is absent or expired
+    } finally {
+      setExitingSupport(false);
+    }
+    logout();
+  };
   const { isRestricted, hasFeature } = useSubscriptionAccess();
 
   const roles = user?.roles || [];
@@ -94,6 +121,12 @@ export function Layout() {
     if (item.href === '/inventory') {
       if (!user?.subscriptionAccess) return true;
       return hasFeature('INVENTORY');
+    }
+    if (item.href === '/whatsapp/monitor' && user?.whatsappEnabled === false) {
+      return false;
+    }
+    if (item.href === '/ai' && user?.aiEnabled === false) {
+      return false;
     }
     return true;
   });
@@ -199,6 +232,7 @@ export function Layout() {
                           pathname={location.pathname}
                           search={location.search}
                           onNavigate={closeMobile}
+                          footer={item.href === '/patients' ? <SidebarPatientList onNavigate={closeMobile} /> : undefined}
                         />
                       </div>
                     </div>
@@ -236,6 +270,16 @@ export function Layout() {
                   <p className="text-sm font-medium text-white truncate">{user?.name || 'User'}</p>
                   <p className="text-[11px] text-white/50 truncate uppercase tracking-wide">{primaryAppRole(roles, user?.staffType) || '—'}</p>
                 </div>
+              )}
+              {!collapsed && (
+                <Link
+                  to="/change-password"
+                  className="p-2 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+                  aria-label="Change password"
+                  title="Change password"
+                >
+                  <KeyRound className="w-4 h-4" />
+                </Link>
               )}
               {!collapsed && (
                 <button
@@ -281,10 +325,11 @@ export function Layout() {
               </p>
               <button
                 type="button"
-                onClick={logout}
-                className="shrink-0 rounded-md bg-amber-600 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-500"
+                onClick={exitSupport}
+                disabled={exitingSupport}
+                className="shrink-0 rounded-md bg-amber-600 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-60"
               >
-                Exit support
+                {exitingSupport ? 'Returning…' : 'Exit support'}
               </button>
             </div>
           </div>
@@ -320,6 +365,14 @@ export function Layout() {
                 <User className="w-4 h-4 shrink-0" />
                 <span className="truncate max-w-[10rem]">{user?.name || 'User'}</span>
               </div>
+              <Link
+                to="/change-password"
+                className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
+                aria-label="Change password"
+                title="Change password"
+              >
+                <KeyRound className="w-4 h-4" />
+              </Link>
               <button
                 onClick={logout}
                 className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"

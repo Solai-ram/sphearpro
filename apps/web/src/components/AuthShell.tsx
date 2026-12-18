@@ -20,6 +20,13 @@ export function AuthShell({ children, variant = 'default' }: AuthShellProps) {
     <div className="auth-screen">
       <div className="auth-panel auth-panel--trial">
         <aside className="auth-trial" aria-label="Free trial">
+          <img
+            src="/login-hero.jpg"
+            alt=""
+            aria-hidden="true"
+            className="auth-trial-hero-img"
+          />
+          <div className="auth-trial-scrim" aria-hidden="true" />
           <div className="auth-trial-inner">
             <p className="auth-trial-badge">7 days free</p>
             <h1 className="auth-trial-title">
@@ -30,6 +37,12 @@ export function AuthShell({ children, variant = 'default' }: AuthShellProps) {
               Run patients, therapy, billing, and inventory in one place. Cancel anytime —
               no card required to begin your trial.
             </p>
+            <div className="auth-trial-chips" aria-label="Core modules">
+              <span>OP &amp; Billing</span>
+              <span>Therapy &amp; SOAP</span>
+              <span>Audiology</span>
+              <span>Inventory</span>
+            </div>
             <p className="auth-trial-sub">
               Ready to try {PRODUCT_NAME}? Create your clinic to start your free trial.
             </p>

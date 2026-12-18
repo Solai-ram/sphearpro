@@ -202,14 +202,25 @@ export class PlatformAdminController {
     @CurrentUser() user: { sub?: string; id?: string },
     @Req() req: Request,
   ) {
+    const actorUserId = user.sub || user.id!;
     const result = await this.auth.loginAsClinicSupport(
       clinicId,
-      user.sub || user.id!,
+      actorUserId,
       req.ip,
       req.get('user-agent'),
     );
     const res = (req as Request & { res?: Response }).res;
-    if (res) this.setRefreshCookie(res, result.refreshToken);
+    if (res) {
+      this.setRefreshCookie(res, result.refreshToken);
+      const returnToken = await this.auth.signPlatformReturnToken(actorUserId);
+      res.cookie('platformReturnToken', returnToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: 4 * 60 * 60 * 1000,
+        path: '/api/auth',
+      });
+    }
     return {
       accessToken: result.accessToken,
       clinic: result.clinic,

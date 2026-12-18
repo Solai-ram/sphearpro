@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
+  KeyRound,
   Loader2,
   Plus,
   Search,
@@ -81,6 +82,9 @@ export function UsersPage() {
   });
   const [editingRoles, setEditingRoles] = useState<string | null>(null);
   const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([]);
+  const [resettingUser, setResettingUser] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
 
   const clinicRoles = useMemo(
     () => roles.filter((role) => role.name !== 'SUPER_ADMIN'),
@@ -170,6 +174,26 @@ export function UsersPage() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to disable user');
+    }
+  };
+
+  const resetPassword = async (user: AdminUser) => {
+    setError(null);
+    setNotice(null);
+    if (newPassword.length < 8) {
+      setError('New password must be at least 8 characters.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await usersApi.resetPassword(user.id, newPassword);
+      setResettingUser(null);
+      setNewPassword('');
+      setNotice(`Password updated for ${user.name}. They must sign in again.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to reset password');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -407,6 +431,15 @@ export function UsersPage() {
         </form>
       )}
 
+      {notice && (
+        <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+          <p className="min-w-0 flex-1">{notice}</p>
+          <button type="button" className="text-emerald-600 hover:text-emerald-800" onClick={() => setNotice(null)} aria-label="Dismiss">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       {isLoading ? (
         <div className="flex justify-center py-16">
           <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
@@ -501,14 +534,59 @@ export function UsersPage() {
                       <StatusBadge status={user.status} />
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {user.status === 'ACTIVE' && (
-                        <button
-                          type="button"
-                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
-                          onClick={() => disableUser(user)}
-                        >
-                          <UserX className="h-3.5 w-3.5" /> Disable
-                        </button>
+                      {resettingUser === user.id ? (
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          <input
+                            type="password"
+                            className="input h-8 w-44 text-xs"
+                            placeholder="New password (min 8)"
+                            autoFocus
+                            minLength={8}
+                            value={newPassword}
+                            onChange={(e) => setNewPassword(e.target.value)}
+                          />
+                          <button
+                            type="button"
+                            className="btn-primary px-2 py-1 text-xs"
+                            disabled={saving}
+                            onClick={() => resetPassword(user)}
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-secondary px-2 py-1 text-xs"
+                            onClick={() => {
+                              setResettingUser(null);
+                              setNewPassword('');
+                            }}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="inline-flex flex-wrap items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                            onClick={() => {
+                              setResettingUser(user.id);
+                              setNewPassword('');
+                              setNotice(null);
+                            }}
+                          >
+                            <KeyRound className="h-3.5 w-3.5" /> Reset password
+                          </button>
+                          {user.status === 'ACTIVE' && (
+                            <button
+                              type="button"
+                              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+                              onClick={() => disableUser(user)}
+                            >
+                              <UserX className="h-3.5 w-3.5" /> Disable
+                            </button>
+                          )}
+                        </div>
                       )}
                     </td>
                   </tr>

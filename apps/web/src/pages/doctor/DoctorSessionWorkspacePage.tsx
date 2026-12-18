@@ -311,11 +311,19 @@ export function DoctorSessionWorkspacePage() {
         <div className="space-y-4">
           {alreadyDone ? (
             <>
-              <div className="card p-4 space-y-1">
+              <div className="card p-4 space-y-2">
                 <p className="font-medium text-gray-900">
                   Session recorded — Status: <span className="font-semibold">{session.status}</span>
                   {session.attendance ? ` · Attendance: ${session.attendance.status}` : ''}
                 </p>
+                {session.status === 'RESCHEDULED' && (
+                  <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                    <span>This visit was rescheduled to another slot.</span>
+                    <Link to="/doctor/sessions" className="font-semibold text-blue-700 hover:underline">
+                      View upcoming sessions &rarr;
+                    </Link>
+                  </p>
+                )}
               </div>
               {session.status === 'COMPLETED' && (
                 <StructuredSoapEditor sessionId={session.id} onCompleted={() => load({ silent: true })} />
@@ -327,6 +335,7 @@ export function DoctorSessionWorkspacePage() {
                 <h2 className="text-sm font-semibold text-gray-900">Session status</h2>
                 <p className="text-xs text-gray-500">
                   Only you (the assigned doctor) can record this visit.
+                  {outcome === 'COMPLETED' && ' Fill the SOAP Report below and save or Sign & Lock to complete the session.'}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {(

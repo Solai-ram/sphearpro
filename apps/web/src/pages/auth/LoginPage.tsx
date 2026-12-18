@@ -138,6 +138,7 @@ export function LoginPage() {
     <AuthShell variant="login">
       <div className="auth-form-head">
         <h2>Sign in</h2>
+        <p>Welcome back — enter your clinic credentials to continue.</p>
       </div>
 
       {error && (

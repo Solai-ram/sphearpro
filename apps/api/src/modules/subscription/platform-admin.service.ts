@@ -86,7 +86,17 @@ export class PlatformAdminService {
     ]);
 
     const clinicIds = [...new Set(rows.map((r) => r.clinicId))];
-    const [userGroups, patientGroups, storageGroups, infra, supportCreds] = await Promise.all([
+    const [
+      userGroups,
+      patientGroups,
+      storageGroups,
+      opCaseGroups,
+      therapySessionGroups,
+      activeTherapyCaseGroups,
+      invoiceGroups,
+      infra,
+      supportCreds,
+    ] = await Promise.all([
       clinicIds.length
         ? this.prisma.user.groupBy({
             by: ['clinicId'],
@@ -113,6 +123,34 @@ export class PlatformAdminService {
             _count: { _all: true },
           })
         : Promise.resolve([]),
+      clinicIds.length
+        ? this.prisma.opCase.groupBy({
+            by: ['clinicId'],
+            where: { clinicId: { in: clinicIds } },
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
+      clinicIds.length
+        ? this.prisma.therapySession.groupBy({
+            by: ['clinicId'],
+            where: { clinicId: { in: clinicIds } },
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
+      clinicIds.length
+        ? this.prisma.therapyCase.groupBy({
+            by: ['clinicId'],
+            where: { clinicId: { in: clinicIds }, status: 'ACTIVE' },
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
+      clinicIds.length
+        ? this.prisma.invoice.groupBy({
+            by: ['clinicId'],
+            where: { clinicId: { in: clinicIds }, status: { not: 'CANCELLED' } },
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
       this.getInfrastructure(),
       Promise.all(
         clinicIds.map(async (clinicId) => {
@@ -131,6 +169,10 @@ export class PlatformAdminService {
 
     const usersByClinic = new Map(userGroups.map((g) => [g.clinicId, g._count._all]));
     const patientsByClinic = new Map(patientGroups.map((g) => [g.clinicId, g._count._all]));
+    const opVisitsByClinic = new Map(opCaseGroups.map((g) => [g.clinicId, g._count._all]));
+    const therapySessionsByClinic = new Map(therapySessionGroups.map((g) => [g.clinicId, g._count._all]));
+    const activeTherapyCasesByClinic = new Map(activeTherapyCaseGroups.map((g) => [g.clinicId, g._count._all]));
+    const invoicesByClinic = new Map(invoiceGroups.map((g) => [g.clinicId, g._count._all]));
     const storageByClinic = new Map(
       storageGroups.map((g) => [
         g.clinicId,
@@ -152,6 +194,10 @@ export class PlatformAdminService {
         usage: {
           users: usersByClinic.get(row.clinicId) ?? 0,
           patients: patientsByClinic.get(row.clinicId) ?? 0,
+          opVisits: opVisitsByClinic.get(row.clinicId) ?? 0,
+          therapySessions: therapySessionsByClinic.get(row.clinicId) ?? 0,
+          therapyCasesActive: activeTherapyCasesByClinic.get(row.clinicId) ?? 0,
+          invoices: invoicesByClinic.get(row.clinicId) ?? 0,
           maxStaffUsers: row.plan.maxStaffUsers,
           maxAdminUsers: row.plan.maxAdminUsers,
           seatCap: row.plan.maxStaffUsers + row.plan.maxAdminUsers,
@@ -534,10 +580,20 @@ export class PlatformAdminService {
   }
 
   async dashboardKpis() {
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
     const [
       clinicsTotal,
       usersTotal,
       patientsTotal,
+      opVisitsTotal,
+      opVisitsToday,
+      therapyCasesActive,
+      therapySessionsTotal,
+      therapySessionsCompleted,
+      invoicesTotal,
+      clinicPaymentsAgg,
       statusGroups,
       capturedThisMonth,
       failedThisMonth,
@@ -546,6 +602,16 @@ export class PlatformAdminService {
       this.prisma.clinic.count(),
       this.prisma.user.count({ where: { status: { not: 'INACTIVE' }, isSystemSupport: false } }),
       this.prisma.patient.count({ where: { deletedAt: null } }),
+      this.prisma.opCase.count(),
+      this.prisma.opCase.count({ where: { createdAt: { gte: todayStart } } }),
+      this.prisma.therapyCase.count({ where: { status: 'ACTIVE' } }),
+      this.prisma.therapySession.count(),
+      this.prisma.therapySession.count({ where: { status: 'COMPLETED' } }),
+      this.prisma.invoice.count({ where: { status: { not: 'CANCELLED' } } }),
+      this.prisma.payment.aggregate({
+        where: { status: 'SUCCESS' },
+        _sum: { amount: true },
+      }),
       this.prisma.subscription.groupBy({
         by: ['status'],
         _count: { _all: true },
@@ -555,6 +621,8 @@ export class PlatformAdminService {
       this.monthPayments(['FAILED']),
       this.getInfrastructure(),
     ]);
+
+    const clinicRevenueTotal = Number(clinicPaymentsAgg._sum?.amount || 0);
 
     const byStatus: Record<string, number> = {};
     let mrrPaise = 0;
@@ -569,6 +637,14 @@ export class PlatformAdminService {
       clinicsTotal,
       usersTotal,
       patientsTotal,
+      opVisitsTotal,
+      opVisitsToday,
+      therapyCasesActive,
+      therapySessionsTotal,
+      therapySessionsCompleted,
+      invoicesTotal,
+      clinicRevenueTotal,
+      clinicRevenueDisplay: `₹${clinicRevenueTotal.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`,
       subscriptionsByStatus: {
         active: byStatus.ACTIVE || 0,
         trialing: byStatus.TRIALING || 0,

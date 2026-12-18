@@ -432,6 +432,61 @@ export class AuthService {
     return { success: true };
   }
 
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+    ipAddress?: string,
+    userAgent?: string,
+  ) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user || user.status !== 'ACTIVE') {
+      throw new UnauthorizedException('User not found');
+    }
+
+    const valid = await argon2.verify(user.passwordHash, currentPassword);
+    if (!valid) {
+      await this.auditService.log({
+        action: 'PASSWORD_CHANGE_FAILED',
+        entityType: 'user',
+        entityId: user.id,
+        result: 'FAILURE',
+        actorId: user.id,
+        metadata: { reason: 'INVALID_CURRENT_PASSWORD', ipAddress, userAgent },
+      });
+      throw new BadRequestException('Current password is incorrect');
+    }
+
+    if (currentPassword === newPassword) {
+      throw new BadRequestException('New password must be different from the current password');
+    }
+
+    const passwordHash = await argon2.hash(newPassword);
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash,
+        refreshTokenHash: null,
+        refreshTokenId: null,
+        resetTokenHash: null,
+        resetTokenId: null,
+        resetTokenExpiresAt: null,
+      },
+    });
+
+    await this.auditService.log({
+      action: 'PASSWORD_CHANGED',
+      entityType: 'user',
+      entityId: user.id,
+      result: 'SUCCESS',
+      actorId: user.id,
+      metadata: { ipAddress, userAgent },
+    });
+
+    return { success: true };
+  }
+
   async getProfile(userId: string, permissions: string[] = []) {
     const user = await this.usersService.findById(userId);
     if (!user) throw new UnauthorizedException('User not found');
@@ -460,11 +515,20 @@ export class AuthService {
 
     let setupComplete = true;
     let homeScreen = '/dashboard';
+    let whatsappEnabled = true;
+    let aiEnabled = true;
     if (clinicId && !(user as any).isSystemSupport) {
       const clinicSettings = await this.prisma.setting.findMany({
         where: {
           clinicId,
-          key: { in: ['clinic.setupComplete', 'ui.homeScreen'] },
+          key: {
+            in: [
+              'clinic.setupComplete',
+              'ui.homeScreen',
+              'features.whatsappEnabled',
+              'features.aiEnabled',
+            ],
+          },
         },
       });
       for (const row of clinicSettings) {
@@ -476,6 +540,12 @@ export class AuthService {
           if (raw.startsWith('/')) {
             homeScreen = raw;
           }
+        } else if (row.key === 'features.whatsappEnabled') {
+          const v = row.value as unknown;
+          whatsappEnabled = !(v === false || v === 'false' || v === 0);
+        } else if (row.key === 'features.aiEnabled') {
+          const v = row.value as unknown;
+          aiEnabled = !(v === false || v === 'false' || v === 0);
         }
       }
     }
@@ -495,6 +565,8 @@ export class AuthService {
       subscriptionAccess,
       setupComplete,
       homeScreen,
+      whatsappEnabled,
+      aiEnabled,
     };
   }
 
@@ -677,6 +749,46 @@ export class AuthService {
         email: creds.email,
         password: creds.password,
       },
+    };
+  }
+
+  async signPlatformReturnToken(superAdminUserId: string): Promise<string> {
+    return this.jwtService.signAsync(
+      { sub: superAdminUserId, purpose: 'platform_return' },
+      { expiresIn: '4h' },
+    );
+  }
+
+  async restorePlatformSession(platformReturnToken: string) {
+    let payload: { sub?: string; purpose?: string };
+    try {
+      payload = await this.jwtService.verifyAsync(platformReturnToken);
+    } catch {
+      throw new UnauthorizedException('Invalid or expired platform return session');
+    }
+
+    if (!payload?.sub || payload.purpose !== 'platform_return') {
+      throw new UnauthorizedException('Invalid platform return token');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      include: { roles: { include: { role: true } } },
+    });
+
+    if (!user || user.status !== 'ACTIVE') {
+      throw new UnauthorizedException('Super admin account unavailable');
+    }
+
+    const isSuperAdmin = user.roles.some((ur) => ur.role.name === 'SUPER_ADMIN');
+    if (!isSuperAdmin) {
+      throw new UnauthorizedException('Super admin role required');
+    }
+
+    const tokens = await this.issueSession(user as any);
+    return {
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
     };
   }
 

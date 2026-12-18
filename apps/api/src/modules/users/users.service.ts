@@ -602,6 +602,44 @@ export class UsersService {
     return this.update(id, { status: 'INACTIVE' }, clinicId);
   }
 
+  async setPassword(
+    id: string,
+    newPassword: string,
+    actorId: string | undefined,
+    clinicId: string,
+  ) {
+    const user = await this.prisma.user.findFirst({ where: { id, clinicId } });
+    if (!user) throw new NotFoundException('User not found');
+    if (user.isSystemSupport) {
+      throw new BadRequestException('Platform support users cannot be modified by clinic admins.');
+    }
+
+    const passwordHash = await argon2.hash(newPassword);
+    await this.prisma.user.update({
+      where: { id },
+      data: {
+        passwordHash,
+        refreshTokenHash: null,
+        refreshTokenId: null,
+        resetTokenHash: null,
+        resetTokenId: null,
+        resetTokenExpiresAt: null,
+      },
+    });
+
+    await this.auditService.log({
+      clinicId,
+      action: 'PASSWORD_RESET_BY_ADMIN',
+      entityType: 'user',
+      entityId: id,
+      result: 'SUCCESS',
+      actorId,
+      metadata: { change: 'admin_set_password' },
+    });
+
+    return { success: true };
+  }
+
   private sanitizeUser(user: any) {
     const sanitized = { ...user };
     for (const key of SENSITIVE_USER_FIELDS) {

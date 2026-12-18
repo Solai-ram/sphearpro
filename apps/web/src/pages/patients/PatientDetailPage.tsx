@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { User, Phone, Mail, MapPin, Calendar, Stethoscope, Pill, DollarSign, FileText, Clock, ArrowLeft, Loader2, Edit, AlertCircle } from 'lucide-react';
+import { User, Phone, Mail, MapPin, Calendar, Stethoscope, Pill, DollarSign, FileText, Clock, ArrowLeft, Loader2, Edit, AlertCircle, History } from 'lucide-react';
 import { patientsApi } from '../../services/patients';
 import { formatAddress } from '../../lib/age';
+import { formatDate } from '../../lib/format';
 
 interface PatientDetail {
   id: string;
@@ -46,19 +47,11 @@ function calculateAge(dateOfBirth: string | undefined): string {
   return `${age} years`;
 }
 
-function formatDate(date: string | undefined): string {
-  if (!date) return 'Not specified';
-  return new Date(date).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-}
-
 export function PatientDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [patient, setPatient] = useState<PatientDetail | null>(null);
+  const [counts, setCounts] = useState<{ opCases: number; therapyCases: number; invoices: number; documents?: number } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,7 +59,13 @@ export function PatientDetailPage() {
     const fetchPatient = async () => {
       try {
         if (!id) return;
-        setPatient(await patientsApi.getById<PatientDetail>(id));
+        const [detail, stats] = await Promise.allSettled([
+          patientsApi.getById<PatientDetail>(id),
+          patientsApi.getStats(id),
+        ]);
+        if (detail.status === 'rejected') throw detail.reason;
+        setPatient(detail.value);
+        if (stats.status === 'fulfilled') setCounts(stats.value);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load patient');
       } finally {
@@ -106,10 +105,10 @@ export function PatientDetailPage() {
   }
 
   const stats = [
-    { label: 'OP Cases', value: patient.opCases?.length || 0, icon: Stethoscope, color: 'text-green-600 bg-green-100' },
-    { label: 'Therapy Cases', value: patient.therapyCases?.length || 0, icon: Pill, color: 'text-purple-600 bg-purple-100' },
-    { label: 'Documents', value: patient.documents?.length || 0, icon: FileText, color: 'text-orange-600 bg-orange-100' },
-    { label: 'Invoices', value: patient.invoices?.length || 0, icon: DollarSign, color: 'text-red-600 bg-red-100' },
+    { label: 'OP Cases', value: counts?.opCases ?? patient.opCases?.length ?? 0, icon: Stethoscope, color: 'text-green-600 bg-green-100', to: `/patients/${patient.id}/history?tab=visits` },
+    { label: 'Therapy Cases', value: counts?.therapyCases ?? patient.therapyCases?.length ?? 0, icon: Pill, color: 'text-purple-600 bg-purple-100', to: `/patients/${patient.id}/history?tab=therapy` },
+    { label: 'Documents', value: counts?.documents ?? patient.documents?.length ?? 0, icon: FileText, color: 'text-orange-600 bg-orange-100', to: `/patients/${patient.id}/history?tab=documents` },
+    { label: 'Invoices', value: counts?.invoices ?? patient.invoices?.length ?? 0, icon: DollarSign, color: 'text-red-600 bg-red-100', to: `/patients/${patient.id}/history?tab=bills` },
   ];
 
   return (
@@ -132,6 +131,10 @@ export function PatientDetailPage() {
         
         {/* Quick action triggers */}
         <div className="flex flex-wrap items-center gap-2">
+          <Link to={`/patients/${patient.id}/history`} className="btn-primary text-xs font-semibold py-1.5 px-3">
+            <History className="w-3.5 h-3.5 mr-1" />
+            Full History
+          </Link>
           <Link to={`/patients/op-new?patientId=${patient.id}`} className="btn-secondary text-xs font-semibold py-1.5 px-3">
             <Stethoscope className="w-3.5 h-3.5 mr-1 text-blue-600" />
             + OP Consultation
@@ -158,13 +161,18 @@ export function PatientDetailPage() {
       {/* Summary stats */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         {stats.map((stat) => (
-          <div key={stat.label} className="card p-4">
+          <Link
+            key={stat.label}
+            to={stat.to}
+            className="card p-4 hover:border-blue-300 hover:shadow-sm transition-colors"
+            title={`Open ${stat.label.toLowerCase()} history`}
+          >
             <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${stat.color} mb-3`}>
               <stat.icon className="w-5 h-5" />
             </div>
             <p className="text-2xl font-bold text-gray-900">{stat.value}</p>
             <p className="text-sm text-gray-500">{stat.label}</p>
-          </div>
+          </Link>
         ))}
       </div>
 
@@ -233,10 +241,18 @@ export function PatientDetailPage() {
         {/* Timeline and recent activity */}
         <div className="lg:col-span-2 space-y-6">
           <div className="card p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-              <Clock className="w-5 h-5 text-blue-600" />
-              Recent Activity
-            </h2>
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                <Clock className="w-5 h-5 text-blue-600" />
+                Recent Activity
+              </h2>
+              <Link
+                to={`/patients/${patient.id}/history?tab=timeline`}
+                className="text-xs font-medium text-blue-600 hover:underline"
+              >
+                View full timeline
+              </Link>
+            </div>
             {patient.timelineEvents?.length === 0 ? (
               <div className="text-center py-8 text-gray-500">
                 <p>No activity yet for this patient</p>
@@ -260,8 +276,8 @@ export function PatientDetailPage() {
                     </div>
                   </div>
                 ))}
-                <Link to={`/patients/${patient.id}`} className="text-sm text-blue-600 hover:text-blue-500 font-medium">
-                  View full timeline
+                <Link to={`/patients/${patient.id}/history?tab=timeline`} className="text-sm text-blue-600 hover:text-blue-500 font-medium">
+                  View full history timeline
                 </Link>
               </div>
             )}

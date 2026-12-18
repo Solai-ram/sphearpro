@@ -181,7 +181,17 @@ export function AppointmentDetailPage() {
           <div>
             <p className="text-xs text-gray-500 uppercase tracking-wide">Patient</p>
             <p className="font-medium text-gray-900">{session.therapyCase?.patient?.name || '—'}</p>
-            <p className="text-xs text-gray-500 font-mono">{session.therapyCase?.patient?.patientNumber}</p>
+            <div className="flex items-center gap-3 mt-0.5">
+              <p className="text-xs text-gray-500 font-mono">{session.therapyCase?.patient?.patientNumber}</p>
+              {session.therapyCase?.patient?.id && (
+                <Link
+                  to={`/patients/${session.therapyCase.patient.id}/history`}
+                  className="text-xs text-blue-600 hover:underline font-medium"
+                >
+                  Full history
+                </Link>
+              )}
+            </div>
           </div>
           <div>
             <p className="text-xs text-gray-500 uppercase tracking-wide">Therapy case</p>

@@ -190,7 +190,7 @@ export function PlatformSubscriptionDetailPage() {
               <label className="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-2">
                 Quick Duration Presets
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {VALIDITY_PRESETS.map((p) => (
                   <button
                     key={p.days}
@@ -209,7 +209,7 @@ export function PlatformSubscriptionDetailPage() {
             </div>
 
             {/* Custom Days Input */}
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="w-32">
                 <label className="block text-xs text-slate-400 mb-1">Custom Days</label>
                 <input
@@ -300,7 +300,7 @@ export function PlatformSubscriptionDetailPage() {
             </div>
 
             {/* Custom Days Input */}
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="w-32">
                 <label className="block text-xs text-slate-400 mb-1">Custom Days</label>
                 <input
