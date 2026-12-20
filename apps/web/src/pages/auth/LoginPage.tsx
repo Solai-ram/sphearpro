@@ -111,9 +111,8 @@ export function LoginPage() {
         homeScreen?: string;
       }>('/auth/me');
       const roles = me.roles || [];
-      const isPlatformOnly = roles.includes('SUPER_ADMIN') && !roles.includes('ADMIN');
-      if (isPlatformOnly) {
-        navigate('/platform', { replace: true });
+      if (roles.includes('SUPER_ADMIN')) {
+        navigate('/admin/platform', { replace: true });
       } else if (me.setupComplete === false && roles.includes('ADMIN')) {
         navigate('/setup', { replace: true });
       } else {

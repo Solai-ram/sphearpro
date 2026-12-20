@@ -122,6 +122,28 @@ export class UsersService {
     });
   }
 
+  async findByEmailOrUsername(identifier: string) {
+    const clean = identifier.trim();
+    return this.prisma.user.findFirst({
+      where: {
+        OR: [
+          { email: { equals: clean, mode: 'insensitive' } },
+          { username: { equals: clean, mode: 'insensitive' } },
+        ],
+      },
+      include: {
+        roles: {
+          include: {
+            role: {
+              include: { rolePermissions: { include: { permission: true } } },
+            },
+          },
+        },
+        userPermissions: { include: { permission: true } },
+      },
+    });
+  }
+
   async findByUsername(username: string) {
     return this.prisma.user.findUnique({
       where: { username },

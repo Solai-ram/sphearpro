@@ -378,12 +378,19 @@ export function canAccessPath(
   permissions?: readonly string[],
 ) {
   if (path === '/change-password') return true;
-  if (roles.includes('SUPER_ADMIN')) {
-    return path === '/platform' || path.startsWith('/platform/');
+  if (
+    path === '/admin/platform' ||
+    path.startsWith('/admin/platform/') ||
+    path === '/platform' ||
+    path.startsWith('/platform/') ||
+    path === '/admin/security'
+  ) {
+    return roles.includes('SUPER_ADMIN');
   }
-  if (path === '/platform' || path.startsWith('/platform/')) return false;
 
-  const role = primaryAppRole(roles, staffType);
+  const role = roles.includes('SUPER_ADMIN')
+    ? 'ADMIN'
+    : primaryAppRole(roles, staffType);
   if (!role) return false;
   if (role === 'ADMIN') return true;
   if (path.startsWith('/dashboard-builder')) return false;
@@ -421,10 +428,11 @@ export function navForUser(
   staffType?: string | null,
   permissions?: readonly string[],
 ): NavItem[] {
-  const role = primaryAppRole(roles, staffType);
+  const isSuperAdmin = roles.includes('SUPER_ADMIN');
+  const role = isSuperAdmin ? 'ADMIN' : primaryAppRole(roles, staffType);
   if (!role) return [];
 
-  return navigation
+  const clinicNav = navigation
     .filter((item) => hasEntryAccess(item.roles, role, item.permission, permissions))
     .map((item) => {
       if (!item.children?.length) return { ...item };
@@ -442,6 +450,26 @@ export function navForUser(
       if (item.children && item.children.length === 0) return false;
       return true;
     });
+
+  if (!isSuperAdmin) return clinicNav;
+
+  const platformModule: NavItem = {
+    name: 'Platform',
+    href: '/admin/platform',
+    icon: 'roles',
+    roles: ['ADMIN'],
+    children: [
+      { name: 'Overview', href: '/admin/platform' },
+      { name: 'Clinics', href: '/admin/platform/subscriptions' },
+      { name: 'SaaS Payments', href: '/admin/platform/payments' },
+      { name: 'SaaS Invoices', href: '/admin/platform/invoices' },
+      { name: 'Webhooks', href: '/admin/platform/webhooks' },
+      { name: 'Platform Audit', href: '/admin/platform/audit' },
+      { name: 'Admin MFA Security', href: '/admin/security' },
+    ],
+  };
+
+  return [platformModule, ...clinicNav];
 }
 
 export const HOME_SCREEN_OPTIONS: ReadonlyArray<{ path: string; label: string; description: string }> = [

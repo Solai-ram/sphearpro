@@ -28,6 +28,7 @@
     "echarts": "^6.1.0",
     "echarts-for-react": "^3.0.6",
     "lucide-react": "^1.31.0",
+    "qrcode": "^1.5.4",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-hook-form": "^7.85.0",
@@ -36,6 +37,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^18.2.55",
     "@types/react-dom": "^18.2.19",
     "@typescript-eslint/eslint-plugin": "^7.0.0",

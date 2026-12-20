@@ -33,7 +33,13 @@ export function ProtectedRoute({
     return <Navigate to="/dashboard" replace />;
   }
 
-  if (isRestricted && !isSubscriptionOpenPath(path) && !path.startsWith('/platform')) {
+  if (
+    isRestricted &&
+    !isSubscriptionOpenPath(path) &&
+    !path.startsWith('/platform') &&
+    !path.startsWith('/admin/platform') &&
+    path !== '/admin/security'
+  ) {
     return <Navigate to="/subscription" replace />;
   }
 

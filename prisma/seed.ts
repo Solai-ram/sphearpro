@@ -367,7 +367,7 @@ async function main() {
       data: {
         clinicId,
         email: adminEmail,
-        username: 'admin',
+        username: 'clinic_admin',
         name: adminName,
         passwordHash,
         status: 'ACTIVE',
@@ -415,9 +415,10 @@ async function main() {
     }
   }
 
-  // Platform SUPER_ADMIN (optional email via PLATFORM_ADMIN_EMAIL)
+  // Platform SUPER_ADMIN (optional email/username via env)
   const platformEmail = process.env.PLATFORM_ADMIN_EMAIL || 'platform@hislite.local';
-  const platformPassword = process.env.PLATFORM_ADMIN_PASSWORD || 'Platform@12345';
+  const platformUsername = process.env.PLATFORM_ADMIN_USERNAME || 'admin';
+  const platformPassword = process.env.PLATFORM_ADMIN_PASSWORD || 'Doomsday@2026';
   const superRoleId = roleMap.get('SUPER_ADMIN');
   if (superRoleId) {
     const existingPlatform = await prisma.user.findUnique({ where: { email: platformEmail } });
@@ -427,7 +428,7 @@ async function main() {
         data: {
           clinicId,
           email: platformEmail,
-          username: 'platform',
+          username: platformUsername,
           name: 'Platform Operator',
           passwordHash,
           status: 'ACTIVE',

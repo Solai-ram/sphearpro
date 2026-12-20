@@ -131,7 +131,9 @@ const SubscriptionBillingPage = lazyNamed(() => import('./pages/subscription/Sub
 const SubscriptionCheckoutPage = lazyNamed(() => import('./pages/subscription/SubscriptionCheckoutPage'), 'SubscriptionCheckoutPage');
 const SubscriptionPaymentsPage = lazyNamed(() => import('./pages/subscription/SubscriptionPaymentsPage'), 'SubscriptionPaymentsPage');
 const SubscriptionInvoicesPage = lazyNamed(() => import('./pages/subscription/SubscriptionInvoicesPage'), 'SubscriptionInvoicesPage');
-const PlatformLayout = lazyNamed(() => import('./pages/platform/PlatformLayout'), 'PlatformLayout');
+const PlatformModuleShell = lazyNamed(() => import('./pages/platform/PlatformModuleShell'), 'PlatformModuleShell');
+const AdminLoginPage = lazyNamed(() => import('./pages/admin/AdminLoginPage'), 'AdminLoginPage');
+const AdminSecurityPage = lazyNamed(() => import('./pages/admin/AdminSecurityPage'), 'AdminSecurityPage');
 const PlatformDashboardPage = lazyNamed(() => import('./pages/platform/PlatformDashboardPage'), 'PlatformDashboardPage');
 const PlatformSubscriptionsPage = lazyNamed(() => import('./pages/platform/PlatformSubscriptionsPage'), 'PlatformSubscriptionsPage');
 const PlatformSubscriptionDetailPage = lazyNamed(() => import('./pages/platform/PlatformSubscriptionDetailPage'), 'PlatformSubscriptionDetailPage');
@@ -144,10 +146,18 @@ function HomeRedirect() {
   const { user, ready } = useAuth();
   if (!ready) return null;
   if (!user) return <Navigate to="/login" replace />;
-  const isPlatformOnly = user.roles.includes('SUPER_ADMIN') && !user.roles.includes('ADMIN');
-  if (isPlatformOnly) return <Navigate to="/platform" replace />;
+  if (user.roles.includes('SUPER_ADMIN')) return <Navigate to="/admin/platform" replace />;
   const target = resolveHomeScreen(user.homeScreen, user.roles, user.staffType, user.permissions);
   return <Navigate to={target} replace />;
+}
+
+function AdminEntryRedirect() {
+  const { user, ready } = useAuth();
+  if (!ready) return null;
+  if (!user || !user.roles.includes('SUPER_ADMIN')) {
+    return <Navigate to="/admin/login" replace />;
+  }
+  return <Navigate to="/admin/platform" replace />;
 }
 
 function App() {
@@ -156,28 +166,16 @@ function App() {
       <Routes>
       {/* Public routes */}
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/admin/login" element={<AdminLoginPage />} />
+      <Route path="/admin" element={<AdminEntryRedirect />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
       <Route path="/pricing" element={<PricingPage />} />
       <Route path="/signup" element={<ClinicSignupPage />} />
       <Route path="/register" element={<ClinicSignupPage />} />
 
-      <Route
-        path="/platform"
-        element={
-          <ProtectedRoute pathOverride="/platform">
-            <PlatformLayout />
-          </ProtectedRoute>
-        }
-      >
-        <Route index element={<PlatformDashboardPage />} />
-        <Route path="subscriptions" element={<PlatformSubscriptionsPage />} />
-        <Route path="subscriptions/:id" element={<PlatformSubscriptionDetailPage />} />
-        <Route path="payments" element={<PlatformPaymentsPage />} />
-        <Route path="invoices" element={<PlatformInvoicesPage />} />
-        <Route path="webhooks" element={<PlatformWebhooksPage />} />
-        <Route path="audit" element={<PlatformAuditPage />} />
-      </Route>
+      <Route path="/platform" element={<Navigate to="/admin/platform" replace />} />
+      <Route path="/platform/*" element={<Navigate to="/admin/platform" replace />} />
 
       <Route
         path="/billing/:id/print"
@@ -321,6 +319,16 @@ function App() {
         <Route path="/whatsapp/monitor" element={<WhatsappMonitorPage />} />
         <Route path="/setup" element={<ClinicSetupPage />} />
         <Route path="/change-password" element={<ChangePasswordPage />} />
+        <Route path="/admin/security" element={<AdminSecurityPage />} />
+        <Route path="/admin/platform" element={<PlatformModuleShell />}>
+          <Route index element={<PlatformDashboardPage />} />
+          <Route path="subscriptions" element={<PlatformSubscriptionsPage />} />
+          <Route path="subscriptions/:id" element={<PlatformSubscriptionDetailPage />} />
+          <Route path="payments" element={<PlatformPaymentsPage />} />
+          <Route path="invoices" element={<PlatformInvoicesPage />} />
+          <Route path="webhooks" element={<PlatformWebhooksPage />} />
+          <Route path="audit" element={<PlatformAuditPage />} />
+        </Route>
       </Route>
 
       {/* Redirect root/unknown to clinic default home screen */}

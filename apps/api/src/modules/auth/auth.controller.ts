@@ -7,6 +7,7 @@ import { LoginDto } from './dto/login.dto';
 import { ClinicSignupDto } from './dto/clinic-signup.dto';
 import { RefreshDto } from './dto/refresh.dto';
 import { ChangePasswordDto, ForgotPasswordDto, ResetPasswordDto } from './dto/password.dto';
+import { AdminLoginDto, AdminMfaCodeDto, AdminMfaConfirmSetupDto, AdminMfaVerifyDto } from './dto/admin-mfa.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { OptionalJwtAuthGuard } from './guards/optional-jwt-auth.guard';
@@ -188,5 +189,97 @@ export class AuthController {
   async me(@CurrentUser() jwtUser: any) {
     const userId = jwtUser?.sub || jwtUser?.id;
     return this.authService.getProfile(userId, jwtUser?.permissions || []);
+  }
+
+  @Post('admin/login')
+  @Throttle({
+    default: { limit: THROTTLE_POLICY.adminLogin.limit, ttl: THROTTLE_POLICY.adminLogin.ttlMs },
+  })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Developer / Super-Admin login (requires MFA step)' })
+  async adminLogin(@Body() loginDto: AdminLoginDto, @Req() req: Request) {
+    return this.authService.adminLogin(loginDto, req.ip, req.get('user-agent'));
+  }
+
+  @Post('admin/mfa/verify')
+  @Throttle({
+    default: {
+      limit: THROTTLE_POLICY.adminMfaVerify.limit,
+      ttl: THROTTLE_POLICY.adminMfaVerify.ttlMs,
+    },
+  })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify Super-Admin TOTP or backup code and issue session' })
+  async verifyAdminMfa(
+    @Body() dto: AdminMfaVerifyDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.verifyAdminMfa(
+      dto.mfaToken,
+      dto.code,
+      req.ip,
+      req.get('user-agent'),
+    );
+    this.setRefreshCookie(res, result.refreshToken);
+    return {
+      user: result.user,
+      accessToken: result.accessToken,
+      remainingBackupCodes: result.remainingBackupCodes,
+    };
+  }
+
+  @Post('admin/mfa/confirm-setup')
+  @Throttle({
+    default: {
+      limit: THROTTLE_POLICY.adminMfaVerify.limit,
+      ttl: THROTTLE_POLICY.adminMfaVerify.ttlMs,
+    },
+  })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Confirm first-time or rotated Super-Admin MFA setup' })
+  async confirmAdminMfaSetup(
+    @Body() dto: AdminMfaConfirmSetupDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.confirmAdminMfaSetup(
+      dto.setupToken,
+      dto.code,
+      req.ip,
+      req.get('user-agent'),
+    );
+    this.setRefreshCookie(res, result.refreshToken);
+    return {
+      user: result.user,
+      accessToken: result.accessToken,
+      backupCodes: result.backupCodes,
+    };
+  }
+
+  @Get('admin/mfa/status')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get Super-Admin MFA status' })
+  async adminMfaStatus(@CurrentUser() jwtUser: any) {
+    return this.authService.getAdminMfaStatus(jwtUser?.sub || jwtUser?.id);
+  }
+
+  @Post('admin/mfa/setup')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Begin rotating Super-Admin TOTP secret' })
+  async beginAdminMfaSetup(@CurrentUser() jwtUser: any) {
+    return this.authService.beginAdminMfaRotation(jwtUser?.sub || jwtUser?.id);
+  }
+
+  @Post('admin/mfa/regenerate-backup-codes')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Regenerate Super-Admin MFA backup codes' })
+  async regenerateAdminBackupCodes(@CurrentUser() jwtUser: any, @Body() dto: AdminMfaCodeDto) {
+    return this.authService.regenerateAdminBackupCodes(jwtUser?.sub || jwtUser?.id, dto.code);
   }
 }

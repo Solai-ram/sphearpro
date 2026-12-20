@@ -144,7 +144,7 @@ export function Layout() {
       if (res?.restored && res.accessToken) {
         setAccessToken(res.accessToken);
         await refresh();
-        navigate('/platform', { replace: true });
+        navigate('/admin/platform', { replace: true });
         return;
       }
     } catch {

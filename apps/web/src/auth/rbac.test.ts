@@ -104,14 +104,17 @@ describe('rbac', () => {
       expect(canAccessPath('/secret-new-route', [], 'DOCTOR')).toBe(false);
     });
 
-    it('SUPER_ADMIN only reaches /platform', () => {
-      expect(canAccessPath('/platform', ['SUPER_ADMIN'])).toBe(true);
-      expect(canAccessPath('/platform/subscriptions', ['SUPER_ADMIN'])).toBe(true);
-      expect(canAccessPath('/patients', ['SUPER_ADMIN'])).toBe(false);
+    it('SUPER_ADMIN accesses unified /admin/platform and clinic modules', () => {
+      expect(canAccessPath('/admin/platform', ['SUPER_ADMIN'])).toBe(true);
+      expect(canAccessPath('/admin/platform/subscriptions', ['SUPER_ADMIN'])).toBe(true);
+      expect(canAccessPath('/admin/security', ['SUPER_ADMIN'])).toBe(true);
+      expect(canAccessPath('/patients', ['SUPER_ADMIN'])).toBe(true);
     });
 
-    it('clinic ADMIN cannot open /platform', () => {
+    it('clinic ADMIN cannot open /admin/platform or /admin/security', () => {
       expect(canAccessPath('/platform', ['ADMIN'], 'ADMIN')).toBe(false);
+      expect(canAccessPath('/admin/platform', ['ADMIN'], 'ADMIN')).toBe(false);
+      expect(canAccessPath('/admin/security', ['ADMIN'], 'ADMIN')).toBe(false);
     });
 
     it('doctor cannot open SaaS subscription billing pages', () => {

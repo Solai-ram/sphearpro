@@ -156,7 +156,7 @@ export function PlatformClinicCard({
   return (
     <article className="group flex flex-col rounded-2xl border border-slate-700/80 bg-slate-900/80 p-5 shadow-[0_8px_30px_rgb(0_0_0/0.25)] transition hover:border-sky-500/40 hover:bg-slate-900">
       <div className="flex items-start justify-between gap-3">
-        <Link to={`/platform/subscriptions/${row.id}`} className="min-w-0">
+        <Link to={`/admin/platform/subscriptions/${row.id}`} className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-300">
               <Building2 className="h-4 w-4" />

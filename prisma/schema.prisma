@@ -121,6 +121,11 @@ model User {
   resetTokenId     String?     @unique
   resetTokenHash   String?
   resetTokenExpiresAt DateTime?
+  mfaEnabled       Boolean     @default(false)
+  mfaSecretEnc     String?
+  mfaBackupHashes  Json?
+  mfaVerifiedAt    DateTime?
+  mfaLastUsedStep  Int?
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   lastLoginAt   DateTime?

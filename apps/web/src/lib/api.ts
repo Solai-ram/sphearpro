@@ -99,10 +99,24 @@ async function refreshAccessToken(): Promise<string | null> {
   return refreshInFlight;
 }
 
+const PUBLIC_AUTH_PATHS = [
+  '/login',
+  '/admin/login',
+  '/signup',
+  '/register',
+  '/pricing',
+  '/forgot-password',
+  '/reset-password',
+];
+
+function isPublicAuthPath(pathname: string): boolean {
+  return PUBLIC_AUTH_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
 function redirectToLogin() {
-  if (window.location.pathname !== '/login') {
-    window.location.assign('/login');
-  }
+  const { pathname } = window.location;
+  if (isPublicAuthPath(pathname)) return;
+  window.location.assign(pathname.startsWith('/admin') ? '/admin/login' : '/login');
 }
 
 export async function fetchApi<T>(endpoint: string, options?: RequestInit): Promise<T> {

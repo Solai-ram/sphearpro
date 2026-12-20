@@ -76,11 +76,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const logout = useCallback(() => {
+    const toAdminLogin =
+      window.location.pathname.startsWith('/admin') ||
+      Boolean(user?.roles.includes('SUPER_ADMIN'));
     void logoutApi().finally(() => {
       setUser(null);
-      window.location.assign('/login');
+      window.location.assign(toAdminLogin ? '/admin/login' : '/login');
     });
-  }, []);
+  }, [user]);
 
   const value = useMemo<AuthContextValue>(() => ({
     user,

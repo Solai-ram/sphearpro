@@ -24,6 +24,15 @@ import {
   generateSupportPassword,
   supportEmailForSlug,
 } from './support-credentials';
+import {
+  buildOtpAuthUri,
+  decryptMfaSecret,
+  encryptMfaSecret,
+  generateBackupCodes,
+  generateMfaSecret,
+  normalizeBackupCode,
+  verifyTotpCode,
+} from './mfa.util';
 
 const GENERIC_LOGIN_ERROR = 'Invalid credentials';
 
@@ -227,6 +236,18 @@ export class AuthService {
         entityId: user.id,
         result: 'FAILURE',
         metadata: { reason: 'MISSING_CLINIC', ipAddress, userAgent },
+      });
+      throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
+    }
+
+    const userRoles = ((user as any).roles || []).map((ur: any) => ur.role?.name);
+    if (userRoles.includes('SUPER_ADMIN')) {
+      await this.auditService.log({
+        action: 'LOGIN_FAILED',
+        entityType: 'user',
+        entityId: user.id,
+        result: 'FAILURE',
+        metadata: { reason: 'SUPER_ADMIN_MUST_USE_ADMIN_PORTAL', ipAddress, userAgent },
       });
       throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
     }
@@ -852,8 +873,304 @@ export class AuthService {
       resetTokenHash: _rt,
       resetTokenId: _rti,
       resetTokenExpiresAt: _rte,
+      mfaSecretEnc: _ms,
+      mfaBackupHashes: _mb,
+      mfaLastUsedStep: _ml,
       ...sanitized
     } = user as any;
     return sanitized;
+  }
+
+  private async signAdminMfaSetupPayload(user: { id: string; email: string }) {
+    const secret = generateMfaSecret();
+    const secretEnc = encryptMfaSecret(secret);
+    const otpauthUri = buildOtpAuthUri(user.email, secret, 'SPHEAR Admin');
+    const setupToken = await this.jwtService.signAsync(
+      { sub: user.id, purpose: 'admin_mfa_setup', secretEnc },
+      { expiresIn: '10m' },
+    );
+    return { secret, otpauthUri, setupToken };
+  }
+
+  async adminLogin(loginDto: { email: string; password: string }, ipAddress?: string, userAgent?: string) {
+    const identifier = loginDto.email.trim();
+    const user = await this.usersService.findByEmailOrUsername(identifier);
+
+    if (!user) {
+      await argon2.hash(loginDto.password).catch(() => undefined);
+      await this.auditService.log({
+        action: 'ADMIN_LOGIN_FAILED',
+        entityType: 'user',
+        entityId: loginDto.email,
+        result: 'FAILURE',
+        metadata: { reason: 'USER_NOT_FOUND', ipAddress, userAgent },
+      });
+      throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
+    }
+
+    const passwordValid = await argon2.verify(user.passwordHash, loginDto.password);
+    const roles = ((user as any).roles || []).map((ur: any) => ur.role?.name);
+    const isSuperAdmin = roles.includes('SUPER_ADMIN');
+
+    if (!passwordValid || user.status !== 'ACTIVE' || !isSuperAdmin) {
+      await this.auditService.log({
+        action: 'ADMIN_LOGIN_FAILED',
+        entityType: 'user',
+        entityId: user.id,
+        result: 'FAILURE',
+        metadata: {
+          reason: !passwordValid
+            ? 'INVALID_PASSWORD'
+            : user.status !== 'ACTIVE'
+              ? 'USER_INACTIVE'
+              : 'NOT_SUPER_ADMIN',
+          ipAddress,
+          userAgent,
+        },
+      });
+      throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
+    }
+
+    if ((user as any).mfaEnabled && (user as any).mfaSecretEnc) {
+      const mfaToken = await this.jwtService.signAsync(
+        { sub: user.id, purpose: 'admin_mfa_challenge' },
+        { expiresIn: '5m' },
+      );
+      return { mfaRequired: true as const, mfaSetupRequired: false as const, mfaToken };
+    }
+
+    const setup = await this.signAdminMfaSetupPayload({ id: user.id, email: user.email });
+    return {
+      mfaRequired: false as const,
+      mfaSetupRequired: true as const,
+      ...setup,
+    };
+  }
+
+  async verifyAdminMfa(mfaToken: string, code: string, ipAddress?: string, userAgent?: string) {
+    let payload: { sub?: string; purpose?: string };
+    try {
+      payload = await this.jwtService.verifyAsync(mfaToken);
+    } catch {
+      throw new UnauthorizedException('MFA session expired. Please sign in again.');
+    }
+
+    if (!payload?.sub || payload.purpose !== 'admin_mfa_challenge') {
+      throw new UnauthorizedException('Invalid MFA session.');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      include: { roles: { include: { role: true } } },
+    });
+    if (!user || user.status !== 'ACTIVE' || !user.mfaEnabled || !user.mfaSecretEnc) {
+      throw new UnauthorizedException('MFA is not configured for this account.');
+    }
+
+    const isSuperAdmin = user.roles.some((ur) => ur.role.name === 'SUPER_ADMIN');
+    if (!isSuperAdmin) {
+      throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
+    }
+
+    const secret = decryptMfaSecret(user.mfaSecretEnc);
+    const totp = verifyTotpCode(secret, code, user.mfaLastUsedStep);
+    let remainingBackupCodes: number | undefined;
+
+    if (totp.valid) {
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: { mfaLastUsedStep: totp.step, lastLoginAt: new Date() },
+      });
+    } else {
+      const normalized = normalizeBackupCode(code);
+      const hashes = Array.isArray(user.mfaBackupHashes)
+        ? (user.mfaBackupHashes as string[])
+        : [];
+      let matchedIndex = -1;
+      for (let i = 0; i < hashes.length; i += 1) {
+        if (await argon2.verify(hashes[i], normalized).catch(() => false)) {
+          matchedIndex = i;
+          break;
+        }
+      }
+      if (matchedIndex === -1) {
+        await this.auditService.log({
+          action: 'ADMIN_MFA_FAILED',
+          entityType: 'user',
+          entityId: user.id,
+          result: 'FAILURE',
+          actorId: user.id,
+          metadata: { ipAddress, userAgent },
+        });
+        throw new UnauthorizedException('Invalid authenticator or backup code.');
+      }
+      const nextHashes = hashes.filter((_, idx) => idx !== matchedIndex);
+      remainingBackupCodes = nextHashes.length;
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: { mfaBackupHashes: nextHashes, lastLoginAt: new Date() },
+      });
+    }
+
+    const tokens = await this.issueSession(user as any);
+    await this.auditService.log({
+      action: 'ADMIN_LOGIN_SUCCESS',
+      entityType: 'user',
+      entityId: user.id,
+      result: 'SUCCESS',
+      actorId: user.id,
+      metadata: {
+        method: totp.valid ? 'TOTP' : 'BACKUP_CODE',
+        remainingBackupCodes,
+        ipAddress,
+        userAgent,
+      },
+    });
+
+    return {
+      user: this.sanitizeUser(user),
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      remainingBackupCodes,
+    };
+  }
+
+  async confirmAdminMfaSetup(
+    setupToken: string,
+    code: string,
+    ipAddress?: string,
+    userAgent?: string,
+  ) {
+    let payload: { sub?: string; purpose?: string; secretEnc?: string };
+    try {
+      payload = await this.jwtService.verifyAsync(setupToken);
+    } catch {
+      throw new UnauthorizedException('MFA setup session expired. Please sign in again.');
+    }
+
+    if (!payload?.sub || payload.purpose !== 'admin_mfa_setup' || !payload.secretEnc) {
+      throw new UnauthorizedException('Invalid MFA setup token.');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      include: { roles: { include: { role: true } } },
+    });
+    if (!user || user.status !== 'ACTIVE') {
+      throw new UnauthorizedException('Account unavailable.');
+    }
+    const isSuperAdmin = user.roles.some((ur) => ur.role.name === 'SUPER_ADMIN');
+    if (!isSuperAdmin) {
+      throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
+    }
+
+    const secret = decryptMfaSecret(payload.secretEnc);
+    const totp = verifyTotpCode(secret, code, null);
+    if (!totp.valid) {
+      throw new BadRequestException('Invalid 6-digit code. Check your authenticator app clock and retry.');
+    }
+
+    const backupCodes = generateBackupCodes(8);
+    const backupHashes = await Promise.all(
+      backupCodes.map((c) => argon2.hash(normalizeBackupCode(c))),
+    );
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        mfaEnabled: true,
+        mfaSecretEnc: payload.secretEnc,
+        mfaBackupHashes: backupHashes,
+        mfaVerifiedAt: new Date(),
+        mfaLastUsedStep: totp.step,
+        lastLoginAt: new Date(),
+      },
+    });
+
+    const tokens = await this.issueSession(user as any);
+    await this.auditService.log({
+      action: 'ADMIN_MFA_ENABLED',
+      entityType: 'user',
+      entityId: user.id,
+      result: 'SUCCESS',
+      actorId: user.id,
+      metadata: { ipAddress, userAgent },
+    });
+
+    return {
+      user: this.sanitizeUser(user),
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      backupCodes,
+    };
+  }
+
+  async getAdminMfaStatus(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        mfaEnabled: true,
+        mfaVerifiedAt: true,
+        mfaBackupHashes: true,
+        roles: { include: { role: true } },
+      },
+    });
+    if (!user || !user.roles.some((ur) => ur.role.name === 'SUPER_ADMIN')) {
+      throw new UnauthorizedException('Super admin role required');
+    }
+    const remainingBackupCodes = Array.isArray(user.mfaBackupHashes)
+      ? user.mfaBackupHashes.length
+      : 0;
+    return {
+      mfaEnabled: user.mfaEnabled,
+      mfaVerifiedAt: user.mfaVerifiedAt,
+      remainingBackupCodes,
+    };
+  }
+
+  async beginAdminMfaRotation(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { roles: { include: { role: true } } },
+    });
+    if (!user || !user.roles.some((ur) => ur.role.name === 'SUPER_ADMIN')) {
+      throw new UnauthorizedException('Super admin role required');
+    }
+    return this.signAdminMfaSetupPayload({ id: user.id, email: user.email });
+  }
+
+  async regenerateAdminBackupCodes(userId: string, code: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { roles: { include: { role: true } } },
+    });
+    if (
+      !user ||
+      !user.roles.some((ur) => ur.role.name === 'SUPER_ADMIN') ||
+      !user.mfaEnabled ||
+      !user.mfaSecretEnc
+    ) {
+      throw new BadRequestException('MFA is not enabled for this super-admin account.');
+    }
+    const totp = verifyTotpCode(decryptMfaSecret(user.mfaSecretEnc), code, user.mfaLastUsedStep);
+    if (!totp.valid) {
+      throw new UnauthorizedException('Invalid 6-digit authenticator code.');
+    }
+    const backupCodes = generateBackupCodes(8);
+    const backupHashes = await Promise.all(
+      backupCodes.map((c) => argon2.hash(normalizeBackupCode(c))),
+    );
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { mfaBackupHashes: backupHashes, mfaLastUsedStep: totp.step },
+    });
+    await this.auditService.log({
+      action: 'ADMIN_MFA_BACKUP_REGENERATED',
+      entityType: 'user',
+      entityId: user.id,
+      result: 'SUCCESS',
+      actorId: user.id,
+    });
+    return { backupCodes };
   }
 }

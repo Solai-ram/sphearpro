@@ -114,7 +114,7 @@ export function PlatformSubscriptionDetailPage() {
     <div className="space-y-8">
       <div>
         <Link
-          to="/platform/subscriptions"
+          to="/admin/platform/subscriptions"
           className="inline-flex items-center gap-1 text-sm text-slate-400 hover:text-slate-200"
         >
           <ArrowLeft className="h-4 w-4" />
