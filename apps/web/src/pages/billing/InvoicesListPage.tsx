@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Search, Loader2, AlertCircle, ChevronLeft, ChevronRight, DollarSign } from 'lucide-react';
+import { Plus, AlertCircle, ChevronLeft, ChevronRight, DollarSign, Receipt } from 'lucide-react';
 import { billingApi } from '../../services/billing';
 import type { Invoice, InvoiceFilters } from '../../types/billing';
-
-const STATUS_BADGE: Record<string, string> = {
-  PENDING: 'badge-warning',
-  PARTIALLY_PAID: 'badge-info',
-  PAID: 'badge-success',
-  REFUNDED: 'badge-gray',
-  CANCELLED: 'badge-danger',
-};
+import {
+  EmptyState,
+  FilterBar,
+  PageHeader,
+  SearchInput,
+  StatusBadge,
+  TableSkeleton,
+  inferStatusTone,
+} from '../../components/ui';
 
 function rupees(value?: number | string) {
   return `₹${Number(value || 0).toFixed(2)}`;
@@ -44,27 +45,31 @@ export function InvoicesListPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Billing</h1>
-          <p className="text-gray-500 flex items-center gap-3 text-sm">
-            <span>Outstanding: <strong className="text-gray-900">{rupees(outstanding)}</strong></span>
-            <span>·</span>
-            <span>Page discounts: <strong className="text-emerald-700">{rupees(invoices.reduce((s, i) => s + Number(i.discountTotal || 0), 0))}</strong></span>
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Link to="/billing/payments" className="btn-secondary">Payments</Link>
-          <Link to="/billing/new" className="btn-primary"><Plus className="w-4 h-4 mr-2" /> New billing</Link>
-        </div>
-      </div>
+      <PageHeader
+        title="Billing"
+        subtitle={`Outstanding: ${rupees(outstanding)} · Page discounts: ${rupees(invoices.reduce((s, i) => s + Number(i.discountTotal || 0), 0))}`}
+        icon={<Receipt className="w-6 h-6 text-indigo-600" />}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Link to="/billing/payments" className="btn-secondary">Payments</Link>
+            <Link to="/billing/new" className="btn-primary"><Plus className="w-4 h-4 mr-2" /> New billing</Link>
+          </div>
+        }
+      />
 
-      <div className="card p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="relative md:col-span-2">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-          <input className="input pl-10" placeholder="Search invoice # or patient..." value={filters.search || ''} onChange={(e) => setFilters({ ...filters, search: e.target.value, page: 1 })} />
+      <FilterBar>
+        <div className="flex-1 min-w-[220px]">
+          <SearchInput
+            value={filters.search || ''}
+            onChange={(val) => setFilters({ ...filters, search: val, page: 1 })}
+            placeholder="Search invoice # or patient..."
+          />
         </div>
-        <select className="input" value={filters.status || ''} onChange={(e) => setFilters({ ...filters, status: e.target.value, page: 1 })}>
+        <select
+          className="input w-full sm:w-48"
+          value={filters.status || ''}
+          onChange={(e) => setFilters({ ...filters, status: e.target.value, page: 1 })}
+        >
           <option value="">All statuses</option>
           <option value="PENDING">Pending</option>
           <option value="PARTIALLY_PAID">Partially paid</option>
@@ -72,60 +77,64 @@ export function InvoicesListPage() {
           <option value="REFUNDED">Refunded</option>
           <option value="CANCELLED">Cancelled</option>
         </select>
-      </div>
+      </FilterBar>
 
-      {error && <div className="p-4 rounded-lg bg-red-50 text-red-700 flex gap-2"><AlertCircle className="w-5 h-5" />{error}</div>}
+      {error && <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 flex gap-2"><AlertCircle className="w-5 h-5" />{error}</div>}
 
-      <div className="card overflow-hidden">
+      <div className="card overflow-x-auto">
         {isLoading ? (
-          <div className="p-12 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>
-        ) : invoices.length === 0 ? (
-          <div className="p-12 text-center text-gray-500">
-            <DollarSign className="w-12 h-12 mx-auto text-gray-300 mb-3" />
-            No invoices yet
+          <div className="p-4">
+            <TableSkeleton rows={6} cols={7} />
           </div>
+        ) : invoices.length === 0 ? (
+          <EmptyState
+            icon={<DollarSign className="w-5 h-5" />}
+            title="No invoices yet"
+            description="Create a new invoice to record product, audio, or therapy billing."
+            action={<Link to="/billing/new" className="btn-primary"><Plus className="w-4 h-4 mr-1.5" /> New billing</Link>}
+          />
         ) : (
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b">
+          <table className="w-full min-w-[700px]">
+            <thead className="bg-[var(--surface-muted)] border-b border-[var(--border)]">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Invoice</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Patient</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Total</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Discount</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Outstanding</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                <th></th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-[var(--muted)] uppercase">Invoice</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-[var(--muted)] uppercase">Patient</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-[var(--muted)] uppercase">Total</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-[var(--muted)] uppercase">Discount</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-[var(--muted)] uppercase">Outstanding</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-[var(--muted)] uppercase">Status</th>
+                <th className="px-4 py-3 text-right"></th>
               </tr>
             </thead>
-            <tbody className="divide-y">
+            <tbody className="divide-y divide-[var(--border)] tabular-nums">
               {invoices.map((inv) => (
-                <tr key={inv.id} className="hover:bg-gray-50">
-                  <td className="px-4 py-3 font-mono text-sm">{inv.invoiceNumber}</td>
-                  <td className="px-4 py-3">{inv.patient?.name}</td>
-                  <td className="px-4 py-3 font-medium">{rupees(inv.grandTotal)}</td>
+                <tr key={inv.id} className="hover:bg-[var(--surface-muted)]/60">
+                  <td className="px-4 py-3 font-mono text-sm text-[var(--text)]">{inv.invoiceNumber}</td>
+                  <td className="px-4 py-3 text-[var(--text)]">{inv.patient?.name}</td>
+                  <td className="px-4 py-3 font-medium text-[var(--text)]">{rupees(inv.grandTotal)}</td>
                   <td className="px-4 py-3">
                     {Number(inv.discountTotal || 0) > 0 ? (
-                      <span className="text-emerald-700 font-semibold bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded text-xs">
-                        −{rupees(inv.discountTotal)}
-                      </span>
+                      <StatusBadge tone="success">−{rupees(inv.discountTotal)}</StatusBadge>
                     ) : (
-                      <span className="text-gray-400 text-xs">—</span>
+                      <span className="text-[var(--muted)] text-xs">—</span>
                     )}
                   </td>
-                  <td className="px-4 py-3">{rupees(inv.outstanding)}</td>
-                  <td className="px-4 py-3"><span className={STATUS_BADGE[inv.status]}>{inv.status.replace('_', ' ')}</span></td>
-                  <td className="px-4 py-3"><Link to={`/billing/${inv.id}`} className="text-blue-600 text-sm font-medium">View</Link></td>
+                  <td className="px-4 py-3 text-[var(--text)]">{rupees(inv.outstanding)}</td>
+                  <td className="px-4 py-3">
+                    <StatusBadge tone={inferStatusTone(inv.status)}>{inv.status.replace('_', ' ')}</StatusBadge>
+                  </td>
+                  <td className="px-4 py-3 text-right"><Link to={`/billing/${inv.id}`} className="text-blue-600 hover:underline text-sm font-medium">View</Link></td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
         {meta.totalPages > 1 && (
-          <div className="px-4 py-3 border-t flex justify-between">
-            <span className="text-sm text-gray-600">Page {meta.page} of {meta.totalPages}</span>
+          <div className="px-4 py-3 border-t border-[var(--border)] flex justify-between items-center">
+            <span className="text-sm text-[var(--muted)]">Page {meta.page} of {meta.totalPages}</span>
             <div className="flex gap-2">
-              <button className="btn-secondary" disabled={meta.page === 1} onClick={() => setFilters({ ...filters, page: (filters.page || 1) - 1 })}><ChevronLeft className="w-4 h-4" /></button>
-              <button className="btn-secondary" disabled={meta.page === meta.totalPages} onClick={() => setFilters({ ...filters, page: (filters.page || 1) + 1 })}><ChevronRight className="w-4 h-4" /></button>
+              <button type="button" className="btn-secondary" disabled={meta.page === 1} onClick={() => setFilters({ ...filters, page: (filters.page || 1) - 1 })}><ChevronLeft className="w-4 h-4" /></button>
+              <button type="button" className="btn-secondary" disabled={meta.page === meta.totalPages} onClick={() => setFilters({ ...filters, page: (filters.page || 1) + 1 })}><ChevronRight className="w-4 h-4" /></button>
             </div>
           </div>
         )}

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { inventoryApi } from '../../services/inventory';
 import { HospitalReportQueryBar, type ReportDateRange } from '../../components/reports/HospitalReportQueryBar';
+import { PageHeader } from '../../components/ui';
 import type { ProductSale } from '../../types/inventory';
 
 function money(value?: number | string | null) {
@@ -158,56 +159,54 @@ export function InventorySalesReportPage() {
 
   return (
     <div className="space-y-4">
-      {/* 1. Header Banner */}
-      <div className="bg-[#2980b9] text-white px-4 py-2.5 rounded-lg flex items-center justify-between shadow-xs">
-        <div className="flex items-center gap-2">
-          <ShoppingBag className="w-5 h-5 text-white" />
-          <h1 className="text-base font-bold tracking-wide uppercase">SALES REPORT</h1>
-          <span className="text-xs text-blue-100 font-normal pl-2 border-l border-blue-400">
-            Real-time Product Sales & Dispensing Register
-          </span>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setFilterCollapsed((p) => !p)}
-          className="p-1 rounded hover:bg-white/10 text-white transition-colors cursor-pointer"
-          title={filterCollapsed ? 'Expand Filter Panel' : 'Collapse Filter Panel'}
-        >
-          {filterCollapsed ? <ChevronDown className="w-5 h-5" /> : <ChevronUp className="w-5 h-5" />}
-        </button>
-      </div>
+      <PageHeader
+        title="Sales Report"
+        subtitle="Real-time Product Sales & Dispensing Register"
+        icon={<ShoppingBag className="w-6 h-6 text-indigo-600" />}
+        backTo="/reports"
+        className="print:hidden"
+        actions={
+          <button
+            type="button"
+            onClick={() => setFilterCollapsed((p) => !p)}
+            className="btn-secondary text-xs"
+          >
+            {filterCollapsed ? <ChevronDown className="w-4 h-4 mr-1" /> : <ChevronUp className="w-4 h-4 mr-1" />}
+            {filterCollapsed ? 'Show Filters' : 'Hide Filters'}
+          </button>
+        }
+      />
 
       {/* 2. Filter Panel (Collapsible) */}
       {!filterCollapsed && (
-        <div className="card p-4 space-y-3 bg-white border border-gray-200 rounded-lg shadow-2xs">
+        <div className="card p-4 space-y-3 print:hidden">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs text-gray-500 mb-1">Product Name / SKU</label>
+              <label className="block text-xs text-[var(--muted)] mb-1">Product Name / SKU</label>
               <input
                 type="text"
                 placeholder="Product Name or SKU"
                 value={productQuery}
                 onChange={(e) => setProductQuery(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && loadData()}
-                className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden transition-colors"
+                className="input text-xs py-1.5"
               />
             </div>
 
             <div>
-              <label className="block text-xs text-gray-500 mb-1">Patient Name / Reg No</label>
+              <label className="block text-xs text-[var(--muted)] mb-1">Patient Name / Reg No</label>
               <input
                 type="text"
                 placeholder="Customer or Patient"
                 value={patientQuery}
                 onChange={(e) => setPatientQuery(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && loadData()}
-                className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden transition-colors"
+                className="input text-xs py-1.5"
               />
             </div>
 
-            <div className="flex items-end pb-1 text-xs text-gray-600">
-              <span className="font-semibold text-blue-700">
+            <div className="flex items-end pb-1 text-xs text-[var(--muted)]">
+              <span className="font-semibold text-[var(--primary)]">
                 Sales Transactions: {filteredSales.length}
               </span>
             </div>

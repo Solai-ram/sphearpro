@@ -80,21 +80,35 @@ export function SidebarPatientList({ onNavigate }: { onNavigate?: () => void }) 
             ) : patients.length === 0 ? (
               <p className="px-2 py-2 text-[12px] text-white/50">No patients found</p>
             ) : (
-              patients.map((patient) => (
-                <Link
-                  key={patient.id}
-                  to={`/patients/${patient.id}`}
-                  onClick={onNavigate}
-                  title={`${patient.name} · ${patient.patientNumber}`}
-                  className="block rounded-md px-2 py-1.5 hover:bg-white/10 transition-colors"
-                >
-                  <span className="block truncate text-[12.5px] leading-4 text-white/90">{patient.name}</span>
-                  <span className="block truncate font-mono text-[10.5px] leading-4 text-white/50">
-                    {patient.patientNumber}
-                    {patient.phone ? ` · ${patient.phone}` : ''}
-                  </span>
-                </Link>
-              ))
+              patients.map((patient) => {
+                const initials = patient.name
+                  .trim()
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((p) => p[0])
+                  .join('')
+                  .toUpperCase() || 'P';
+                return (
+                  <Link
+                    key={patient.id}
+                    to={`/patients/${patient.id}`}
+                    onClick={onNavigate}
+                    title={`${patient.name} · ${patient.patientNumber}`}
+                    className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-white/10 transition-colors"
+                  >
+                    <span className="h-6 w-6 rounded-full bg-white/10 text-white/85 text-[10px] font-semibold flex items-center justify-center shrink-0">
+                      {initials}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[12px] leading-4 text-white/90">{patient.name}</span>
+                      <span className="block truncate font-mono text-[10px] leading-4 text-white/50">
+                        {patient.patientNumber}
+                        {patient.phone ? ` · ${patient.phone}` : ''}
+                      </span>
+                    </span>
+                  </Link>
+                );
+              })
             )}
           </div>
         </div>

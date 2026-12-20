@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowLeft, Download, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Download, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { attendanceApi } from '../../../services/attendance';
 import { formatMonthYear } from '../../../lib/format';
+import { PageHeader } from '../../../components/ui';
 
 function AttendanceBar({ value, total }: { value: number; total: number }) {
   const pct = total > 0 ? Math.round((value / total) * 100) : 0;
@@ -81,27 +81,22 @@ export function AdminAttendanceReportsPage() {
 
   return (
     <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Link to="/admin/attendance" className="btn-ghost p-2">
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-          <div>
-            <h1 className="text-xl font-bold">Monthly attendance report</h1>
-            <p className="text-sm text-[var(--muted)]">{monthLabel}</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          className="btn-secondary inline-flex items-center gap-1.5 text-sm"
-          disabled={exporting || loading}
-          onClick={exportCsv}
-        >
-          {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-          {exporting ? 'Exporting…' : 'Export CSV'}
-        </button>
-      </div>
+      <PageHeader
+        title="Monthly attendance report"
+        subtitle={monthLabel}
+        backTo="/admin/attendance"
+        actions={
+          <button
+            type="button"
+            className="btn-secondary inline-flex items-center gap-1.5 text-sm"
+            disabled={exporting || loading}
+            onClick={exportCsv}
+          >
+            {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+            {exporting ? 'Exporting…' : 'Export CSV'}
+          </button>
+        }
+      />
 
       {error && <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
 

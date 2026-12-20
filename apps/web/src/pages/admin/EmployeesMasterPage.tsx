@@ -21,6 +21,7 @@ import {
 } from '../../services/admin';
 import { fetchApi } from '../../lib/api';
 import type { ClinicSeatUsage } from '../subscription/types';
+import { PageHeader } from '../../components/ui';
 
 const STAFF_TYPES = [
   'DOCTOR',
@@ -258,30 +259,27 @@ export function EmployeesMasterPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <Users className="w-6 h-6 text-indigo-600" /> Employee & Doctor Master
-          </h1>
-          <p className="text-sm text-gray-500">
-            Add doctors and staff first, then create user logins directly from the employee list.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {seats && (
-            <div className="text-xs px-3 py-1.5 rounded-lg border bg-white text-gray-700">
-              Staff seats: <strong>{seats.usedStaffUsers}/{seats.maxStaffUsers}</strong> • Admin seats:{' '}
-              <strong>{seats.usedAdminUsers}/{seats.maxAdminUsers}</strong>
-            </div>
-          )}
-          <Link to="/users" className="btn-secondary text-sm">
-            User Logins
-          </Link>
-          <button type="button" onClick={openCreateEmployee} className="btn-primary text-sm">
-            <Plus className="w-4 h-4 mr-1.5" /> Add Employee / Doctor
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Employee & Doctor Master"
+        subtitle="Add doctors and staff first, then create user logins directly from the employee list."
+        icon={<Users className="w-6 h-6 text-indigo-600" />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {seats && (
+              <div className="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]">
+                Staff seats: <strong>{seats.usedStaffUsers}/{seats.maxStaffUsers}</strong> • Admin seats:{' '}
+                <strong>{seats.usedAdminUsers}/{seats.maxAdminUsers}</strong>
+              </div>
+            )}
+            <Link to="/users" className="btn-secondary text-sm">
+              User Logins
+            </Link>
+            <button type="button" onClick={openCreateEmployee} className="btn-primary text-sm">
+              <Plus className="w-4 h-4 mr-1.5" /> Add Employee / Doctor
+            </button>
+          </div>
+        }
+      />
 
       {error && (
         <div className="p-3 rounded-lg bg-red-50 text-red-700 text-sm flex items-center gap-2">

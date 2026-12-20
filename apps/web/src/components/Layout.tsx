@@ -1,12 +1,43 @@
 import { Outlet, NavLink, Link, useLocation, useNavigate, Navigate } from 'react-router-dom';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Menu, ChevronLeft, ChevronRight, ChevronDown, LogOut, User, KeyRound, LayoutDashboard, Users, Pill, FileText, DollarSign, Package, FolderOpen, MessageSquare, Brain, BarChart2, Settings, Shield, RefreshCw, FlaskConical, Calendar, Clock, Fingerprint } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Menu,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  LogOut,
+  KeyRound,
+  LayoutDashboard,
+  Users,
+  Pill,
+  FileText,
+  DollarSign,
+  Package,
+  FolderOpen,
+  MessageSquare,
+  Brain,
+  BarChart2,
+  Settings,
+  Shield,
+  RefreshCw,
+  FlaskConical,
+  Calendar,
+  Clock,
+  Fingerprint,
+  Search,
+  Moon,
+  Sun,
+  Check,
+} from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { fetchApi, setAccessToken } from '../lib/api';
 import { canAccessPath, navForUser, primaryAppRole, type NavChild } from '../auth/rbac';
 import { useSubscriptionAccess, isSubscriptionOpenPath, needsClinicSetup } from '../auth/SubscriptionAccess';
+import { useTheme } from '../theme/ThemeProvider';
+import { THEMES } from '../theme/themes';
 import { SubscriptionBanner } from './SubscriptionBanner';
 import { NotificationBell } from './NotificationBell';
+import { CommandPalette } from './CommandPalette';
 import { PRODUCT_NAME } from '../lib/product';
 import { ProductLogo } from './ProductLogo';
 import { SidebarPatientList } from './SidebarPatientList';
@@ -31,6 +62,12 @@ const icons = {
   audit: FileText,
   settings: Settings,
 };
+
+function userInitials(name?: string | null) {
+  const parts = (name || 'U').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 function hrefActive(href: string, pathname: string, search: string) {
   const [path, query] = href.split('?');
@@ -58,7 +95,7 @@ function SidebarChildLinks({
   footer?: ReactNode;
 }) {
   return (
-    <div className="ml-4 mt-1 mb-2 space-y-0.5 border-l border-white/10 pl-2">
+    <div className="ml-4 mt-1 mb-1.5 space-y-0.5 border-l border-white/10 pl-2">
       {items.map((child) => {
         const active = hrefActive(child.href, pathname, search);
         return (
@@ -67,8 +104,10 @@ function SidebarChildLinks({
             to={child.href}
             title={child.name}
             onClick={onNavigate}
-            className={`block px-2.5 py-1.5 rounded-md text-[13px] leading-5 transition-colors ${
-              active ? 'nav-link-active' : 'text-white/70 hover:text-white hover:bg-white/10'
+            className={`relative block px-2.5 py-1.5 rounded-md text-[12.5px] leading-5 transition-colors ${
+              active
+                ? 'nav-link-active font-medium'
+                : 'text-white/65 hover:text-white hover:bg-white/10'
             }`}
           >
             {child.name}
@@ -86,9 +125,15 @@ export function Layout() {
   const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({});
   const [refreshing, setRefreshing] = useState(false);
   const [exitingSupport, setExitingSupport] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
+
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout, refresh } = useAuth();
+  const { theme, setTheme } = useTheme();
+  const { isRestricted, hasFeature } = useSubscriptionAccess();
 
   const exitSupport = async () => {
     setExitingSupport(true);
@@ -109,30 +154,49 @@ export function Layout() {
     }
     logout();
   };
-  const { isRestricted, hasFeature } = useSubscriptionAccess();
 
   const roles = user?.roles || [];
-  const filteredNav = navForUser(roles, user?.staffType, user?.permissions).filter((item) => {
-    if (item.href === '/attendance' || item.href.startsWith('/admin/attendance')) {
-      // When subscription features are unknown (null access), keep nav visible.
-      if (!user?.subscriptionAccess) return true;
-      return hasFeature('STAFF_ATTENDANCE');
+  const filteredNav = useMemo(
+    () =>
+      navForUser(roles, user?.staffType, user?.permissions).filter((item) => {
+        if (item.href === '/attendance' || item.href.startsWith('/admin/attendance')) {
+          if (!user?.subscriptionAccess) return true;
+          return hasFeature('STAFF_ATTENDANCE');
+        }
+        if (item.href === '/inventory') {
+          if (!user?.subscriptionAccess) return true;
+          return hasFeature('INVENTORY');
+        }
+        if (item.href === '/whatsapp/monitor' && user?.whatsappEnabled === false) {
+          return false;
+        }
+        if (item.href === '/ai' && user?.aiEnabled === false) {
+          return false;
+        }
+        return true;
+      }),
+    [roles, user?.staffType, user?.permissions, user?.subscriptionAccess, user?.whatsappEnabled, user?.aiEnabled, hasFeature],
+  );
+
+  // Derive clean topbar breadcrumb from current active route
+  const breadcrumb = useMemo(() => {
+    for (const item of filteredNav) {
+      if (item.children?.length) {
+        const activeChild = item.children.find((c) => hrefActive(c.href, location.pathname, location.search));
+        if (activeChild) {
+          return { parent: item.name, parentHref: item.href, current: activeChild.name };
+        }
+      }
+      if (location.pathname === item.href || location.pathname.startsWith(`${item.href}/`)) {
+        return { parent: null, parentHref: null, current: item.name };
+      }
     }
-    if (item.href === '/inventory') {
-      if (!user?.subscriptionAccess) return true;
-      return hasFeature('INVENTORY');
-    }
-    if (item.href === '/whatsapp/monitor' && user?.whatsappEnabled === false) {
-      return false;
-    }
-    if (item.href === '/ai' && user?.aiEnabled === false) {
-      return false;
-    }
-    return true;
-  });
+    return { parent: null, parentHref: null, current: user?.clinic?.name || PRODUCT_NAME };
+  }, [filteredNav, location.pathname, location.search, user?.clinic?.name]);
 
   useEffect(() => {
     setSidebarOpen(false);
+    setProfileOpen(false);
     setOpenMenus((menus) => {
       const next = { ...menus };
       for (const item of filteredNav) {
@@ -148,6 +212,37 @@ export function Layout() {
     document.title = PRODUCT_NAME;
   }, []);
 
+  // Global ⌘K / Ctrl+K shortcut for Command Palette
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Close profile menu on outside click / Escape
+  useEffect(() => {
+    if (!profileOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setProfileOpen(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setProfileOpen(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    window.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      window.removeEventListener('keydown', onEsc);
+    };
+  }, [profileOpen]);
+
   if (user && !canAccessPath(location.pathname, user.roles, user.staffType, user.permissions)) {
     return <Navigate to="/dashboard" replace />;
   }
@@ -162,37 +257,40 @@ export function Layout() {
   }
 
   const closeMobile = () => setSidebarOpen(false);
+  const roleLabel = primaryAppRole(roles, user?.staffType) || 'USER';
+  const initials = userInitials(user?.name);
 
   return (
     <div className="h-screen overflow-hidden" style={{ background: 'var(--app-bg)', color: 'var(--text)' }}>
       <aside
-        className={`sidebar-panel print:hidden fixed inset-y-0 left-0 z-50 border-r border-white/5 transition-all duration-300 ${
-          collapsed ? 'w-16' : 'w-64'
+        className={`sidebar-panel print:hidden fixed inset-y-0 left-0 z-50 border-r border-white/10 transition-all duration-300 ${
+          collapsed ? 'w-16' : 'w-60'
         } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
         <div className="flex flex-col h-full">
           <div
             className={`flex items-center border-b border-white/10 px-3 ${
-              collapsed ? 'h-auto min-h-16 flex-col justify-center gap-1 py-2' : 'h-16 justify-between gap-2'
+              collapsed ? 'h-auto min-h-14 flex-col justify-center gap-1 py-2' : 'h-14 justify-between gap-2'
             }`}
           >
             {!collapsed ? (
               <div className="flex min-w-0 items-center gap-2">
-                <ProductLogo className="h-9 w-auto max-w-[148px] shrink-0" />
+                <ProductLogo className="h-8 w-auto max-w-[144px] shrink-0" />
               </div>
             ) : (
-              <ProductLogo variant="mark" className="h-9 w-9 rounded-lg shrink-0" />
+              <ProductLogo variant="mark" className="h-8 w-8 rounded-lg shrink-0" />
             )}
             <button
               onClick={() => setCollapsed(!collapsed)}
-              className="p-2 rounded-lg text-white/60 hover:bg-white/10 hover:text-white transition-colors"
+              className="p-1.5 rounded-lg text-white/60 hover:bg-white/10 hover:text-white transition-colors"
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
-              {collapsed ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
+              {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
             </button>
           </div>
 
-          <nav className="sidebar-scroll flex-1 overflow-y-auto py-3 pb-8 px-2 space-y-0.5" role="navigation" aria-label="Main navigation">
+          <nav className="sidebar-scroll flex-1 overflow-y-auto py-2.5 pb-6 px-2 space-y-0.5" role="navigation" aria-label="Main navigation">
             {filteredNav.map((item) => {
               const Icon = icons[item.icon as keyof typeof icons];
               const children = 'children' in item ? item.children : undefined;
@@ -203,10 +301,10 @@ export function Layout() {
                   <div key={item.name}>
                     <button
                       type="button"
-                      className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13.5px] font-medium transition-colors duration-200 ${
+                      className={`relative w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors duration-200 ${
                         sectionActive || branchOpen
                           ? 'nav-link-active'
-                          : 'text-inherit opacity-80 hover:opacity-100 hover:bg-white/10'
+                          : 'text-white/75 hover:text-white hover:bg-white/10'
                       } ${collapsed ? 'justify-center' : ''}`}
                       title={collapsed ? item.name : undefined}
                       aria-expanded={branchOpen}
@@ -219,10 +317,16 @@ export function Layout() {
                         setOpenMenus((menus) => ({ ...menus, [item.name]: !menus[item.name] }));
                       }}
                     >
-                      <Icon className="w-[18px] h-[18px] flex-shrink-0" aria-hidden="true" />
+                      {sectionActive && (
+                        <span
+                          className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full"
+                          style={{ background: 'var(--primary)' }}
+                        />
+                      )}
+                      <Icon className="w-[17px] h-[17px] flex-shrink-0" aria-hidden="true" />
                       {!collapsed && <span className="truncate flex-1 text-left">{item.name}</span>}
                       {!collapsed && (
-                        <ChevronDown className={`w-4 h-4 shrink-0 opacity-70 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${branchOpen ? 'rotate-180' : ''}`} />
+                        <ChevronDown className={`w-3.5 h-3.5 shrink-0 opacity-65 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${branchOpen ? 'rotate-180' : ''}`} />
                       )}
                     </button>
                     <div className={`sidebar-accordion ${branchOpen && !collapsed ? 'is-open' : ''}`}>
@@ -245,47 +349,51 @@ export function Layout() {
                   to={item.href}
                   onClick={closeMobile}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3 py-2 rounded-lg text-[13.5px] font-medium transition-colors ${
+                    `relative flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors ${
                       isActive
                         ? 'nav-link-active'
-                        : 'text-inherit opacity-80 hover:opacity-100 hover:bg-white/10'
+                        : 'text-white/75 hover:text-white hover:bg-white/10'
                     } ${collapsed ? 'justify-center' : ''}`
                   }
                   title={collapsed ? item.name : undefined}
                 >
-                  <Icon className="w-[18px] h-[18px] flex-shrink-0" aria-hidden="true" />
-                  {!collapsed && <span className="truncate">{item.name}</span>}
+                  {({ isActive }) => (
+                    <>
+                      {isActive && (
+                        <span
+                          className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full"
+                          style={{ background: 'var(--primary)' }}
+                        />
+                      )}
+                      <Icon className="w-[17px] h-[17px] flex-shrink-0" aria-hidden="true" />
+                      {!collapsed && <span className="truncate">{item.name}</span>}
+                    </>
+                  )}
                 </NavLink>
               );
             })}
           </nav>
 
-          <div className="p-3 border-t border-white/10">
-            <div className={`flex items-center gap-3 ${collapsed ? 'justify-center' : ''}`}>
-              <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0 text-white">
-                <User className="w-4 h-4" />
+          <div className="p-2.5 border-t border-white/10">
+            <div className={`flex items-center gap-2.5 px-1.5 py-1 rounded-lg ${collapsed ? 'justify-center' : ''}`}>
+              <div
+                className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold text-white"
+                style={{ background: 'var(--primary)' }}
+              >
+                {initials}
               </div>
               {!collapsed && (
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-white truncate">{user?.name || 'User'}</p>
-                  <p className="text-[11px] text-white/50 truncate uppercase tracking-wide">{primaryAppRole(roles, user?.staffType) || '—'}</p>
+                  <p className="text-[13px] font-medium text-white truncate">{user?.name || 'User'}</p>
+                  <p className="text-[10.5px] text-white/50 truncate uppercase tracking-wider">{roleLabel}</p>
                 </div>
-              )}
-              {!collapsed && (
-                <Link
-                  to="/change-password"
-                  className="p-2 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-                  aria-label="Change password"
-                  title="Change password"
-                >
-                  <KeyRound className="w-4 h-4" />
-                </Link>
               )}
               {!collapsed && (
                 <button
                   onClick={logout}
-                  className="p-2 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+                  className="p-1.5 rounded-lg text-white/55 hover:text-white hover:bg-white/10 transition-colors"
                   aria-label="Logout"
+                  title="Sign out"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
@@ -297,7 +405,7 @@ export function Layout() {
 
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px] lg:hidden ui-fade-in"
           onClick={() => setSidebarOpen(false)}
           aria-hidden="true"
         />
@@ -305,12 +413,19 @@ export function Layout() {
 
       <div
         className={`min-w-0 print:pl-0 transition-[padding] duration-300 ease-in-out ${
-          collapsed ? 'lg:pl-16' : 'lg:pl-64'
+          collapsed ? 'lg:pl-16' : 'lg:pl-60'
         }`}
       >
         <SubscriptionBanner />
         {user?.isSystemSupport && (
-          <div className="print:hidden border-b border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm text-amber-950 dark:text-amber-100">
+          <div
+            className="print:hidden border-b px-4 py-2 text-xs sm:text-sm"
+            style={{
+              background: 'var(--warning-soft)',
+              borderColor: 'var(--warning)',
+              color: 'var(--warning-text)',
+            }}
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p>
                 <span className="font-semibold">Support session</span>
@@ -320,77 +435,236 @@ export function Layout() {
                     for <span className="font-semibold">{user.clinic.name}</span>
                   </>
                 ) : null}
-                — full ADMIN access for clinic support. Exit and sign in with platform credentials to
-                return to the console.
+                — full ADMIN access for clinic support.
               </p>
               <button
                 type="button"
                 onClick={exitSupport}
                 disabled={exitingSupport}
-                className="shrink-0 rounded-md bg-amber-600 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-60"
+                className="shrink-0 rounded-md px-3 py-1 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                style={{ background: 'var(--warning)' }}
               >
                 {exitingSupport ? 'Returning…' : 'Exit support'}
               </button>
             </div>
           </div>
         )}
+
         <header className="topbar-panel print:hidden sticky top-0 z-30 border-b">
-          <div className="flex items-center justify-between h-14 px-3 sm:px-5">
-            <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center justify-between gap-3 h-14 px-3 sm:px-5">
+            {/* Left: mobile menu + breadcrumb */}
+            <div className="flex items-center gap-2.5 min-w-0">
               <button
                 onClick={() => setSidebarOpen(true)}
-                className="lg:hidden h-9 w-9 inline-flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"
+                className="lg:hidden h-9 w-9 inline-flex items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-muted)]"
+                style={{ color: 'var(--muted)' }}
                 aria-label="Open sidebar"
               >
                 <Menu className="w-5 h-5" />
               </button>
-              <span className="lg:hidden text-sm font-bold tracking-wide text-slate-800 truncate">SPHEAR</span>
+
+              <div className="flex items-center gap-1.5 text-sm min-w-0">
+                {breadcrumb.parent && (
+                  <>
+                    <Link
+                      to={breadcrumb.parentHref || '/dashboard'}
+                      className="hidden sm:inline truncate hover:underline text-[13px]"
+                      style={{ color: 'var(--muted)' }}
+                    >
+                      {breadcrumb.parent}
+                    </Link>
+                    <ChevronRight className="hidden sm:inline w-3.5 h-3.5 shrink-0 opacity-50" style={{ color: 'var(--muted)' }} />
+                  </>
+                )}
+                <span className="font-semibold text-[13.5px] truncate" style={{ color: 'var(--text)' }}>
+                  {breadcrumb.current}
+                </span>
+              </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            {/* Right: Cmd+K trigger, theme toggle, notifications, refresh, profile menu */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                className="hidden md:inline-flex items-center gap-2 h-8 px-2.5 rounded-lg border text-xs transition-colors hover:border-[var(--primary)]"
+                style={{
+                  background: 'var(--surface-muted)',
+                  borderColor: 'var(--border)',
+                  color: 'var(--muted)',
+                }}
+                aria-label="Open quick search"
+              >
+                <Search className="w-3.5 h-3.5" />
+                <span className="pr-4">Search…</span>
+                <kbd
+                  className="px-1.5 py-0.5 text-[10px] font-mono rounded border leading-none"
+                  style={{
+                    background: 'var(--surface)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--muted)',
+                  }}
+                >
+                  ⌘K
+                </kbd>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                className="md:hidden h-9 w-9 inline-flex items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-muted)]"
+                style={{ color: 'var(--muted)' }}
+                aria-label="Search"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTheme(theme === 'midnight' ? 'clinical-blue' : 'midnight')}
+                className="h-9 w-9 inline-flex items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-muted)]"
+                style={{ color: 'var(--muted)' }}
+                aria-label={theme === 'midnight' ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={theme === 'midnight' ? 'Light mode' : 'Dark mode'}
+              >
+                {theme === 'midnight' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </button>
+
               <NotificationBell />
+
               <button
                 type="button"
                 onClick={() => {
                   setRefreshing(true);
                   window.location.reload();
                 }}
-                className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
+                className="h-9 w-9 inline-flex items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-muted)]"
+                style={{ color: 'var(--muted)' }}
                 aria-label="Refresh page"
                 title="Refresh"
               >
                 <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
               </button>
-              <div className="hidden sm:inline-flex h-9 items-center gap-2 px-2.5 rounded-lg text-sm border" style={{ background: 'var(--surface-muted)', color: 'var(--muted)', borderColor: 'var(--border)' }}>
-                <User className="w-4 h-4 shrink-0" />
-                <span className="truncate max-w-[10rem]">{user?.name || 'User'}</span>
+
+              {/* Profile Menu */}
+              <div ref={profileRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setProfileOpen((v) => !v)}
+                  aria-expanded={profileOpen}
+                  aria-label="Account menu"
+                  className="h-9 inline-flex items-center gap-2 pl-1.5 pr-2 rounded-lg border transition-colors hover:border-[var(--primary)]"
+                  style={{
+                    background: 'var(--surface)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--text)',
+                  }}
+                >
+                  <span
+                    className="h-6 w-6 rounded-full inline-flex items-center justify-center text-[10px] font-bold text-white shrink-0"
+                    style={{ background: 'var(--primary)' }}
+                  >
+                    {initials}
+                  </span>
+                  <span className="hidden sm:inline text-xs font-medium truncate max-w-[8.5rem]">
+                    {user?.name || 'User'}
+                  </span>
+                  <ChevronDown className={`hidden sm:inline w-3.5 h-3.5 opacity-60 transition-transform ${profileOpen ? 'rotate-180' : ''}`} />
+                </button>
+
+                {profileOpen && (
+                  <div
+                    className="absolute right-0 mt-2 w-64 rounded-xl border overflow-hidden z-50 ui-scale-in"
+                    style={{
+                      background: 'var(--surface)',
+                      borderColor: 'var(--border)',
+                      boxShadow: 'var(--shadow-lg)',
+                    }}
+                  >
+                    <div className="px-3.5 py-3 border-b" style={{ borderColor: 'var(--border)', background: 'var(--surface-muted)' }}>
+                      <p className="text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>
+                        {user?.name || 'User'}
+                      </p>
+                      <p className="text-[11px] truncate mt-0.5" style={{ color: 'var(--muted)' }}>
+                        {user?.email || roleLabel}
+                      </p>
+                      <span
+                        className="mt-1.5 inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide"
+                        style={{ background: 'var(--primary-soft)', color: 'var(--primary-text)' }}
+                      >
+                        {roleLabel}
+                      </span>
+                    </div>
+
+                    <div className="p-2.5 border-b" style={{ borderColor: 'var(--border)' }}>
+                      <p className="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--muted)' }}>
+                        Theme
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {THEMES.map((t) => {
+                          const active = theme === t.id;
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => setTheme(t.id)}
+                              className="flex items-center gap-2 px-2 py-1.5 rounded-lg border text-left text-[11px] font-medium transition-colors"
+                              style={{
+                                borderColor: active ? 'var(--primary)' : 'var(--border)',
+                                background: active ? 'var(--primary-soft)' : 'var(--surface)',
+                                color: active ? 'var(--primary-text)' : 'var(--text)',
+                              }}
+                            >
+                              <span
+                                className="h-3 w-3 rounded-full shrink-0 border border-black/10"
+                                style={{ background: t.swatches[1] }}
+                              />
+                              <span className="truncate flex-1">{t.name.split(' ')[0]}</span>
+                              {active && <Check className="w-3 h-3 shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="p-1.5 space-y-0.5">
+                      <Link
+                        to="/change-password"
+                        onClick={() => setProfileOpen(false)}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors hover:bg-[var(--surface-muted)]"
+                        style={{ color: 'var(--text)' }}
+                      >
+                        <KeyRound className="w-3.5 h-3.5" style={{ color: 'var(--muted)' }} />
+                        Change password
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfileOpen(false);
+                          logout();
+                        }}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors hover:bg-[var(--danger-soft)]"
+                        style={{ color: 'var(--danger)' }}
+                      >
+                        <LogOut className="w-3.5 h-3.5" />
+                        Sign out
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
-              <Link
-                to="/change-password"
-                className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
-                aria-label="Change password"
-                title="Change password"
-              >
-                <KeyRound className="w-4 h-4" />
-              </Link>
-              <button
-                onClick={logout}
-                className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
-                aria-label="Logout"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
             </div>
           </div>
         </header>
 
         <main
-          className="p-3 sm:p-4 lg:p-6 pb-14 overflow-y-auto overflow-x-hidden print:p-0 print:h-auto print:overflow-visible"
+          className="p-3 sm:p-4 lg:p-5 pb-12 overflow-y-auto overflow-x-hidden print:p-0 print:h-auto print:overflow-visible"
           style={{ height: 'calc(100dvh - 3.5rem)' }}
         >
           <Outlet />
         </main>
       </div>
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 }

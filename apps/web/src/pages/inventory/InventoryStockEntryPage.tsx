@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle, Package } from 'lucide-react';
 import { inventoryApi } from '../../services/inventory';
 import type { Product, StockTransaction, StockTxnType } from '../../types/inventory';
+import {
+  EmptyState,
+  PageHeader,
+  StatusBadge,
+  TableSkeleton,
+  toast,
+} from '../../components/ui';
 
 const STOCK_TYPES: Exclude<StockTxnType, 'SALE' | 'RETURN'>[] = ['PURCHASE', 'DAMAGE', 'ADJUSTMENT'];
 
@@ -70,6 +77,7 @@ export function InventoryStockEntryPage() {
         unitCost: undefined,
         note: '',
       }));
+      toast.success('Stock movement recorded.');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to record stock');
@@ -77,17 +85,19 @@ export function InventoryStockEntryPage() {
   };
 
   return (
-    <div className="space-y-3">
-      <div>
-        <h1 className="text-xl font-bold">Stock entry</h1>
-        <p className="text-sm text-gray-500">Purchase, damage, or adjustment. Item returns use the Returns page.</p>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title="Stock entry"
+        subtitle="Purchase, damage, or adjustment. Item returns use the Returns page."
+        icon={<Package className="w-6 h-6 text-indigo-600" />}
+        backTo="/inventory"
+      />
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 text-red-700 flex gap-2 text-sm">
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 flex gap-2 text-sm">
           <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />{error}
         </div>
       )}
-      <form onSubmit={onSubmit} className="card p-3 grid grid-cols-2 md:grid-cols-3 gap-2">
+      <form onSubmit={onSubmit} className="card p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
         <select className="input" value={form.productId} onChange={(e) => handleProductChange(e.target.value)} required>
           <option value="">Select product *</option>
           {products.map((p) => <option key={p.id} value={p.id}>{p.sku} — {p.name}</option>)}
@@ -108,30 +118,42 @@ export function InventoryStockEntryPage() {
           <button className="btn-primary" type="submit">Record movement</button>
         </div>
       </form>
-      <div className="card overflow-hidden">
+      <div className="card overflow-x-auto">
         {isLoading ? (
-          <div className="p-10 flex justify-center"><Loader2 className="w-7 h-7 animate-spin text-blue-600" /></div>
+          <div className="p-4">
+            <TableSkeleton rows={6} cols={6} />
+          </div>
+        ) : transactions.length === 0 ? (
+          <EmptyState
+            icon={<Package className="w-5 h-5" />}
+            title="No stock movements yet"
+            description="Record a purchase, damage, or stock adjustment above."
+          />
         ) : (
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 border-b">
+          <table className="w-full text-sm min-w-[640px]">
+            <thead className="bg-[var(--surface-muted)] border-b border-[var(--border)]">
               <tr>
-                <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">When</th>
-                <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Product</th>
-                <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Supplier</th>
-                <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
-                <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase">Qty</th>
-                <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase">Balance</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-[var(--muted)] uppercase">When</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-[var(--muted)] uppercase">Product</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-[var(--muted)] uppercase">Supplier</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-[var(--muted)] uppercase">Type</th>
+                <th className="px-3 py-2 text-right text-xs font-medium text-[var(--muted)] uppercase">Qty</th>
+                <th className="px-3 py-2 text-right text-xs font-medium text-[var(--muted)] uppercase">Balance</th>
               </tr>
             </thead>
-            <tbody className="divide-y">
+            <tbody className="divide-y divide-[var(--border)] tabular-nums">
               {transactions.map((t) => (
-                <tr key={t.id}>
-                  <td className="px-3 py-2 whitespace-nowrap">{new Date(t.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
-                  <td className="px-3 py-2 font-medium text-gray-900">{t.product?.name}</td>
-                  <td className="px-3 py-2 text-gray-600">{t.supplierName || t.supplier?.name || '—'}</td>
-                  <td className="px-3 py-2">{t.type}</td>
-                  <td className="px-3 py-2 text-right">{t.quantity}</td>
-                  <td className="px-3 py-2 text-right">{t.balance}</td>
+                <tr key={t.id} className="hover:bg-[var(--surface-muted)]/60">
+                  <td className="px-3 py-2 whitespace-nowrap text-[var(--muted)]">{new Date(t.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+                  <td className="px-3 py-2 font-medium text-[var(--text)]">{t.product?.name}</td>
+                  <td className="px-3 py-2 text-[var(--muted)]">{t.supplierName || t.supplier?.name || '—'}</td>
+                  <td className="px-3 py-2">
+                    <StatusBadge tone={t.type === 'PURCHASE' ? 'success' : t.type === 'DAMAGE' ? 'danger' : 'info'}>
+                      {t.type}
+                    </StatusBadge>
+                  </td>
+                  <td className="px-3 py-2 text-right text-[var(--text)]">{t.quantity}</td>
+                  <td className="px-3 py-2 text-right font-medium text-[var(--text)]">{t.balance}</td>
                 </tr>
               ))}
             </tbody>

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ChevronLeft, ChevronRight, ExternalLink, Loader2 } from 'lucide-react';
+import { AlertCircle, Calendar, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import { appointmentsApi } from '../../services/appointments';
 import type { TherapySession } from '../../types/therapy';
+import { CardSkeleton, EmptyState, PageHeader, StatusBadge } from '../../components/ui';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -71,16 +72,23 @@ export function AppointmentsCalendarPage() {
   });
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="page-title">Appointments calendar</h1>
-          <p className="page-subtitle">Therapy visits only — select a date to review its sessions</p>
-        </div>
-      </div>
+    <div className="max-w-7xl mx-auto space-y-4 ui-fade-in">
+      <PageHeader
+        icon={<Calendar className="w-4 h-4" />}
+        title="Appointments calendar"
+        subtitle="Therapy visits only — select a date to review its sessions."
+        actions={
+          <Link to={`/appointments/day?date=${selectedDate}`} className="btn-secondary text-xs sm:text-sm">
+            Open day schedule
+          </Link>
+        }
+      />
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 flex items-center gap-2 text-sm">
+        <div
+          className="p-3 rounded-xl border flex items-center gap-2 text-sm"
+          style={{ background: 'var(--danger-soft)', borderColor: 'var(--danger)', color: 'var(--danger-text)' }}
+        >
           <AlertCircle className="w-5 h-5 shrink-0" /> {error}
         </div>
       )}
@@ -88,26 +96,30 @@ export function AppointmentsCalendarPage() {
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem] gap-4 items-start">
         <section className="card p-4">
           <div className="flex items-center justify-between mb-4">
-            <button type="button" className="btn-secondary" onClick={() => setCursor(new Date(year, month - 1, 1))} aria-label="Previous month">
+            <button type="button" className="btn-secondary py-1.5 px-2.5 min-h-0 h-8" onClick={() => setCursor(new Date(year, month - 1, 1))} aria-label="Previous month">
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <h2 className="text-base font-semibold text-gray-900">
+            <h2 className="text-base font-semibold" style={{ color: 'var(--text)' }}>
               {cursor.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
             </h2>
-            <button type="button" className="btn-secondary" onClick={() => setCursor(new Date(year, month + 1, 1))} aria-label="Next month">
+            <button type="button" className="btn-secondary py-1.5 px-2.5 min-h-0 h-8" onClick={() => setCursor(new Date(year, month + 1, 1))} aria-label="Next month">
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
 
           {loading ? (
-            <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>
+            <CardSkeleton rows={7} />
           ) : (
             <div className="grid grid-cols-7 gap-1">
               {WEEKDAYS.map((weekday) => (
-                <div key={weekday} className="text-center text-xs font-semibold text-gray-500 py-2">{weekday}</div>
+                <div key={weekday} className="text-center text-[11px] font-semibold uppercase tracking-wider py-2" style={{ color: 'var(--muted)' }}>
+                  {weekday}
+                </div>
               ))}
               {cells.map((day, index) => {
-                if (day === null) return <div key={`blank-${index}`} className="min-h-[5rem] rounded-md bg-gray-50/50" />;
+                if (day === null) {
+                  return <div key={`blank-${index}`} className="min-h-[4.75rem] rounded-lg" style={{ background: 'var(--surface-muted)', opacity: 0.45 }} />;
+                }
                 const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                 const count = sessionsByDay.get(key)?.length || 0;
                 const isToday = key === todayKey;
@@ -117,16 +129,23 @@ export function AppointmentsCalendarPage() {
                     key={key}
                     type="button"
                     onClick={() => setSelectedDate(key)}
-                    className={`min-h-[5rem] rounded-md border p-2 text-left transition-colors ${
-                      isSelected
-                        ? 'border-blue-500 bg-blue-50'
-                        : isToday
-                          ? 'border-blue-200 bg-blue-50/30'
-                          : 'border-gray-100 hover:border-blue-300 hover:bg-blue-50/40'
-                    }`}
+                    className="min-h-[4.75rem] rounded-lg border p-2 text-left transition-colors"
+                    style={{
+                      background: isSelected ? 'var(--primary-soft)' : 'var(--surface)',
+                      borderColor: isSelected || isToday ? 'var(--primary)' : 'var(--border)',
+                    }}
                   >
-                    <span className={`text-sm font-medium ${isToday || isSelected ? 'text-blue-700' : 'text-gray-900'}`}>{day}</span>
-                    {count > 0 && <p className="mt-2 text-xs text-blue-600 font-medium">{count} visit{count === 1 ? '' : 's'}</p>}
+                    <span
+                      className="tnum text-sm font-semibold"
+                      style={{ color: isToday || isSelected ? 'var(--primary-text)' : 'var(--text)' }}
+                    >
+                      {day}
+                    </span>
+                    {count > 0 && (
+                      <p className="mt-2 tnum text-[11px] font-semibold" style={{ color: 'var(--primary)' }}>
+                        {count} visit{count === 1 ? '' : 's'}
+                      </p>
+                    )}
                   </button>
                 );
               })}
@@ -135,18 +154,22 @@ export function AppointmentsCalendarPage() {
         </section>
 
         <aside className="card p-4 xl:sticky xl:top-20">
-          <div className="flex items-start justify-between gap-3 border-b pb-3 mb-3">
+          <div className="flex items-start justify-between gap-3 border-b pb-3 mb-3" style={{ borderColor: 'var(--border)' }}>
             <div>
-              <p className="font-semibold text-gray-900">{selectedLabel}</p>
-              <p className="text-sm text-gray-500">{selectedSessions.length} therapy visit{selectedSessions.length === 1 ? '' : 's'}</p>
+              <p className="font-semibold text-sm" style={{ color: 'var(--text)' }}>{selectedLabel}</p>
+              <div className="mt-1">
+                <StatusBadge tone={selectedSessions.length > 0 ? 'primary' : 'neutral'} className="tnum">
+                  {selectedSessions.length} therapy visit{selectedSessions.length === 1 ? '' : 's'}
+                </StatusBadge>
+              </div>
             </div>
-            <Link to={`/appointments/day?date=${selectedDate}`} className="btn-secondary text-xs whitespace-nowrap">
-              Open day schedule
+            <Link to={`/appointments/day?date=${selectedDate}`} className="btn-secondary text-xs py-1 px-2.5 min-h-0 h-8 whitespace-nowrap">
+              Day schedule
             </Link>
           </div>
 
           {selectedSessions.length === 0 ? (
-            <p className="text-sm text-gray-500 text-center py-8">No therapy sessions on this day.</p>
+            <EmptyState compact icon={<Calendar className="w-5 h-5" />} title="No therapy sessions" description="Select another date to view scheduled visits." />
           ) : (
             <div className="space-y-2">
               {selectedSessions.map((session) => (

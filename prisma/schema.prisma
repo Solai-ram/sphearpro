@@ -62,6 +62,7 @@ model Clinic {
   sessionGoalData          SessionGoalData[]
   invoices                 Invoice[]
   payments                 Payment[]
+  cashDrawerSessions       CashDrawerSession[]
   products                 Product[]
   productCategories        ProductCategory[]
   suppliers                Supplier[]
@@ -139,6 +140,8 @@ model User {
   attendanceChallenges  AttendanceChallenge[]
   staffLeaveRequests    StaffLeaveRequest[]
   staffProfile          StaffProfile?
+  cashDrawerSessions    CashDrawerSession[] @relation("CashDrawerUser")
+  cashDrawersVerified   CashDrawerSession[] @relation("CashDrawerVerifier")
 
   @@index([clinicId])
   @@index([status])
@@ -1039,6 +1042,55 @@ model Refund {
 
   @@index([invoiceId])
   @@map("refunds")
+}
+
+enum CashDrawerStatus {
+  OPEN
+  SUBMITTED
+  VERIFIED
+  VARIANCE_FLAGGED
+}
+
+model CashDrawerSession {
+  id                   String           @id @default(cuid())
+  clinicId             String
+  userId               String
+  shiftDate            String
+  status               CashDrawerStatus @default(OPEN)
+  openedAt             DateTime         @default(now())
+  openingFloat         Decimal          @default(0) @db.Decimal(10, 2)
+  openingNotes         String?
+  closedAt             DateTime?
+  expectedCash         Decimal?         @db.Decimal(10, 2)
+  systemCashCollected  Decimal?         @db.Decimal(10, 2)
+  systemUpiCollected   Decimal?         @db.Decimal(10, 2)
+  systemCardCollected  Decimal?         @db.Decimal(10, 2)
+  systemOtherCollected Decimal?         @db.Decimal(10, 2)
+  systemRefundTotal    Decimal?         @db.Decimal(10, 2)
+  systemCashRefund     Decimal?         @db.Decimal(10, 2)
+  paymentCount         Int?
+  refundCount          Int?
+  countedCash          Decimal?         @db.Decimal(10, 2)
+  denominationJson     Json?
+  variance             Decimal?         @db.Decimal(10, 2)
+  varianceReason       String?
+  closingNotes         String?
+  handedOverToName     String?
+  submittedAt          DateTime?
+  verifiedById         String?
+  verifiedAt           DateTime?
+  verificationNotes    String?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  clinic     Clinic @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  user       User   @relation("CashDrawerUser", fields: [userId], references: [id], onDelete: Restrict)
+  verifiedBy User?  @relation("CashDrawerVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+
+  @@index([clinicId, shiftDate])
+  @@index([clinicId, userId, status])
+  @@index([clinicId, status])
+  @@map("cash_drawer_sessions")
 }
 
 enum RefundStatus {

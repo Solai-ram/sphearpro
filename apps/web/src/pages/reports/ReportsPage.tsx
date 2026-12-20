@@ -15,6 +15,7 @@ import {
 import { rangeForPeriod, type DateRangeValue } from '../../components/DateRangeFilter';
 import { HospitalReportQueryBar, type ReportDateRange } from '../../components/reports/HospitalReportQueryBar';
 import { reportsApi } from '../../services/dashboard';
+import { PageHeader } from '../../components/ui';
 import { billingApi } from '../../services/billing';
 import { inventoryApi } from '../../services/inventory';
 import { clinicalApi } from '../../services/clinical';
@@ -29,7 +30,7 @@ import { LetterheadMark } from '../../components/LetterheadMark';
 import { PRODUCT_MARK, PRODUCT_NAME } from '../../lib/product';
 import { ageFromDob } from '../../lib/age';
 
-type ReportId = 'clinical' | 'op' | 'therapy' | 'lab' | 'billing' | 'revenue' | 'stock' | 'sales' | 'returns' | 'ai';
+type ReportId = 'clinical' | 'op' | 'therapy' | 'lab' | 'billing' | 'revenue' | 'user-collection' | 'stock' | 'sales' | 'returns' | 'ai';
 
 const REPORTS: {
   id: ReportId;
@@ -45,6 +46,7 @@ const REPORTS: {
   { id: 'lab', name: 'Audio', hint: 'Tests billed and procedure catalogue', ranged: false, path: '/reports/lab' },
   { id: 'billing', name: 'Billing', hint: 'Invoices issued, billed vs collected', ranged: true, path: '/reports/billing' },
   { id: 'revenue', name: 'Revenue', hint: 'Collections by payment mode and source', ranged: true, csv: 'financial', path: '/reports/revenue' },
+  { id: 'user-collection', name: 'User-wise collection', hint: 'Cashier collections, shift handovers & cash variance', ranged: true, path: '/reports/user-collection' },
   { id: 'stock', name: 'Stock', hint: 'On-hand quantity, value and low stock', ranged: false, csv: 'inventory', path: '/reports/stock' },
   { id: 'sales', name: 'Sales', hint: 'Product sales by item and day', ranged: true, path: '/reports/sales' },
   { id: 'returns', name: 'Item returns', hint: 'Return requests by status and product', ranged: true, path: '/reports/returns' },
@@ -83,6 +85,7 @@ export function ReportsPage() {
   if (type === 'op') return <Navigate to="/reports/op" replace />;
   if (type === 'billing') return <Navigate to="/reports/billing" replace />;
   if (type === 'revenue') return <Navigate to="/reports/revenue" replace />;
+  if (type === 'user-collection') return <Navigate to="/reports/user-collection" replace />;
   if (type === 'stock') return <Navigate to="/reports/stock" replace />;
   if (type === 'sales') return <Navigate to="/reports/sales" replace />;
   if (type === 'returns') return <Navigate to="/reports/returns" replace />;
@@ -91,26 +94,50 @@ export function ReportsPage() {
   return <ReportViewer id={type as ReportId} />;
 }
 
+const REPORT_GROUPS: { title: string; ids: ReportId[] }[] = [
+  { title: 'Clinical & Front Desk', ids: ['clinical', 'op', 'therapy', 'lab'] },
+  { title: 'Financial & Cash Drawer', ids: ['billing', 'revenue', 'user-collection'] },
+  { title: 'Inventory & AI', ids: ['stock', 'sales', 'returns', 'ai'] },
+];
+
 function ReportsIndex() {
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="page-title">Hospital Reports</h1>
-        <p className="page-subtitle">Real-time reports register and builder with custom query filters, print, and CSV exports.</p>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-        {REPORTS.map((report) => (
-          <Link key={report.id} to={report.path} className="card p-4 hover:border-blue-400 hover:shadow-md transition-all">
-            <div className="flex items-start gap-3">
-              <div className="h-10 w-10 rounded-lg bg-[#2980b9]/10 text-[#2980b9] flex items-center justify-center shrink-0">
-                <BarChart2 className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="font-bold text-gray-900">{report.name} report</p>
-                <p className="text-xs text-gray-500 mt-1">{report.hint}</p>
-              </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Hospital Reports"
+        subtitle="Real-time reports register and builder with custom query filters, print, and CSV exports."
+        icon={<BarChart2 className="w-6 h-6 text-indigo-600" />}
+      />
+      <div className="space-y-6">
+        {REPORT_GROUPS.map((group) => (
+          <section key={group.title} className="space-y-2.5">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+              {group.title}
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+              {group.ids.map((id) => {
+                const report = REPORTS.find((r) => r.id === id);
+                if (!report) return null;
+                return (
+                  <Link
+                    key={report.id}
+                    to={report.path}
+                    className="card p-4 hover:border-[var(--primary)] hover:shadow-md transition-all"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="h-10 w-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                        <BarChart2 className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-[var(--text)]">{report.name} report</p>
+                        <p className="text-xs text-[var(--muted)] mt-1">{report.hint}</p>
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
-          </Link>
+          </section>
         ))}
       </div>
     </div>
@@ -268,47 +295,47 @@ function ReportViewer({ id }: { id: ReportId }) {
         </div>
       </header>
 
-      {/* 1. Header Banner */}
-      <div className="print:hidden flex items-center justify-between px-4 py-2.5 bg-[#2980b9] text-white rounded-lg shadow-sm">
-        <div className="flex items-center gap-2">
-          {headerMeta.icon}
-          <span className="font-bold text-sm tracking-wide uppercase">{headerMeta.title}</span>
-          <span className="hidden sm:inline-block px-2 py-0.5 text-[10px] bg-blue-700/60 text-cyan-100 rounded-full font-medium">
-            Real-time Report Builder
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={() => setFilterCollapsed((p) => !p)}
-          className="p-1 rounded hover:bg-white/10 text-white transition-colors cursor-pointer"
-          title={filterCollapsed ? 'Expand Filter Panel' : 'Collapse Filter Panel'}
-        >
-          {filterCollapsed ? <ChevronDown className="w-5 h-5" /> : <ChevronUp className="w-5 h-5" />}
-        </button>
-      </div>
+      {/* 1. Header */}
+      <PageHeader
+        title={`${meta.name} report`}
+        subtitle={meta.hint}
+        icon={headerMeta.icon}
+        backTo="/reports"
+        className="print:hidden"
+        actions={
+          <button
+            type="button"
+            onClick={() => setFilterCollapsed((p) => !p)}
+            className="btn-secondary text-xs"
+          >
+            {filterCollapsed ? <ChevronDown className="w-4 h-4 mr-1" /> : <ChevronUp className="w-4 h-4 mr-1" />}
+            {filterCollapsed ? 'Show Filters' : 'Hide Filters'}
+          </button>
+        }
+      />
 
       {/* 2. Filter Panel (Collapsible) */}
       {!filterCollapsed && (
-        <div className="card p-4 space-y-3 bg-white border border-gray-200 rounded-lg shadow-2xs">
+        <div className="card p-4 space-y-3 print:hidden">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-3">
             {id === 'clinical' && (
               <>
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">Search Patient / Reg No / Diagnosis</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1">Search Patient / Reg No / Diagnosis</label>
                   <input
                     type="text"
                     placeholder="Search keywords..."
                     value={filterQuery}
                     onChange={(e) => setFilterQuery(e.target.value)}
-                    className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden transition-colors"
+                    className="input text-xs py-1.5"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">Doctor / Provider</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1">Doctor / Provider</label>
                   <select
                     value={doctorFilter}
                     onChange={(e) => setDoctorFilter(e.target.value)}
-                    className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden text-gray-700 transition-colors"
+                    className="input text-xs py-1.5"
                   >
                     <option value="">All Doctors / Providers</option>
                     {doctors.map((d) => (
@@ -319,11 +346,11 @@ function ReportViewer({ id }: { id: ReportId }) {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">Department</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1">Department</label>
                   <select
                     value={deptFilter}
                     onChange={(e) => setDeptFilter(e.target.value)}
-                    className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden text-gray-700 transition-colors"
+                    className="input text-xs py-1.5"
                   >
                     <option value="">All Departments</option>
                     <option value="ENT">OTORHINOLARYNGOLOGY (ENT)</option>
@@ -338,21 +365,21 @@ function ReportViewer({ id }: { id: ReportId }) {
             {id === 'therapy' && (
               <>
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">Search Case / Patient</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1">Search Case / Patient</label>
                   <input
                     type="text"
                     placeholder="Search patient or title..."
                     value={filterQuery}
                     onChange={(e) => setFilterQuery(e.target.value)}
-                    className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden transition-colors"
+                    className="input text-xs py-1.5"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">Case Status</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1">Case Status</label>
                   <select
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden text-gray-700 transition-colors"
+                    className="input text-xs py-1.5"
                   >
                     <option value="ALL">All Statuses</option>
                     <option value="ACTIVE">ACTIVE</option>
@@ -366,21 +393,21 @@ function ReportViewer({ id }: { id: ReportId }) {
             {id === 'lab' && (
               <>
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">Search Procedure / Test Code</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1">Search Procedure / Test Code</label>
                   <input
                     type="text"
                     placeholder="Code or procedure name..."
                     value={filterQuery}
                     onChange={(e) => setFilterQuery(e.target.value)}
-                    className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden transition-colors"
+                    className="input text-xs py-1.5"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">Department</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1">Department</label>
                   <select
                     value={deptFilter}
                     onChange={(e) => setDeptFilter(e.target.value)}
-                    className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden text-gray-700 transition-colors"
+                    className="input text-xs py-1.5"
                   >
                     <option value="">All Departments</option>
                     <option value="AUDIOLOGY">AUDIOLOGY</option>
@@ -394,11 +421,11 @@ function ReportViewer({ id }: { id: ReportId }) {
             {id === 'ai' && (
               <>
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">AI Provider</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1">AI Provider</label>
                   <select
                     value={providerFilter}
                     onChange={(e) => setProviderFilter(e.target.value)}
-                    className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden text-gray-700 transition-colors"
+                    className="input text-xs py-1.5"
                   >
                     <option value="ALL">All Providers</option>
                     <option value="openai">OpenAI</option>
@@ -408,13 +435,13 @@ function ReportViewer({ id }: { id: ReportId }) {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">Request Type</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1">Request Type</label>
                   <input
                     type="text"
                     placeholder="e.g. summary, prescription..."
                     value={filterQuery}
                     onChange={(e) => setFilterQuery(e.target.value)}
-                    className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden transition-colors"
+                    className="input text-xs py-1.5"
                   />
                 </div>
               </>
@@ -457,7 +484,7 @@ function ReportViewer({ id }: { id: ReportId }) {
 
       {isLoading ? (
         <div className="card p-12 text-center text-gray-500 flex flex-col items-center justify-center">
-          <Loader2 className="w-7 h-7 animate-spin text-[#2980b9] mb-2" />
+          <Loader2 className="w-7 h-7 animate-spin text-[var(--primary)] mb-2" />
           <span className="text-xs font-medium">Generating {meta.name} report...</span>
         </div>
       ) : (
@@ -735,7 +762,7 @@ function HospitalClinicalBody({
                   key={i + 1}
                   type="button"
                   onClick={() => setCurrentPage(i + 1)}
-                  className={`px-2.5 py-1 rounded border text-xs cursor-pointer ${currentPage === i + 1 ? 'bg-[#2980b9] text-white border-[#2980b9] font-bold' : 'border-gray-300 bg-white hover:bg-gray-100'}`}
+                  className={`px-2.5 py-1 rounded border text-xs cursor-pointer ${currentPage === i + 1 ? 'bg-[var(--primary)] text-white border-[var(--primary)] font-semibold' : 'border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)]'}`}
                 >
                   {i + 1}
                 </button>
@@ -940,7 +967,7 @@ function HospitalTherapyBody({
                   key={i + 1}
                   type="button"
                   onClick={() => setCurrentPage(i + 1)}
-                  className={`px-2.5 py-1 rounded border text-xs cursor-pointer ${currentPage === i + 1 ? 'bg-[#2980b9] text-white border-[#2980b9] font-bold' : 'border-gray-300 bg-white hover:bg-gray-100'}`}
+                  className={`px-2.5 py-1 rounded border text-xs cursor-pointer ${currentPage === i + 1 ? 'bg-[var(--primary)] text-white border-[var(--primary)] font-semibold' : 'border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)]'}`}
                 >
                   {i + 1}
                 </button>
@@ -1138,7 +1165,7 @@ function HospitalAudioBody({
                   key={i + 1}
                   type="button"
                   onClick={() => setCurrentPage(i + 1)}
-                  className={`px-2.5 py-1 rounded border text-xs cursor-pointer ${currentPage === i + 1 ? 'bg-[#2980b9] text-white border-[#2980b9] font-bold' : 'border-gray-300 bg-white hover:bg-gray-100'}`}
+                  className={`px-2.5 py-1 rounded border text-xs cursor-pointer ${currentPage === i + 1 ? 'bg-[var(--primary)] text-white border-[var(--primary)] font-semibold' : 'border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)]'}`}
                 >
                   {i + 1}
                 </button>
@@ -1302,7 +1329,7 @@ function HospitalAiBody({
                   key={i + 1}
                   type="button"
                   onClick={() => setCurrentPage(i + 1)}
-                  className={`px-2.5 py-1 rounded border text-xs cursor-pointer ${currentPage === i + 1 ? 'bg-[#2980b9] text-white border-[#2980b9] font-bold' : 'border-gray-300 bg-white hover:bg-gray-100'}`}
+                  className={`px-2.5 py-1 rounded border text-xs cursor-pointer ${currentPage === i + 1 ? 'bg-[var(--primary)] text-white border-[var(--primary)] font-semibold' : 'border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)]'}`}
                 >
                   {i + 1}
                 </button>

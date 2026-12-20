@@ -16,8 +16,13 @@ export function ageFromDob(dob?: string | Date | null): number | null {
 
 export function formatAddress(address?: Record<string, string | undefined> | null): string {
   if (!address) return '';
-  if (address.line?.trim()) return address.line.trim();
-  return [address.street, address.city, address.state, address.pincode, address.country]
-    .filter(Boolean)
-    .join(', ');
+  const parts = [
+    address.line?.trim() || address.street?.trim(),
+    address.city?.trim(),
+    address.district?.trim(),
+    address.state?.trim(),
+    address.pincode?.trim(),
+    address.country?.trim(),
+  ].filter(Boolean);
+  return parts.join(', ');
 }

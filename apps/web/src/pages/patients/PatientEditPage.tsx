@@ -3,8 +3,11 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Loader2, ArrowLeft, AlertCircle, CheckCircle } from 'lucide-react';
+import { Loader2, ArrowLeft, AlertCircle, CheckCircle, User, MapPin, Phone } from 'lucide-react';
 import { patientsApi } from '../../services/patients';
+import { CityAutocomplete } from '../../components/CityAutocomplete';
+import { findCityInfo, type CityLocationInfo } from '../../lib/indianCities';
+import { CardSkeleton, PageHeader, toast } from '../../components/ui';
 
 const patientSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -15,7 +18,9 @@ const patientSchema = z.object({
   email: z.string().email('Invalid email').optional().or(z.literal('')),
   address: z.object({
     street: z.string().optional(),
+    line: z.string().optional(),
     city: z.string().optional(),
+    district: z.string().optional(),
     state: z.string().optional(),
     pincode: z.string().optional(),
     country: z.string().optional(),
@@ -40,6 +45,8 @@ export function PatientEditPage() {
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<PatientForm>({
     resolver: zodResolver(patientSchema),
@@ -67,10 +74,25 @@ export function PatientEditPage() {
       }
     };
 
-    if (id) {
-      fetchPatient();
-    }
+    if (id) fetchPatient();
   }, [id, reset]);
+
+  const handleCityTextChange = (val: string) => {
+    setValue('address.city', val);
+    const localMatch = findCityInfo(val);
+    if (localMatch) {
+      setValue('address.district', localMatch.district);
+      setValue('address.state', localMatch.state);
+      setValue('address.pincode', localMatch.pincode);
+    }
+  };
+
+  const handleLocationSelect = (loc: CityLocationInfo) => {
+    setValue('address.city', loc.city);
+    if (loc.district) setValue('address.district', loc.district);
+    if (loc.state) setValue('address.state', loc.state);
+    if (loc.pincode) setValue('address.pincode', loc.pincode);
+  };
 
   const onSubmit = async (data: PatientForm) => {
     if (!id) return;
@@ -90,9 +112,12 @@ export function PatientEditPage() {
       };
 
       await patientsApi.update(id, payload);
+      toast.success('Patient updated', data.name);
       navigate(`/patients/${id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update patient');
+      const msg = err instanceof Error ? err.message : 'Failed to update patient';
+      setError(msg);
+      toast.error('Update failed', msg);
     } finally {
       setIsLoading(false);
     }
@@ -100,129 +125,150 @@ export function PatientEditPage() {
 
   if (initialLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+      <div className="max-w-5xl mx-auto space-y-4">
+        <div className="ui-skeleton h-10 w-56 rounded-lg" />
+        <CardSkeleton rows={8} />
       </div>
     );
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-3">
-      <div className="flex items-center gap-4">
-        <button onClick={() => navigate(-1)} className="p-2 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600">
-          <ArrowLeft className="w-5 h-5" />
-        </button>
-        <div>
-          <h1 className="text-xl font-bold text-gray-900">Edit Patient</h1>
-        </div>
-      </div>
+    <div className="max-w-5xl mx-auto space-y-4 ui-fade-in">
+      <PageHeader
+        onBack={() => navigate(-1)}
+        icon={<User className="w-4 h-4" />}
+        title="Edit Patient"
+        subtitle="Update demographic, address, and emergency contact details."
+      />
 
       {error && (
-        <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 flex items-center gap-2">
-          <AlertCircle className="w-5 h-5 flex-shrink-0" />
+        <div
+          className="p-3 rounded-xl border text-sm flex items-center gap-2"
+          style={{ background: 'var(--danger-soft)', borderColor: 'var(--danger)', color: 'var(--danger-text)' }}
+        >
+          <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="card p-4 space-y-3">
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2">
-          <div>
-            <label htmlFor="name" className="label">Full Name *</label>
-            <input {...register('name')} id="name" type="text" className="input" />
-            {errors.name && <p className="mt-1 text-sm text-red-600">{errors.name.message}</p>}
-          </div>
-          <div>
-            <label htmlFor="dateOfBirth" className="label">Date of Birth</label>
-            <input
-              {...register('dateOfBirth')}
-              id="dateOfBirth"
-              type="date"
-              className="input"
-              max={new Date().toISOString().split('T')[0]}
-            />
-          </div>
-          <div>
-            <label htmlFor="gender" className="label">Gender</label>
-            <select {...register('gender')} id="gender" className="input">
-              <option value="MALE">Male</option>
-              <option value="FEMALE">Female</option>
-              <option value="OTHER">Other</option>
-              <option value="UNKNOWN">Unknown</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="phone" className="label">Phone Number</label>
-            <input {...register('phone')} id="phone" type="tel" className="input" />
-          </div>
-          <div>
-            <label htmlFor="alternatePhone" className="label">Alternate Phone</label>
-            <input {...register('alternatePhone')} id="alternatePhone" type="tel" className="input" />
-          </div>
-          <div>
-            <label htmlFor="email" className="label">Email</label>
-            <input {...register('email')} id="email" type="email" className="input" />
-            {errors.email && <p className="mt-1 text-sm text-red-600">{errors.email.message}</p>}
-          </div>
-        </div>
-
-        <div>
-          <h3 className="text-sm font-semibold text-gray-900 mb-2">Address</h3>
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-2">
+      <form onSubmit={handleSubmit(onSubmit)} className="card p-5 space-y-5">
+        <section className="space-y-3">
+          <h2 className="text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5" style={{ color: 'var(--muted)' }}>
+            <User className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} /> Personal Details
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div>
-              <label htmlFor="street" className="label">Street</label>
+              <label htmlFor="name" className="label">Full Name *</label>
+              <input {...register('name')} id="name" type="text" className="input" />
+              {errors.name && <p className="mt-1 text-xs" style={{ color: 'var(--danger)' }}>{errors.name.message}</p>}
+            </div>
+            <div>
+              <label htmlFor="dateOfBirth" className="label">Date of Birth</label>
+              <input
+                {...register('dateOfBirth')}
+                id="dateOfBirth"
+                type="date"
+                className="input tnum"
+                max={new Date().toISOString().split('T')[0]}
+              />
+            </div>
+            <div>
+              <label htmlFor="gender" className="label">Gender</label>
+              <select {...register('gender')} id="gender" className="input">
+                <option value="MALE">Male</option>
+                <option value="FEMALE">Female</option>
+                <option value="OTHER">Other</option>
+                <option value="UNKNOWN">Unknown</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="phone" className="label">Phone Number</label>
+              <input {...register('phone')} id="phone" type="tel" className="input tnum" />
+            </div>
+            <div>
+              <label htmlFor="alternatePhone" className="label">Alternate Phone</label>
+              <input {...register('alternatePhone')} id="alternatePhone" type="tel" className="input tnum" />
+            </div>
+            <div>
+              <label htmlFor="email" className="label">Email</label>
+              <input {...register('email')} id="email" type="email" className="input" />
+              {errors.email && <p className="mt-1 text-xs" style={{ color: 'var(--danger)' }}>{errors.email.message}</p>}
+            </div>
+          </div>
+        </section>
+
+        <section className="space-y-3 pt-4 border-t" style={{ borderColor: 'var(--border)' }}>
+          <h2 className="text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5" style={{ color: 'var(--muted)' }}>
+            <MapPin className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} /> Address
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div>
+              <label htmlFor="street" className="label">Street / Area</label>
               <input {...register('address.street')} id="street" type="text" className="input" />
             </div>
             <div>
               <label htmlFor="city" className="label">City</label>
-              <input {...register('address.city')} id="city" type="text" className="input" />
+              <CityAutocomplete
+                id="city"
+                value={watch('address.city') || ''}
+                onChange={handleCityTextChange}
+                onSelectLocation={handleLocationSelect}
+                placeholder="Search any Indian city / town..."
+              />
+            </div>
+            <div>
+              <label htmlFor="district" className="label">District</label>
+              <input {...register('address.district')} id="district" type="text" className="input" placeholder="Auto-filled from city" />
             </div>
             <div>
               <label htmlFor="state" className="label">State</label>
-              <input {...register('address.state')} id="state" type="text" className="input" />
+              <input {...register('address.state')} id="state" type="text" className="input" placeholder="Auto-filled from city" />
             </div>
             <div>
               <label htmlFor="pincode" className="label">Pincode</label>
-              <input {...register('address.pincode')} id="pincode" type="text" className="input" />
+              <input {...register('address.pincode')} id="pincode" type="text" className="input tnum" placeholder="Auto-filled" />
             </div>
             <div>
               <label htmlFor="country" className="label">Country</label>
-              <input {...register('address.country')} id="country" type="text" className="input" />
+              <input {...register('address.country')} id="country" type="text" className="input" placeholder="India" />
             </div>
           </div>
-        </div>
+        </section>
 
-        <div>
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Emergency Contact</h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <section className="space-y-3 pt-4 border-t" style={{ borderColor: 'var(--border)' }}>
+          <h2 className="text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5" style={{ color: 'var(--muted)' }}>
+            <Phone className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} /> Emergency Contact
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
               <label htmlFor="emergencyName" className="label">Name</label>
               <input {...register('emergencyContact.name')} id="emergencyName" type="text" className="input" />
             </div>
             <div>
               <label htmlFor="emergencyPhone" className="label">Phone</label>
-              <input {...register('emergencyContact.phone')} id="emergencyPhone" type="tel" className="input" />
+              <input {...register('emergencyContact.phone')} id="emergencyPhone" type="tel" className="input tnum" />
             </div>
             <div>
               <label htmlFor="emergencyRelationship" className="label">Relationship</label>
               <input {...register('emergencyContact.relationship')} id="emergencyRelationship" type="text" className="input" />
             </div>
           </div>
-        </div>
+        </section>
 
-        <div className="flex justify-end gap-4 pt-4 border-t border-gray-200">
-          <button type="button" onClick={() => navigate(-1)} className="btn-secondary">
-            <ArrowLeft className="w-4 h-4 mr-2" />
+        <div className="flex justify-end gap-2.5 pt-4 border-t" style={{ borderColor: 'var(--border)' }}>
+          <button type="button" onClick={() => navigate(-1)} className="btn-secondary text-sm">
+            <ArrowLeft className="w-4 h-4 mr-1.5" />
             Cancel
           </button>
-          <button type="submit" className="btn-primary" disabled={isLoading}>
+          <button type="submit" className="btn-primary text-sm" disabled={isLoading}>
             {isLoading ? (
               <span className="flex items-center gap-2">
-                <Loader2 className="w-5 h-5 animate-spin" />
-                Saving...
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Saving…
               </span>
             ) : (
               <>
-                <CheckCircle className="w-4 h-4 mr-2" />
+                <CheckCircle className="w-4 h-4 mr-1.5" />
                 Save Changes
               </>
             )}

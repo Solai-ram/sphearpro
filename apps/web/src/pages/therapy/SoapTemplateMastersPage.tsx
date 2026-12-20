@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   AlertCircle,
-  ArrowLeft,
-  CheckCircle,
   Copy,
   Edit2,
   FileText,
@@ -19,6 +16,13 @@ import type {
   SoapTemplateMaster,
   SoapTemplateSchemaConfig,
 } from '../../types/soap';
+import {
+  CardSkeleton,
+  EmptyState,
+  PageHeader,
+  StatusBadge,
+  toast,
+} from '../../components/ui';
 
 const DISCIPLINES: Array<{ value: SoapDiscipline; label: string }> = [
   { value: 'SPEECH_LANGUAGE', label: 'Speech-Language Therapy' },
@@ -46,7 +50,6 @@ export function SoapTemplateMastersPage() {
   const [therapyTypes, setTherapyTypes] = useState<TherapyType[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
 
   const [editing, setEditing] = useState<SoapTemplateMaster | null>(null);
   const [creating, setCreating] = useState(false);
@@ -85,8 +88,7 @@ export function SoapTemplateMastersPage() {
   }, []);
 
   const flash = (msg: string) => {
-    setSuccess(msg);
-    setTimeout(() => setSuccess(null), 3500);
+    toast.success(msg);
   };
 
   const openCreate = () => {
@@ -209,33 +211,22 @@ export function SoapTemplateMastersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link to="/therapy/packages" className="btn-ghost">
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">SOAP Template Masters</h1>
-            <p className="text-sm text-gray-500">
-              Manage default and editable SOAP templates per discipline & therapy type. New therapies automatically get a default template.
-            </p>
-          </div>
-        </div>
-        <button className="btn-primary" onClick={openCreate}>
-          <Plus className="w-4 h-4 mr-2" /> New Template
-        </button>
-      </div>
+      <PageHeader
+        title="SOAP Template Masters"
+        subtitle="Manage default and editable SOAP templates per discipline & therapy type. New therapies automatically get a default template."
+        icon={<FileText className="w-6 h-6 text-indigo-600" />}
+        backTo="/therapy/packages"
+        actions={
+          <button type="button" className="btn-primary" onClick={openCreate}>
+            <Plus className="w-4 h-4 mr-2" /> New Template
+          </button>
+        }
+      />
 
       {error && (
-        <div className="p-4 rounded-lg bg-red-50 text-red-700 flex items-center gap-2 text-sm">
+        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 flex items-center gap-2 text-sm">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
-        </div>
-      )}
-      {success && (
-        <div className="p-3 rounded-lg bg-emerald-50 text-emerald-800 flex items-center gap-2 text-sm">
-          <CheckCircle className="w-4 h-4 shrink-0" />
-          <span>{success}</span>
         </div>
       )}
 
@@ -390,7 +381,21 @@ export function SoapTemplateMastersPage() {
       )}
 
       {loading ? (
-        <div className="card p-8 text-center text-sm text-gray-500">Loading SOAP templates...</div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <CardSkeleton rows={4} />
+          <CardSkeleton rows={4} />
+        </div>
+      ) : templates.length === 0 ? (
+        <EmptyState
+          icon={<FileText className="w-5 h-5" />}
+          title="No SOAP templates yet"
+          description="Create your first SOAP template master to standardize therapy documentation."
+          action={
+            <button type="button" className="btn-primary" onClick={openCreate}>
+              <Plus className="w-4 h-4 mr-1.5" /> New Template
+            </button>
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {templates.map((tpl) => (
@@ -400,39 +405,39 @@ export function SoapTemplateMastersPage() {
                   <div className="flex items-center gap-2">
                     <FileText className="w-5 h-5 text-indigo-600 shrink-0" />
                     <div>
-                      <h3 className="font-semibold text-gray-900">{tpl.name}</h3>
-                      <p className="text-xs text-gray-500">
+                      <h3 className="font-semibold text-[var(--text)]">{tpl.name}</h3>
+                      <p className="text-xs text-[var(--muted)]">
                         {tpl.discipline} {tpl.therapyType ? `• ${tpl.therapyType.name}` : ''} • v{tpl.version}
                       </p>
                     </div>
                   </div>
                   {tpl.isDefault && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
-                      <Star className="w-3 h-3 fill-amber-600" /> Default
-                    </span>
+                    <StatusBadge tone="warning">
+                      <Star className="w-3 h-3 fill-amber-600 mr-1 inline" /> Default
+                    </StatusBadge>
                   )}
                 </div>
 
-                {tpl.description && <p className="text-xs text-gray-600">{tpl.description}</p>}
+                {tpl.description && <p className="text-xs text-[var(--muted)]">{tpl.description}</p>}
 
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {(tpl.schemaConfig?.objectiveDomains || []).slice(0, 6).map((d) => (
                     <span
                       key={d}
-                      className="px-2 py-0.5 rounded bg-gray-100 text-gray-700 text-xs"
+                      className="px-2 py-0.5 rounded bg-[var(--surface-muted)] text-[var(--text)] text-xs"
                     >
                       {d}
                     </span>
                   ))}
                   {(tpl.schemaConfig?.objectiveDomains?.length || 0) > 6 && (
-                    <span className="px-2 py-0.5 rounded bg-gray-100 text-gray-500 text-xs">
+                    <span className="px-2 py-0.5 rounded bg-[var(--surface-muted)] text-[var(--muted)] text-xs">
                       +{(tpl.schemaConfig?.objectiveDomains?.length || 0) - 6} more
                     </span>
                   )}
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border)]">
                 {!tpl.isDefault && (
                   <button
                     type="button"

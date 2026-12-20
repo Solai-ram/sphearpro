@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, Check, Loader2, X } from 'lucide-react';
+import { AlertCircle, Check, Loader2, RotateCcw, X } from 'lucide-react';
 import { inventoryApi } from '../../services/inventory';
 import { useAuth } from '../../auth/AuthContext';
 import type { Product, StockReturnRequest } from '../../types/inventory';
-
-const STATUS_CLASS: Record<string, string> = {
-  PENDING: 'bg-amber-100 text-amber-900',
-  APPROVED: 'bg-emerald-100 text-emerald-900',
-  REJECTED: 'bg-red-100 text-red-800',
-};
+import {
+  EmptyState,
+  Modal,
+  PageHeader,
+  StatusBadge,
+  TableSkeleton,
+  Tabs,
+  inferStatusTone,
+  toast,
+} from '../../components/ui';
 
 export function InventoryReturnRequestsPage() {
   const { hasRole } = useAuth();
@@ -20,6 +24,8 @@ export function InventoryReturnRequestsPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({ productId: '', quantity: '' as any, reason: '' });
+  const [rejectTargetId, setRejectTargetId] = useState<string | null>(null);
+  const [rejectNote, setRejectNote] = useState('');
 
   const load = async () => {
     setLoading(true);
@@ -54,20 +60,19 @@ export function InventoryReturnRequestsPage() {
         reason: form.reason || undefined,
       });
       setForm({ productId: '', quantity: 1, reason: '' });
+      toast.success('Return request submitted.');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to submit return request');
     }
   };
 
-  const review = async (id: string, approved: boolean) => {
-    const reviewNote = approved
-      ? undefined
-      : window.prompt('Rejection reason (optional)') || undefined;
+  const review = async (id: string, approved: boolean, reviewNote?: string) => {
     setBusyId(id);
     setError(null);
     try {
       await inventoryApi.reviewReturnRequest(id, { approved, reviewNote });
+      toast.success(approved ? 'Return request approved.' : 'Return request rejected.');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Review failed');
@@ -77,16 +82,16 @@ export function InventoryReturnRequestsPage() {
   };
 
   return (
-    <div className="space-y-3">
-      <div>
-        <h1 className="text-xl font-bold">Item returns</h1>
-        <p className="text-sm text-gray-500">
-          Submit a return request — an admin must approve before stock is updated.
-        </p>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title="Item returns"
+        subtitle="Submit a return request — an admin must approve before stock is updated."
+        icon={<RotateCcw className="w-6 h-6 text-indigo-600" />}
+        backTo="/inventory"
+      />
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 text-red-700 flex gap-2 text-sm">
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 flex gap-2 text-sm">
           <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
           {error}
         </div>
@@ -128,43 +133,87 @@ export function InventoryReturnRequestsPage() {
         </div>
       </form>
 
-      <div className="flex flex-wrap gap-2">
-        {(['ALL', 'PENDING', 'APPROVED', 'REJECTED'] as const).map((s) => (
-          <button
-            key={s}
-            type="button"
-            className={`rounded-md px-3 py-1 text-sm ${statusFilter === s ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}
-            onClick={() => setStatusFilter(s)}
-          >
-            {s === 'ALL' ? 'All' : s.charAt(0) + s.slice(1).toLowerCase()}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        variant="pill"
+        items={[
+          { id: 'ALL', label: 'All' },
+          { id: 'PENDING', label: 'Pending' },
+          { id: 'APPROVED', label: 'Approved' },
+          { id: 'REJECTED', label: 'Rejected' },
+        ]}
+        value={statusFilter}
+        onChange={(v) => setStatusFilter(v as typeof statusFilter)}
+      />
 
-      <div className="card overflow-hidden">
-        {loading ? (
-          <div className="p-10 flex justify-center">
-            <Loader2 className="w-7 h-7 animate-spin text-blue-600" />
+      <Modal
+        open={Boolean(rejectTargetId)}
+        onClose={() => setRejectTargetId(null)}
+        title="Reject return request"
+        size="sm"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!rejectTargetId) return;
+            const id = rejectTargetId;
+            const note = rejectNote.trim() || undefined;
+            setRejectTargetId(null);
+            setRejectNote('');
+            await review(id, false, note);
+          }}
+          className="space-y-3"
+        >
+          <div>
+            <label className="label text-xs">Rejection reason (optional)</label>
+            <textarea
+              className="input"
+              rows={3}
+              placeholder="Reason for rejecting this return..."
+              value={rejectNote}
+              onChange={(e) => setRejectNote(e.target.value)}
+            />
           </div>
+          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border)]">
+            <button type="button" className="btn-secondary" onClick={() => setRejectTargetId(null)}>
+              Cancel
+            </button>
+            <button type="submit" className="btn-danger">
+              Reject request
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <div className="card overflow-x-auto">
+        {loading ? (
+          <div className="p-4">
+            <TableSkeleton rows={5} cols={isAdmin ? 7 : 6} />
+          </div>
+        ) : requests.length === 0 ? (
+          <EmptyState
+            icon={<RotateCcw className="w-5 h-5" />}
+            title="No return requests"
+            description="Submitted product return requests will appear here for review."
+          />
         ) : (
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 border-b">
+          <table className="w-full text-sm min-w-[680px]">
+            <thead className="bg-[var(--surface-muted)] border-b border-[var(--border)]">
               <tr>
-                <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Requested</th>
-                <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Product</th>
-                <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase">Qty</th>
-                <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Reason</th>
-                <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">By</th>
-                <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-[var(--muted)] uppercase">Requested</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-[var(--muted)] uppercase">Product</th>
+                <th className="px-3 py-2 text-right text-xs font-medium text-[var(--muted)] uppercase">Qty</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-[var(--muted)] uppercase">Reason</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-[var(--muted)] uppercase">By</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-[var(--muted)] uppercase">Status</th>
                 {isAdmin && (
-                  <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
+                  <th className="px-3 py-2 text-right text-xs font-medium text-[var(--muted)] uppercase">Actions</th>
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y">
+            <tbody className="divide-y divide-[var(--border)] tabular-nums">
               {requests.map((r) => (
-                <tr key={r.id}>
-                  <td className="px-3 py-2 whitespace-nowrap">
+                <tr key={r.id} className="hover:bg-[var(--surface-muted)]/60">
+                  <td className="px-3 py-2 whitespace-nowrap text-[var(--muted)]">
                     {new Date(r.requestedAt).toLocaleString('en-IN', {
                       day: 'numeric',
                       month: 'short',
@@ -173,18 +222,16 @@ export function InventoryReturnRequestsPage() {
                     })}
                   </td>
                   <td className="px-3 py-2">
-                    <p className="font-medium">{r.product?.name}</p>
-                    <p className="text-xs font-mono text-gray-500">{r.product?.sku}</p>
+                    <p className="font-medium text-[var(--text)]">{r.product?.name}</p>
+                    <p className="text-xs font-mono text-[var(--muted)]">{r.product?.sku}</p>
                   </td>
-                  <td className="px-3 py-2 text-right">{r.quantity}</td>
-                  <td className="px-3 py-2 text-gray-600">{r.reason || '—'}</td>
-                  <td className="px-3 py-2">{r.requester?.name || '—'}</td>
+                  <td className="px-3 py-2 text-right text-[var(--text)]">{r.quantity}</td>
+                  <td className="px-3 py-2 text-[var(--muted)]">{r.reason || '—'}</td>
+                  <td className="px-3 py-2 text-[var(--text)]">{r.requester?.name || '—'}</td>
                   <td className="px-3 py-2">
-                    <span className={`inline-flex rounded px-2 py-0.5 text-xs font-medium ${STATUS_CLASS[r.status]}`}>
-                      {r.status}
-                    </span>
+                    <StatusBadge tone={inferStatusTone(r.status)}>{r.status}</StatusBadge>
                     {r.reviewNote && (
-                      <p className="mt-1 text-xs text-gray-500">{r.reviewNote}</p>
+                      <p className="mt-1 text-xs text-[var(--muted)]">{r.reviewNote}</p>
                     )}
                   </td>
                   {isAdmin && (
@@ -208,14 +255,17 @@ export function InventoryReturnRequestsPage() {
                             type="button"
                             className="btn-secondary inline-flex items-center gap-1 px-2 py-1 text-xs text-red-700"
                             disabled={busyId === r.id}
-                            onClick={() => void review(r.id, false)}
+                            onClick={() => {
+                              setRejectNote('');
+                              setRejectTargetId(r.id);
+                            }}
                           >
                             <X className="h-3 w-3" />
                             Reject
                           </button>
                         </div>
                       ) : (
-                        <span className="text-xs text-gray-400">
+                        <span className="text-xs text-[var(--muted)]">
                           {r.reviewer?.name ? `by ${r.reviewer.name}` : '—'}
                         </span>
                       )}
@@ -223,13 +273,6 @@ export function InventoryReturnRequestsPage() {
                   )}
                 </tr>
               ))}
-              {requests.length === 0 && (
-                <tr>
-                  <td colSpan={isAdmin ? 7 : 6} className="px-3 py-8 text-center text-gray-500">
-                    No return requests.
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
         )}

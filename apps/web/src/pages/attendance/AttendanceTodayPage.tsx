@@ -21,6 +21,7 @@ import {
   getOrCreateDeviceKey,
   requestGps,
 } from '../../services/attendance';
+import { PageHeader } from '../../components/ui';
 
 function formatTime(iso?: string | null) {
   if (!iso) return '—';
@@ -166,28 +167,25 @@ export function AttendanceTodayPage() {
 
   return (
     <div className="mx-auto max-w-lg space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-bold">Today's Attendance</h1>
-          <p className="text-sm text-[var(--muted)]">
-            {new Date(data.date + 'T12:00:00').toLocaleDateString('en-IN', {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric',
-            })}
-          </p>
-        </div>
-        <div className="flex shrink-0 gap-1">
-          <Link to="/attendance/history" className="btn-ghost text-sm inline-flex items-center gap-1">
-            <History className="h-3.5 w-3.5" /> History
-          </Link>
-          <Link to="/attendance/leave" className="btn-ghost text-sm inline-flex items-center gap-1">
-            <CalendarOff className="h-3.5 w-3.5" /> Leave
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title="Today's Attendance"
+        subtitle={new Date(data.date + 'T12:00:00').toLocaleDateString('en-IN', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        })}
+        actions={
+          <div className="flex shrink-0 gap-1">
+            <Link to="/attendance/history" className="btn-ghost text-sm inline-flex items-center gap-1">
+              <History className="h-3.5 w-3.5" /> History
+            </Link>
+            <Link to="/attendance/leave" className="btn-ghost text-sm inline-flex items-center gap-1">
+              <CalendarOff className="h-3.5 w-3.5" /> Leave
+            </Link>
+          </div>
+        }
+      />
 
       {/* Alerts */}
       {error && (

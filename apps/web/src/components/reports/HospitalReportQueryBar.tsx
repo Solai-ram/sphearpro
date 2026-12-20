@@ -138,7 +138,7 @@ export function HospitalReportQueryBar({
         <button
           type="button"
           onClick={handlePrintClick}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 font-medium cursor-pointer shadow-2xs"
+          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] font-medium cursor-pointer shadow-2xs"
           title="Print / Save PDF"
         >
           <Printer className="w-3.5 h-3.5 text-blue-600" />
@@ -149,7 +149,7 @@ export function HospitalReportQueryBar({
           <button
             type="button"
             onClick={handleCopyClick}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 font-medium cursor-pointer shadow-2xs"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] font-medium cursor-pointer shadow-2xs"
             title="Copy Table to Clipboard"
           >
             {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-amber-600" />}
@@ -161,7 +161,7 @@ export function HospitalReportQueryBar({
           <button
             type="button"
             onClick={onExportCsv}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 font-medium cursor-pointer shadow-2xs"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] font-medium cursor-pointer shadow-2xs"
             title="Export to Excel / CSV"
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
@@ -172,7 +172,7 @@ export function HospitalReportQueryBar({
         <button
           type="button"
           onClick={handlePrintClick}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 font-medium cursor-pointer shadow-2xs"
+          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] font-medium cursor-pointer shadow-2xs"
           title="Save as PDF"
         >
           <FileText className="w-3.5 h-3.5 text-rose-600" />
@@ -183,7 +183,7 @@ export function HospitalReportQueryBar({
           <button
             type="button"
             onClick={onColumnView}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 font-medium cursor-pointer shadow-2xs"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] font-medium cursor-pointer shadow-2xs"
             title="Configure Visible Columns"
           >
             <Columns className="w-3.5 h-3.5 text-blue-600" />
@@ -192,12 +192,12 @@ export function HospitalReportQueryBar({
         )}
 
         {pageSize !== undefined && onPageSizeChange && (
-          <div className="inline-flex items-center gap-1 border border-gray-300 rounded bg-white px-2 py-1 shadow-2xs">
-            <span className="text-gray-500">Page Length:</span>
+          <div className="inline-flex items-center gap-1 border border-[var(--border)] rounded-lg bg-[var(--surface)] px-2 py-1 shadow-2xs">
+            <span className="text-[var(--muted)]">Page Length:</span>
             <select
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="bg-transparent font-medium text-gray-800 focus:outline-hidden cursor-pointer"
+              className="bg-transparent font-medium text-[var(--text)] focus:outline-hidden cursor-pointer"
             >
               <option value={10}>10</option>
               <option value={25}>25</option>
@@ -224,25 +224,25 @@ export function HospitalReportQueryBar({
         )}
 
         {/* Quick Period Presets: Daily / Weekly / Monthly */}
-        <div className="inline-flex items-center rounded border border-gray-300 bg-white overflow-hidden">
+        <div className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
           <button
             type="button"
             onClick={() => handleApplyPreset('today')}
-            className="px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-blue-50 hover:text-blue-700 border-r border-gray-200 cursor-pointer"
+            className="px-2.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-muted)] border-r border-[var(--border)] cursor-pointer"
           >
             Daily
           </button>
           <button
             type="button"
             onClick={() => handleApplyPreset('last7')}
-            className="px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-blue-50 hover:text-blue-700 border-r border-gray-200 cursor-pointer"
+            className="px-2.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-muted)] border-r border-[var(--border)] cursor-pointer"
           >
             Weekly
           </button>
           <button
             type="button"
             onClick={() => handleApplyPreset('thisMonth')}
-            className="px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-blue-50 hover:text-blue-700 cursor-pointer"
+            className="px-2.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-muted)] cursor-pointer"
           >
             Monthly
           </button>

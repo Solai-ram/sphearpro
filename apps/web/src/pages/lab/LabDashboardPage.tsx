@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, Calendar, FlaskConical, Loader2, Plus, Printer } from 'lucide-react';
+import { AlertCircle, Calendar, FlaskConical, Plus, Printer } from 'lucide-react';
 import { labApi } from '../../services/lab';
 import type { LabDashboard, LabExecutedPeriod } from '../../types/lab';
+import { PageHeader, StatCard, StatGridSkeleton } from '../../components/ui';
 
 function rupees(value?: number) {
   return `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -36,8 +37,8 @@ export function LabDashboardPage() {
 
   if (isLoading) {
     return (
-      <div className="p-12 flex justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+      <div className="space-y-4">
+        <StatGridSkeleton count={4} />
       </div>
     );
   }
@@ -50,47 +51,50 @@ export function LabDashboardPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold">Audio dashboard</h1>
-          <p className="text-sm text-gray-500">Tests billed today, this week, and this month.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link to="/reports/lab" className="btn-secondary">
-            <Printer className="w-4 h-4 mr-1.5" /> Audio report
-          </Link>
-          <Link to="/lab/procedures/new" className="btn-primary">
-            <Plus className="w-4 h-4 mr-1" /> New procedure
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title="Audio dashboard"
+        subtitle="Tests billed today, this week, and this month."
+        icon={<FlaskConical className="w-6 h-6 text-indigo-600" />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to="/reports/lab" className="btn-secondary">
+              <Printer className="w-4 h-4 mr-1.5" /> Audio report
+            </Link>
+            <Link to="/lab/procedures/new" className="btn-primary">
+              <Plus className="w-4 h-4 mr-1" /> New procedure
+            </Link>
+          </div>
+        }
+      />
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 text-red-700 flex gap-2 text-sm">
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 flex gap-2 text-sm">
           <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />{error}
         </div>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {[
-          { key: 'today', label: 'Executed today', hint: 'Invoices dated today', color: 'bg-sky-600', data: executed.today },
-          { key: 'week', label: 'Executed this week', hint: 'Last 7 days', color: 'bg-indigo-600', data: executed.week },
-          { key: 'month', label: 'Executed this month', hint: 'Calendar month', color: 'bg-emerald-600', data: executed.month },
-        ].map((card) => (
-          <div key={card.key} className="card p-4">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-gray-500">{card.label}</p>
-                <p className="text-3xl font-bold leading-tight mt-1">{card.data.tests}</p>
-                <p className="text-sm text-gray-600 mt-1">{rupees(card.data.revenue)} billed</p>
-                <p className="text-xs text-gray-400 mt-0.5">{card.data.invoices} invoice line{card.data.invoices === 1 ? '' : 's'} · {card.hint}</p>
-              </div>
-              <div className={`${card.color} w-10 h-10 rounded-lg flex items-center justify-center shrink-0`}>
-                <Calendar className="w-5 h-5 text-white" />
-              </div>
-            </div>
-          </div>
-        ))}
+        <StatCard
+          label="Executed today"
+          value={executed.today.tests}
+          hint={`${rupees(executed.today.revenue)} billed · ${executed.today.invoices} invoice line${executed.today.invoices === 1 ? '' : 's'}`}
+          icon={<Calendar className="w-4 h-4" />}
+          tone="info"
+        />
+        <StatCard
+          label="Executed this week"
+          value={executed.week.tests}
+          hint={`${rupees(executed.week.revenue)} billed · Last 7 days`}
+          icon={<Calendar className="w-4 h-4" />}
+          tone="primary"
+        />
+        <StatCard
+          label="Executed this month"
+          value={executed.month.tests}
+          hint={`${rupees(executed.month.revenue)} billed · Calendar month`}
+          icon={<Calendar className="w-4 h-4" />}
+          tone="success"
+        />
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

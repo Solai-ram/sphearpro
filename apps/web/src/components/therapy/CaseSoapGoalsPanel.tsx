@@ -16,6 +16,7 @@ import type {
   SoapDiscipline,
   TherapyLongTermGoal,
 } from '../../types/soap';
+import { CardSkeleton, EmptyState } from '../ui';
 
 const METRIC_LABELS: Record<GoalMetricType, string> = {
   TRIALS_CORRECT: 'Trials & Correct (%)',
@@ -230,10 +231,14 @@ export function CaseSoapGoalsPanel({ caseId }: { caseId: string }) {
       )}
 
       {loading ? (
-        <div className="card p-6 text-center text-sm text-gray-500">Loading goals...</div>
+        <CardSkeleton rows={4} />
       ) : goals.length === 0 ? (
-        <div className="card p-6 text-center text-sm text-gray-500">
-          No Long-Term or Short-Term Goals defined yet. Add an LTG to start tracking per-goal SOAP metrics.
+        <div className="card p-6">
+          <EmptyState
+            icon={<Target className="w-5 h-5" />}
+            title="No Long-Term or Short-Term Goals yet"
+            description="Add an LTG to start tracking per-goal SOAP metrics."
+          />
         </div>
       ) : (
         <div className="space-y-4">

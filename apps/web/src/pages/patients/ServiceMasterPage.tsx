@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, ListChecks, Loader2, Edit2, Trash2, X, CheckCircle } from 'lucide-react';
+import { AlertCircle, ListChecks, Loader2, Edit2, Trash2 } from 'lucide-react';
 import { servicesApi, type ServiceMaster, type ServiceMasterCategory } from '../../services/services';
+import {
+  ConfirmDialog,
+  EmptyState,
+  Modal,
+  PageHeader,
+  StatusBadge,
+  TableSkeleton,
+  toast,
+} from '../../components/ui';
 
 function rupees(value?: number) {
   return `₹${Number(value || 0).toFixed(2)}`;
@@ -34,9 +43,11 @@ export function ServiceMasterPage() {
   });
   const [isUpdating, setIsUpdating] = useState(false);
 
-  // Delete state
+  // Delete & toggle active state
   const [deletingService, setDeletingService] = useState<ServiceMaster | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [toggleTarget, setToggleTarget] = useState<ServiceMaster | null>(null);
+  const [isToggling, setIsToggling] = useState(false);
 
   const load = async () => {
     setIsLoading(true);
@@ -67,12 +78,13 @@ export function ServiceMasterPage() {
         discount: Number(form.discount || 0),
         description: form.description.trim() || undefined,
       });
-      setSaved(`Created ${created.name} (${rupees(created.price)})`);
-      setTimeout(() => setSaved(null), 4000);
+      toast.success('Service created', `${created.name} (${rupees(created.price)})`);
       setForm(emptyForm);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create service');
+      const msg = err instanceof Error ? err.message : 'Failed to create service';
+      setError(msg);
+      toast.error('Create failed', msg);
     } finally {
       setSaving(false);
     }
@@ -105,11 +117,12 @@ export function ServiceMasterPage() {
         isActive: editForm.isActive,
       });
       setEditingService(null);
-      setSaved(`Updated ${editForm.name}`);
-      setTimeout(() => setSaved(null), 4000);
+      toast.success('Service updated', editForm.name);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update service');
+      const msg = err instanceof Error ? err.message : 'Failed to update service';
+      setError(msg);
+      toast.error('Update failed', msg);
     } finally {
       setIsUpdating(false);
     }
@@ -120,59 +133,73 @@ export function ServiceMasterPage() {
     setIsDeleting(true);
     setError(null);
     try {
+      const targetName = deletingService.name;
       await servicesApi.delete(deletingService.id);
       setDeletingService(null);
-      setSaved(`Deleted service "${deletingService.name}"`);
-      setTimeout(() => setSaved(null), 4000);
+      toast.success('Service removed', targetName);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete service');
+      const msg = err instanceof Error ? err.message : 'Failed to delete service';
+      setError(msg);
+      toast.error('Delete failed', msg);
     } finally {
       setIsDeleting(false);
     }
   };
 
-  const toggleActive = async (row: ServiceMaster) => {
-    const verb = row.isActive ? 'Deactivate' : 'Activate';
-    if (!window.confirm(`${verb} service "${row.name}"?`)) return;
+  const confirmToggleActive = async () => {
+    if (!toggleTarget) return;
+    setIsToggling(true);
     setError(null);
-    setSaved(null);
     try {
-      await servicesApi.update(row.id, { isActive: !row.isActive });
+      await servicesApi.update(toggleTarget.id, { isActive: !toggleTarget.isActive });
+      toast.success(
+        toggleTarget.isActive ? 'Service deactivated' : 'Service activated',
+        toggleTarget.name,
+      );
+      setToggleTarget(null);
       await load();
-      setSaved(`Service "${row.name}" ${row.isActive ? 'deactivated' : 'activated'}.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update service');
+      const msg = err instanceof Error ? err.message : 'Failed to update service';
+      setError(msg);
+      toast.error('Update failed', msg);
+    } finally {
+      setIsToggling(false);
     }
   };
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2 text-gray-900">
-            <ListChecks className="w-6 h-6 text-blue-600" /> Service masters
-          </h1>
-          <p className="text-sm text-gray-500">
-            Create and manage priced services used in OP registration, review, and billing.
-          </p>
-        </div>
-      </div>
+    <div className="w-full max-w-6xl mx-auto space-y-4 ui-fade-in">
+      <PageHeader
+        icon={<ListChecks className="w-4 h-4" />}
+        title="Service masters"
+        subtitle="Create and manage priced services used in OP registration, review, and billing."
+        badge={
+          <StatusBadge tone="neutral" className="tnum">
+            {services.length} services
+          </StatusBadge>
+        }
+      />
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 text-red-700 flex gap-2 text-sm">
+        <div
+          className="p-3 rounded-xl border flex gap-2 text-sm"
+          style={{ background: 'var(--danger-soft)', borderColor: 'var(--danger)', color: 'var(--danger-text)' }}
+        >
           <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
           {error}
         </div>
       )}
       {saved && (
-        <div className="p-3 rounded-lg bg-emerald-50 text-emerald-800 text-sm flex items-center gap-2">
-          <CheckCircle className="w-4 h-4 shrink-0 text-emerald-600" />
-          <span>{saved}</span>
+        <div
+          className="p-3 rounded-xl text-sm"
+          style={{ background: 'var(--success-soft)', color: 'var(--success-text)' }}
+        >
+          {saved}
         </div>
       )}
 
-      <form onSubmit={onSubmit} className="card p-4 grid grid-cols-1 md:grid-cols-4 gap-3 bg-white border shadow-sm">
+      <form onSubmit={onSubmit} className="card p-4 grid grid-cols-1 md:grid-cols-4 gap-3">
         <div>
           <label className="label text-xs">Service name *</label>
           <input
@@ -246,173 +273,168 @@ export function ServiceMasterPage() {
       </form>
 
       {/* Edit Modal */}
-      {editingService && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
-              <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                <Edit2 className="w-5 h-5 text-blue-600" /> Edit Service Master
-              </h2>
-              <button onClick={() => setEditingService(null)} className="p-1 text-gray-400 hover:text-gray-600 rounded-lg">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={onUpdate} className="space-y-3">
-              <div>
-                <label className="label text-xs">Service Name *</label>
-                <input
-                  className="input"
-                  value={editForm.name}
-                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="label text-xs">Category</label>
-                  <select
-                    className="input"
-                    value={editForm.category}
-                    onChange={(e) => setEditForm({ ...editForm, category: e.target.value as ServiceMasterCategory })}
-                  >
-                    <option value="CONSULTATION">Consultation</option>
-                    <option value="REVIEW">Review</option>
-                    <option value="OTHER">Other Procedure / Service</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="label text-xs">Price (₹) *</label>
-                  <input
-                    className="input"
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    placeholder="0.00"
-                    value={editForm.price === 0 ? '' : (editForm.price ?? '')}
-                    onChange={(e) => setEditForm({ ...editForm, price: e.target.value === '' ? ('' as any) : Number(e.target.value) })}
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="label text-xs text-emerald-700 font-semibold">Discount (₹)</label>
-                  <input
-                    className="input border-emerald-300 bg-emerald-50/20 text-emerald-900"
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    value={editForm.discount === 0 ? '' : (editForm.discount ?? '')}
-                    onChange={(e) => setEditForm({ ...editForm, discount: e.target.value === '' ? ('' as any) : Number(e.target.value) })}
-                    placeholder="0.00"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="label text-xs">Description (optional)</label>
-                <input
-                  className="input"
-                  value={editForm.description}
-                  onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
-                />
-              </div>
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="checkbox"
-                  id="edit-serv-active"
-                  className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4"
-                  checked={editForm.isActive}
-                  onChange={(e) => setEditForm({ ...editForm, isActive: e.target.checked })}
-                />
-                <label htmlFor="edit-serv-active" className="text-sm font-medium text-gray-700 cursor-pointer">
-                  Active (available for OP registration &amp; billing)
-                </label>
-              </div>
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button type="button" className="btn-secondary" onClick={() => setEditingService(null)}>Cancel</button>
-                <button type="submit" className="btn-primary" disabled={isUpdating}>
-                  {isUpdating ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
-                  Update Service Master
-                </button>
-              </div>
-            </form>
+      <Modal
+        open={Boolean(editingService)}
+        onClose={() => setEditingService(null)}
+        title="Edit Service Master"
+        description="Update pricing, category, or active status."
+        size="lg"
+      >
+        <form id="edit-service-form" onSubmit={onUpdate} className="space-y-3">
+          <div>
+            <label className="label text-xs">Service Name *</label>
+            <input
+              className="input"
+              value={editForm.name}
+              onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+              required
+            />
           </div>
-        </div>
-      )}
-
-      {/* Delete Confirmation Modal */}
-      {deletingService && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 space-y-4">
-            <div className="flex items-center gap-3 text-red-600">
-              <div className="p-3 bg-red-100 rounded-full">
-                <Trash2 className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-gray-900">Delete Service Master</h3>
-                <p className="text-xs text-gray-500">This action cannot be undone.</p>
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="label text-xs">Category</label>
+              <select
+                className="input"
+                value={editForm.category}
+                onChange={(e) => setEditForm({ ...editForm, category: e.target.value as ServiceMasterCategory })}
+              >
+                <option value="CONSULTATION">Consultation</option>
+                <option value="REVIEW">Review</option>
+                <option value="OTHER">Other Procedure / Service</option>
+              </select>
             </div>
-            <p className="text-sm text-gray-600">
-              Are you sure you want to delete <strong className="text-gray-900">{deletingService.name}</strong>?
-              If this service is referenced in past OP registrations or bills, it will be safely deactivated.
-            </p>
-            <div className="flex justify-end gap-2 pt-2 border-t">
-              <button type="button" className="btn-secondary" onClick={() => setDeletingService(null)} disabled={isDeleting}>
-                Cancel
-              </button>
-              <button type="button" className="btn-danger bg-red-600 text-white hover:bg-red-700 px-4 py-2 rounded-lg font-medium text-sm" onClick={onDelete} disabled={isDeleting}>
-                {isDeleting ? <Loader2 className="w-4 h-4 animate-spin mr-1 inline" /> : null}
-                Confirm Delete
-              </button>
+            <div>
+              <label className="label text-xs">Price (₹) *</label>
+              <input
+                className="input tnum"
+                type="number"
+                min={0}
+                step="0.01"
+                placeholder="0.00"
+                value={editForm.price === 0 ? '' : (editForm.price ?? '')}
+                onChange={(e) => setEditForm({ ...editForm, price: e.target.value === '' ? ('' as any) : Number(e.target.value) })}
+                required
+              />
+            </div>
+            <div>
+              <label className="label text-xs">Discount (₹)</label>
+              <input
+                className="input tnum"
+                type="number"
+                min={0}
+                step="0.01"
+                value={editForm.discount === 0 ? '' : (editForm.discount ?? '')}
+                onChange={(e) => setEditForm({ ...editForm, discount: e.target.value === '' ? ('' as any) : Number(e.target.value) })}
+                placeholder="0.00"
+              />
             </div>
           </div>
-        </div>
-      )}
+          <div>
+            <label className="label text-xs">Description (optional)</label>
+            <input
+              className="input"
+              value={editForm.description}
+              onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+            />
+          </div>
+          <label className="flex items-center gap-2 pt-1 cursor-pointer text-sm" style={{ color: 'var(--text)' }}>
+            <input
+              type="checkbox"
+              id="edit-serv-active"
+              className="rounded w-4 h-4"
+              checked={editForm.isActive}
+              onChange={(e) => setEditForm({ ...editForm, isActive: e.target.checked })}
+            />
+            Active (available for OP registration &amp; billing)
+          </label>
+          <div className="flex justify-end gap-2 pt-3 border-t" style={{ borderColor: 'var(--border)' }}>
+            <button type="button" className="btn-secondary text-sm" onClick={() => setEditingService(null)}>
+              Cancel
+            </button>
+            <button type="submit" className="btn-primary text-sm" disabled={isUpdating}>
+              {isUpdating && <Loader2 className="w-4 h-4 animate-spin mr-1.5" />}
+              Update Service
+            </button>
+          </div>
+        </form>
+      </Modal>
 
-      <div className="card overflow-hidden bg-white border">
-        <div className="px-4 py-3 border-b text-sm font-semibold text-gray-800">Service Catalogue</div>
+      <ConfirmDialog
+        open={Boolean(deletingService)}
+        onClose={() => setDeletingService(null)}
+        onConfirm={() => void onDelete()}
+        variant="danger"
+        loading={isDeleting}
+        title="Delete Service Master?"
+        description={`"${deletingService?.name || ''}" will be removed. If referenced in past OP bills, it will be safely deactivated.`}
+        confirmLabel="Confirm Delete"
+      />
+
+      <ConfirmDialog
+        open={Boolean(toggleTarget)}
+        onClose={() => setToggleTarget(null)}
+        onConfirm={() => void confirmToggleActive()}
+        loading={isToggling}
+        title={`${toggleTarget?.isActive ? 'Deactivate' : 'Activate'} service?`}
+        description={`${toggleTarget?.isActive ? 'Hide' : 'Enable'} "${toggleTarget?.name || ''}" in OP registration and billing dropdowns.`}
+        confirmLabel={toggleTarget?.isActive ? 'Deactivate' : 'Activate'}
+      />
+
+      <div className="card overflow-hidden">
+        <div
+          className="px-4 py-3 border-b text-sm font-semibold"
+          style={{ borderColor: 'var(--border)', color: 'var(--text)' }}
+        >
+          Service Catalogue
+        </div>
         {isLoading ? (
-          <div className="flex justify-center py-10">
-            <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
-          </div>
+          <TableSkeleton rows={6} cols={6} />
+        ) : !services.length ? (
+          <EmptyState
+            icon={<ListChecks className="w-5 h-5" />}
+            title="No services yet"
+            description="Add a service using the form above."
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
-              <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">Code / Name</th>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">Price</th>
-                  <th className="px-4 py-3 text-emerald-700">Discount amount</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+              <thead style={{ background: 'var(--surface-muted)' }}>
+                <tr className="text-left text-[11px] uppercase tracking-wider border-b" style={{ borderColor: 'var(--border)', color: 'var(--muted)' }}>
+                  <th className="px-4 py-2.5">Code / Name</th>
+                  <th className="px-4 py-2.5">Category</th>
+                  <th className="px-4 py-2.5">Price</th>
+                  <th className="px-4 py-2.5">Discount</th>
+                  <th className="px-4 py-2.5">Status</th>
+                  <th className="px-4 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>
                 {services.map((row) => (
-                  <tr key={row.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-gray-900">{row.name}</p>
-                      {row.code && <p className="font-mono text-xs text-gray-400">{row.code}</p>}
+                  <tr key={row.id} className="hover:bg-[var(--surface-muted)] transition-colors">
+                    <td className="px-4 py-2.5">
+                      <p className="font-semibold text-[13px]" style={{ color: 'var(--text)' }}>{row.name}</p>
+                      {row.code && <p className="font-mono text-[11px]" style={{ color: 'var(--muted)' }}>{row.code}</p>}
                     </td>
-                    <td className="px-4 py-3 text-xs text-gray-600">{row.category || 'CONSULTATION'}</td>
-                    <td className="px-4 py-3 font-semibold text-gray-900">{rupees(row.price)}</td>
-                    <td className="px-4 py-3 text-emerald-700 font-medium">
+                    <td className="px-4 py-2.5 text-xs" style={{ color: 'var(--muted)' }}>
+                      {row.category || 'CONSULTATION'}
+                    </td>
+                    <td className="px-4 py-2.5 tnum font-semibold" style={{ color: 'var(--text)' }}>
+                      {rupees(row.price)}
+                    </td>
+                    <td className="px-4 py-2.5 tnum font-medium" style={{ color: 'var(--success-text)' }}>
                       {row.discount ? rupees(row.discount) : '—'}
                     </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
-                          row.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
-                        }`}
-                      >
+                    <td className="px-4 py-2.5">
+                      <StatusBadge dot tone={row.isActive ? 'success' : 'neutral'}>
                         {row.isActive ? 'Active' : 'Inactive'}
-                      </span>
+                      </StatusBadge>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-2.5 text-right">
                       <div className="flex items-center justify-end gap-1">
                         <button
                           type="button"
-                          className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg text-xs font-medium flex items-center gap-1"
+                          className="p-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 hover:bg-[var(--primary-soft)]"
+                          style={{ color: 'var(--primary)' }}
                           onClick={() => startEdit(row)}
                           title="Edit service"
                         >
@@ -420,15 +442,17 @@ export function ServiceMasterPage() {
                         </button>
                         <button
                           type="button"
-                          className="p-1.5 text-gray-600 hover:bg-gray-100 rounded-lg text-xs font-medium"
-                          onClick={() => toggleActive(row)}
+                          className="p-1.5 rounded-lg text-xs font-medium hover:bg-[var(--surface-muted)]"
+                          style={{ color: 'var(--muted)' }}
+                          onClick={() => setToggleTarget(row)}
                           title={row.isActive ? 'Deactivate service' : 'Activate service'}
                         >
                           {row.isActive ? 'Deactivate' : 'Activate'}
                         </button>
                         <button
                           type="button"
-                          className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg text-xs font-medium flex items-center gap-1"
+                          className="p-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 hover:bg-[var(--danger-soft)]"
+                          style={{ color: 'var(--danger)' }}
                           onClick={() => setDeletingService(row)}
                           title="Delete service"
                         >
@@ -438,13 +462,6 @@ export function ServiceMasterPage() {
                     </td>
                   </tr>
                 ))}
-                {!services.length && (
-                  <tr>
-                    <td className="px-4 py-8 text-center text-gray-500" colSpan={6}>
-                      No services yet. Add one above.
-                    </td>
-                  </tr>
-                )}
               </tbody>
             </table>
           </div>

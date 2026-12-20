@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, FlaskConical, Loader2, Package, Pill, Plus, Search, Stethoscope, Trash2 } from 'lucide-react';
 import { billingApi } from '../../services/billing';
+import { PageHeader } from '../../components/ui';
 import { clinicalApi } from '../../services/clinical';
 import { inventoryApi } from '../../services/inventory';
 import { patientsApi } from '../../services/patients';
@@ -267,10 +268,11 @@ export function InvoiceCreatePage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">New billing</h1>
-        <p className="text-sm text-gray-500">Choose a service category, select the patient, apply discounts if needed, and collect payment.</p>
-      </div>
+      <PageHeader
+        title="New billing"
+        subtitle="Choose a service category, select the patient, apply discounts if needed, and collect payment."
+        backTo="/billing"
+      />
       {error && (
         <div className="p-3 rounded-lg bg-red-50 text-red-700 flex gap-2 text-sm">
           <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />{error}

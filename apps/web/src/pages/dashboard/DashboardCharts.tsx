@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import ReactECharts from 'echarts-for-react';
+import { BarChart3 } from 'lucide-react';
 import type { DashboardCharts } from '../../services/dashboard';
-
-const PALETTE = ['#2563eb', '#0d9488', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#84cc16'];
+import { useTheme } from '../../theme/ThemeProvider';
+import { EmptyState } from '../../components/ui';
 
 const ATTENDANCE_LABEL: Record<string, string> = {
   PRESENT: 'Present',
@@ -14,30 +15,80 @@ const ATTENDANCE_LABEL: Record<string, string> = {
 
 const TYPE_LABEL: Record<string, string> = {
   OP_CONSULTATION: 'OP',
+  OP_VISIT: 'OP',
   THERAPY_SESSION: 'Therapy',
   THERAPY_PACKAGE: 'Package',
+  LAB_TEST: 'Audio',
   PRODUCT: 'Product',
   OTHER: 'Other',
 };
 
-function emptyHint(title: string) {
+function useChartColors() {
+  const { theme } = useTheme();
+  return useMemo(() => {
+    const dark = theme === 'midnight';
+    const primary =
+      theme === 'emerald-care'
+        ? '#059669'
+        : theme === 'sunset-coral'
+          ? '#ea580c'
+          : theme === 'midnight'
+            ? '#38bdf8'
+            : '#2563eb';
+    return {
+      dark,
+      primary,
+      primarySoft:
+        theme === 'emerald-care'
+          ? 'rgba(5, 150, 105, 0.25)'
+          : theme === 'sunset-coral'
+            ? 'rgba(234, 88, 12, 0.24)'
+            : theme === 'midnight'
+              ? 'rgba(56, 189, 248, 0.28)'
+              : 'rgba(37, 99, 235, 0.24)',
+      primaryFade:
+        theme === 'emerald-care'
+          ? 'rgba(5, 150, 105, 0.02)'
+          : theme === 'sunset-coral'
+            ? 'rgba(234, 88, 12, 0.02)'
+            : theme === 'midnight'
+              ? 'rgba(56, 189, 248, 0.02)'
+              : 'rgba(37, 99, 235, 0.02)',
+      axisLabel: dark ? '#94a3b8' : '#64748b',
+      axisMuted: dark ? '#64748b' : '#94a3b8',
+      axisLine: dark ? '#334155' : '#e2e8f0',
+      splitLine: dark ? '#1e293b' : '#f1f5f9',
+      surface: dark ? '#0f172a' : '#ffffff',
+      tooltipBg: dark ? 'rgba(30, 41, 59, 0.96)' : 'rgba(15, 23, 42, 0.92)',
+      palette: dark
+        ? ['#38bdf8', '#2dd4bf', '#fbbf24', '#f87171', '#a78bfa', '#22d3ee', '#a3e635']
+        : ['#2563eb', '#0d9488', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#84cc16'],
+    };
+  }, [theme]);
+}
+
+function EmptyChart({ title }: { title: string }) {
   return (
-    <div className="h-[240px] flex flex-col items-center justify-center text-sm text-gray-400">
-      <p className="font-medium text-gray-500">{title}</p>
-      <p className="text-xs mt-1">No data in this period yet</p>
-    </div>
+    <EmptyState
+      compact
+      icon={<BarChart3 className="w-5 h-5" />}
+      title={title}
+      description="No records in this period yet."
+      className="h-[240px]"
+    />
   );
 }
 
 export function RevenueSessionsChart({ charts }: { charts: DashboardCharts | null }) {
+  const c = useChartColors();
   const option = useMemo(() => {
     const series = charts?.series || [];
     return {
-      color: ['#2563eb', '#0d9488'],
+      color: [c.primary, '#0d9488'],
       tooltip: {
         trigger: 'axis',
-        axisPointer: { type: 'cross', crossStyle: { color: '#94a3b8' } },
-        backgroundColor: 'rgba(15, 23, 42, 0.92)',
+        axisPointer: { type: 'cross', crossStyle: { color: c.axisMuted } },
+        backgroundColor: c.tooltipBg,
         borderWidth: 0,
         textStyle: { color: '#f8fafc', fontSize: 12 },
       },
@@ -48,24 +99,24 @@ export function RevenueSessionsChart({ charts }: { charts: DashboardCharts | nul
         icon: 'roundRect',
         itemWidth: 12,
         itemHeight: 8,
-        textStyle: { color: '#64748b', fontSize: 12 },
+        textStyle: { color: c.axisLabel, fontSize: 12 },
       },
       grid: { left: 48, right: 44, top: 36, bottom: 28 },
       xAxis: {
         type: 'category',
         data: series.map((row) => row.label),
-        axisLine: { lineStyle: { color: '#e2e8f0' } },
+        axisLine: { lineStyle: { color: c.axisLine } },
         axisTick: { show: false },
-        axisLabel: { color: '#64748b', fontSize: 11 },
+        axisLabel: { color: c.axisLabel, fontSize: 11 },
       },
       yAxis: [
         {
           type: 'value',
           name: '₹',
-          nameTextStyle: { color: '#94a3b8', fontSize: 11, padding: [0, 0, 0, 8] },
-          splitLine: { lineStyle: { color: '#f1f5f9', type: 'dashed' } },
+          nameTextStyle: { color: c.axisMuted, fontSize: 11, padding: [0, 0, 0, 8] },
+          splitLine: { lineStyle: { color: c.splitLine, type: 'dashed' } },
           axisLabel: {
-            color: '#94a3b8',
+            color: c.axisMuted,
             fontSize: 11,
             formatter: (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}k` : String(v)),
           },
@@ -73,9 +124,9 @@ export function RevenueSessionsChart({ charts }: { charts: DashboardCharts | nul
         {
           type: 'value',
           name: 'Sessions',
-          nameTextStyle: { color: '#94a3b8', fontSize: 11 },
+          nameTextStyle: { color: c.axisMuted, fontSize: 11 },
           splitLine: { show: false },
-          axisLabel: { color: '#94a3b8', fontSize: 11 },
+          axisLabel: { color: c.axisMuted, fontSize: 11 },
           minInterval: 1,
         },
       ],
@@ -86,14 +137,15 @@ export function RevenueSessionsChart({ charts }: { charts: DashboardCharts | nul
           smooth: true,
           symbol: 'circle',
           symbolSize: 7,
-          lineStyle: { width: 3 },
+          lineStyle: { width: 2.5, color: c.primary },
+          itemStyle: { color: c.primary },
           areaStyle: {
             color: {
               type: 'linear',
               x: 0, y: 0, x2: 0, y2: 1,
               colorStops: [
-                { offset: 0, color: 'rgba(37, 99, 235, 0.28)' },
-                { offset: 1, color: 'rgba(37, 99, 235, 0.02)' },
+                { offset: 0, color: c.primarySoft },
+                { offset: 1, color: c.primaryFade },
               ],
             },
           },
@@ -110,7 +162,7 @@ export function RevenueSessionsChart({ charts }: { charts: DashboardCharts | nul
               type: 'linear',
               x: 0, y: 0, x2: 0, y2: 1,
               colorStops: [
-                { offset: 0, color: '#14b8a6' },
+                { offset: 0, color: '#2dd4bf' },
                 { offset: 1, color: '#0d9488' },
               ],
             },
@@ -119,20 +171,21 @@ export function RevenueSessionsChart({ charts }: { charts: DashboardCharts | nul
         },
       ],
     };
-  }, [charts]);
+  }, [charts, c]);
 
-  if (!charts?.series?.length) return emptyHint('Activity trend');
-  return <ReactECharts option={option} style={{ height: 280 }} opts={{ renderer: 'svg' }} />;
+  if (!charts?.series?.length) return <EmptyChart title="Activity trend" />;
+  return <ReactECharts option={option} style={{ height: 260 }} opts={{ renderer: 'svg' }} />;
 }
 
 export function OpCasesChart({ charts }: { charts: DashboardCharts | null }) {
+  const c = useChartColors();
   const option = useMemo(() => {
     const series = charts?.series || [];
     return {
       color: ['#0284c7'],
       tooltip: {
         trigger: 'axis',
-        backgroundColor: 'rgba(15, 23, 42, 0.92)',
+        backgroundColor: c.tooltipBg,
         borderWidth: 0,
         textStyle: { color: '#f8fafc', fontSize: 12 },
       },
@@ -142,13 +195,13 @@ export function OpCasesChart({ charts }: { charts: DashboardCharts | null }) {
         data: series.map((row) => row.label),
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: '#64748b', fontSize: 11 },
+        axisLabel: { color: c.axisLabel, fontSize: 11 },
       },
       yAxis: {
         type: 'value',
         minInterval: 1,
-        splitLine: { lineStyle: { color: '#f1f5f9', type: 'dashed' } },
-        axisLabel: { color: '#94a3b8', fontSize: 11 },
+        splitLine: { lineStyle: { color: c.splitLine, type: 'dashed' } },
+        axisLabel: { color: c.axisMuted, fontSize: 11 },
       },
       series: [
         {
@@ -169,20 +222,21 @@ export function OpCasesChart({ charts }: { charts: DashboardCharts | null }) {
         },
       ],
     };
-  }, [charts]);
+  }, [charts, c]);
 
-  if (!charts?.series?.length) return emptyHint('OP registrations');
-  return <ReactECharts option={option} style={{ height: 240 }} opts={{ renderer: 'svg' }} />;
+  if (!charts?.series?.length) return <EmptyChart title="OP registrations" />;
+  return <ReactECharts option={option} style={{ height: 220 }} opts={{ renderer: 'svg' }} />;
 }
 
 export function AttendanceDonut({ charts }: { charts: DashboardCharts | null }) {
+  const c = useChartColors();
   const option = useMemo(() => {
     const rows = charts?.attendanceBreakdown || [];
     return {
-      color: PALETTE,
+      color: c.palette,
       tooltip: {
         trigger: 'item',
-        backgroundColor: 'rgba(15, 23, 42, 0.92)',
+        backgroundColor: c.tooltipBg,
         borderWidth: 0,
         textStyle: { color: '#f8fafc', fontSize: 12 },
       },
@@ -191,15 +245,15 @@ export function AttendanceDonut({ charts }: { charts: DashboardCharts | null }) 
         icon: 'circle',
         itemWidth: 8,
         itemHeight: 8,
-        textStyle: { color: '#64748b', fontSize: 11 },
+        textStyle: { color: c.axisLabel, fontSize: 11 },
       },
       series: [
         {
           type: 'pie',
-          radius: ['52%', '74%'],
-          center: ['50%', '46%'],
+          radius: ['54%', '76%'],
+          center: ['50%', '44%'],
           avoidLabelOverlap: true,
-          itemStyle: { borderRadius: 8, borderColor: '#fff', borderWidth: 3 },
+          itemStyle: { borderRadius: 6, borderColor: c.surface, borderWidth: 3 },
           label: { show: false },
           data: rows.map((row) => ({
             name: ATTENDANCE_LABEL[row.status] || row.status,
@@ -208,14 +262,15 @@ export function AttendanceDonut({ charts }: { charts: DashboardCharts | null }) 
         },
       ],
     };
-  }, [charts]);
+  }, [charts, c]);
 
   const total = (charts?.attendanceBreakdown || []).reduce((s, row) => s + row.count, 0);
-  if (!total) return emptyHint('Attendance mix');
+  if (!total) return <EmptyChart title="Attendance mix" />;
   return <ReactECharts option={option} style={{ height: 240 }} opts={{ renderer: 'svg' }} />;
 }
 
 export function RevenueMixChart({ charts }: { charts: DashboardCharts | null }) {
+  const c = useChartColors();
   const option = useMemo(() => {
     const rows = [...(charts?.revenueByType || [])].sort((a, b) => b.amount - a.amount);
     return {
@@ -223,7 +278,7 @@ export function RevenueMixChart({ charts }: { charts: DashboardCharts | null }) 
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
-        backgroundColor: 'rgba(15, 23, 42, 0.92)',
+        backgroundColor: c.tooltipBg,
         borderWidth: 0,
         textStyle: { color: '#f8fafc', fontSize: 12 },
         formatter: (params: Array<{ name: string; value: number }>) => {
@@ -234,9 +289,9 @@ export function RevenueMixChart({ charts }: { charts: DashboardCharts | null }) 
       grid: { left: 88, right: 24, top: 8, bottom: 8 },
       xAxis: {
         type: 'value',
-        splitLine: { lineStyle: { color: '#f1f5f9', type: 'dashed' } },
+        splitLine: { lineStyle: { color: c.splitLine, type: 'dashed' } },
         axisLabel: {
-          color: '#94a3b8',
+          color: c.axisMuted,
           fontSize: 11,
           formatter: (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)),
         },
@@ -246,7 +301,7 @@ export function RevenueMixChart({ charts }: { charts: DashboardCharts | null }) 
         data: rows.map((row) => TYPE_LABEL[row.type] || row.type),
         axisTick: { show: false },
         axisLine: { show: false },
-        axisLabel: { color: '#475569', fontSize: 12 },
+        axisLabel: { color: c.axisLabel, fontSize: 12 },
       },
       series: [
         {
@@ -259,16 +314,16 @@ export function RevenueMixChart({ charts }: { charts: DashboardCharts | null }) 
               type: 'linear',
               x: 0, y: 0, x2: 1, y2: 0,
               colorStops: [
-                { offset: 0, color: '#818cf8' },
-                { offset: 1, color: '#4f46e5' },
+                { offset: 0, color: c.dark ? '#38bdf8' : '#818cf8' },
+                { offset: 1, color: c.dark ? '#0284c7' : '#4f46e5' },
               ],
             },
           },
         },
       ],
     };
-  }, [charts]);
+  }, [charts, c]);
 
-  if (!(charts?.revenueByType || []).length) return emptyHint('Revenue mix');
-  return <ReactECharts option={option} style={{ height: 240 }} opts={{ renderer: 'svg' }} />;
+  if (!(charts?.revenueByType || []).length) return <EmptyChart title="Revenue mix" />;
+  return <ReactECharts option={option} style={{ height: 220 }} opts={{ renderer: 'svg' }} />;
 }

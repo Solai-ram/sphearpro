@@ -24,6 +24,7 @@ import { canAccessPath } from '../../auth/rbac';
 import { clinicalApi } from '../../services/clinical';
 import { formatDate, formatDateTime } from '../../lib/format';
 import type { Icd10Code, OpCase } from '../../types/clinical';
+import { ConfirmDialog, toast } from '../../components/ui';
 
 const VITAL_FIELDS: Array<{ key: string; label: string; placeholder: string }> = [
   { key: 'bloodPressure', label: 'Blood Pressure', placeholder: '120/80' },
@@ -141,6 +142,8 @@ export function OpVisitDetailPage() {
   // Visit log form
   const [visitNotes, setVisitNotes] = useState('');
   const [isSavingVisitLog, setIsSavingVisitLog] = useState(false);
+  const [deleteDiagnosisId, setDeleteDiagnosisId] = useState<string | null>(null);
+  const [isDeletingDiagnosis, setIsDeletingDiagnosis] = useState(false);
 
   const canEditVisit = hasPermission('clinical.op.create');
   const canManageDiagnosis = hasPermission('clinical.diagnosis.create');
@@ -278,16 +281,26 @@ export function OpVisitDetailPage() {
     setIsSavingDiagnosis(false);
   };
 
-  const handleDeleteDiagnosis = async (diagnosisId: string) => {
-    if (!window.confirm('Remove this diagnosis?')) return;
+  const handleDeleteDiagnosis = (diagnosisId: string) => {
+    setDeleteDiagnosisId(diagnosisId);
+  };
+
+  const confirmDeleteDiagnosis = async () => {
+    if (!deleteDiagnosisId) return;
+    setIsDeletingDiagnosis(true);
     setActionError(null);
     setNotice(null);
     try {
-      await clinicalApi.deleteDiagnosis(diagnosisId);
+      await clinicalApi.deleteDiagnosis(deleteDiagnosisId);
+      setDeleteDiagnosisId(null);
       await load();
-      setNotice('Diagnosis removed.');
+      toast.success('Diagnosis removed');
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Failed to remove diagnosis');
+      const msg = err instanceof Error ? err.message : 'Failed to remove diagnosis';
+      setActionError(msg);
+      toast.error('Remove failed', msg);
+    } finally {
+      setIsDeletingDiagnosis(false);
     }
   };
 
@@ -1114,6 +1127,17 @@ export function OpVisitDetailPage() {
           </div>
         </footer>
       </article>
+
+      <ConfirmDialog
+        open={Boolean(deleteDiagnosisId)}
+        onClose={() => setDeleteDiagnosisId(null)}
+        onConfirm={() => void confirmDeleteDiagnosis()}
+        variant="danger"
+        loading={isDeletingDiagnosis}
+        title="Remove diagnosis?"
+        description="This diagnosis entry will be removed from this OP visit."
+        confirmLabel="Remove"
+      />
     </div>
   );
 }

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Loader2, Stethoscope } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Calendar, Loader2, Stethoscope } from 'lucide-react';
 import { appointmentsApi } from '../../services/appointments';
 import type { AttendanceStatus, TherapySession } from '../../types/therapy';
+import { CardSkeleton, EmptyState, PageHeader, StatusBadge, toast } from '../../components/ui';
 
 const STATUS_BADGE: Record<string, string> = {
   SCHEDULED: 'badge-info',
@@ -71,9 +72,11 @@ export function AppointmentDetailPage() {
       const updated = await appointmentsApi.assignDoctor(id, doctorId);
       setSession(updated);
       setDoctorId(updated.doctorId || '');
-      setMessage('Doctor assigned');
+      toast.success('Doctor assigned');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to assign doctor');
+      const msg = err instanceof Error ? err.message : 'Failed to assign doctor';
+      setError(msg);
+      toast.error('Assign failed', msg);
     } finally {
       setSaving(false);
     }
@@ -88,9 +91,11 @@ export function AppointmentDetailPage() {
       const updated = await appointmentsApi.reschedule(id, new Date(scheduledAt).toISOString());
       setSession(updated);
       setScheduledAt(toLocalDatetimeValue(updated.scheduledAt));
-      setMessage('Appointment rescheduled');
+      toast.success('Appointment rescheduled');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to reschedule');
+      const msg = err instanceof Error ? err.message : 'Failed to reschedule';
+      setError(msg);
+      toast.error('Reschedule failed', msg);
     } finally {
       setSaving(false);
     }
@@ -105,7 +110,7 @@ export function AppointmentDetailPage() {
     try {
       const updated = await appointmentsApi.markAttendance(id, status);
       setSession(updated);
-      setMessage(`Attendance marked: ${status}`);
+      toast.success(`Attendance marked: ${status}`);
       if (updated.noteRequired) {
         setNotePrompt({
           caseId: updated.therapyCaseId,
@@ -120,16 +125,29 @@ export function AppointmentDetailPage() {
   };
 
   if (isLoading) {
-    return <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>;
+    return (
+      <div className="max-w-5xl mx-auto space-y-4">
+        <div className="ui-skeleton h-10 w-56 rounded-lg" />
+        <CardSkeleton rows={6} />
+      </div>
+    );
   }
 
   if (!session) {
     return (
-      <div className="space-y-3">
-        <Link to="/appointments" className="text-sm text-blue-600 inline-flex items-center gap-1">
-          <ArrowLeft className="w-4 h-4" /> Back to appointments
-        </Link>
-        <div className="card p-8 text-center text-gray-500">{error || 'Appointment not found'}</div>
+      <div className="max-w-xl mx-auto py-8">
+        <div className="card">
+          <EmptyState
+            icon={<Calendar className="w-5 h-5" />}
+            title="Appointment not found"
+            description={error || 'The requested therapy visit could not be located.'}
+            action={
+              <Link to="/appointments" className="btn-primary text-sm">
+                <ArrowLeft className="w-4 h-4 mr-1.5" /> Back to appointments
+              </Link>
+            }
+          />
+        </div>
       </div>
     );
   }
@@ -138,20 +156,19 @@ export function AppointmentDetailPage() {
   const hasAttendance = Boolean(session.attendance);
 
   return (
-    <div className="space-y-3 w-full max-w-5xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link to="/appointments" className="text-sm text-blue-600 inline-flex items-center gap-1">
-          <ArrowLeft className="w-4 h-4" /> Back to appointments
-        </Link>
-        <Link to={`/therapy/${session.therapyCaseId}`} className="btn-secondary text-sm">
-          Open therapy case
-        </Link>
-      </div>
-
-      <div>
-        <h1 className="page-title">Appointment</h1>
-        <p className="page-subtitle">Therapy visit — one doctor per session</p>
-      </div>
+    <div className="space-y-4 w-full max-w-5xl mx-auto ui-fade-in">
+      <PageHeader
+        backTo="/appointments"
+        icon={<Calendar className="w-4 h-4" />}
+        title="Appointment"
+        subtitle="Therapy visit — one doctor per session."
+        badge={<StatusBadge status={session.status} dot>{session.status.replace(/_/g, ' ')}</StatusBadge>}
+        actions={
+          <Link to={`/therapy/${session.therapyCaseId}`} className="btn-secondary text-xs sm:text-sm">
+            Open therapy case
+          </Link>
+        }
+      />
 
       {error && (
         <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 flex items-center gap-2 text-sm">

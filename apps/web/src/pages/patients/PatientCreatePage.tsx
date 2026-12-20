@@ -25,6 +25,8 @@ import { clinicalApi } from '../../services/clinical';
 import { servicesApi, type ServiceMaster } from '../../services/services';
 import type { BillingItemInput } from '../../types/clinical';
 import { dobFromAgeYears } from '../../lib/age';
+import { findCityInfo, type CityLocationInfo } from '../../lib/indianCities';
+import { CityAutocomplete } from '../../components/CityAutocomplete';
 
 const PAY_METHODS = [
   { id: 'CASH' as const, label: 'Cash' },
@@ -68,10 +70,17 @@ function patientSchema(forOp: boolean) {
       .refine((v) => !v || /^\+?[0-9][0-9\s-]{6,14}$/.test(v), 'Enter a valid phone number (7–15 digits)'),
     email: z.string().email('Invalid email').optional().or(z.literal('')),
     address: forOp
-      ? z.object({ line: requiredText('Address is required') })
+      ? z.object({
+          line: requiredText('Address is required'),
+          city: z.string().optional(),
+          district: z.string().optional(),
+          state: z.string().optional(),
+          pincode: z.string().optional(),
+        })
       : z.object({
           street: z.string().optional(),
           city: z.string().optional(),
+          district: z.string().optional(),
           state: z.string().optional(),
           pincode: z.string().optional(),
           country: z.string().optional(),
@@ -202,15 +211,33 @@ export function PatientCreatePage() {
   const netPayable = Math.max(0, totalSubtotal - totalDiscount);
   const hasBillingItems = selectedServices.length > 0;
 
+  const handleCityTextChange = (cityValue: string) => {
+    setValue('address.city', cityValue);
+    const localMatch = findCityInfo(cityValue);
+    if (localMatch) {
+      setValue('address.district', localMatch.district);
+      setValue('address.state', localMatch.state);
+      setValue('address.pincode', localMatch.pincode);
+    }
+  };
+
+  const handleLocationSelect = (loc: CityLocationInfo) => {
+    setValue('address.city', loc.city);
+    if (loc.district) setValue('address.district', loc.district);
+    if (loc.state) setValue('address.state', loc.state);
+    if (loc.pincode) setValue('address.pincode', loc.pincode);
+  };
+
   const onSubmit = async (data: PatientForm) => {
     setIsLoading(true);
     setError(null);
 
     try {
-      const address = forOp
-        ? { line: (data.address as { line?: string }).line }
-        : data.address;
-      const addressValues = Object.values(address || {}).filter(Boolean);
+      const rawAddr = (data.address || {}) as Record<string, string | undefined>;
+      const address = Object.fromEntries(
+        Object.entries(rawAddr).filter(([, v]) => typeof v === 'string' && v.trim() !== ''),
+      );
+      const addressValues = Object.values(address);
       const ageValue = typeof data.age === 'number' ? data.age : (data.age ? Number(data.age) : undefined);
       const payload = {
         name: data.name,
@@ -274,39 +301,39 @@ export function PatientCreatePage() {
     }
   };
 
-  const field = 'input';
-  const label = 'label';
+  const field = forOp ? 'input py-1.5 text-sm' : 'input';
+  const label = forOp ? 'block text-xs font-medium text-gray-600 mb-1' : 'label';
 
   return (
-    <div className="max-w-6xl mx-auto space-y-3">
-      <div className="flex items-center gap-3">
+    <div className="max-w-7xl mx-auto space-y-2.5">
+      <div className="flex items-center gap-2.5">
         <button onClick={() => navigate(-1)} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors">
-          <ArrowLeft className="w-5 h-5" />
+          <ArrowLeft className="w-4 h-4" />
         </button>
-        <h1 className="font-bold text-gray-900 text-lg">
+        <h1 className="font-bold text-gray-900 text-base sm:text-lg">
           {forOp ? 'New OP registration' : 'New Patient'}
         </h1>
       </div>
 
       {error && (
-        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 flex items-center gap-2.5 text-sm">
+        <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 flex items-center gap-2.5 text-sm">
           <AlertCircle className="w-4 h-4 flex-shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className={`card ${forOp ? 'p-5 lg:p-6 space-y-4' : 'p-6 space-y-4'}`}>
+      <form onSubmit={handleSubmit(onSubmit)} className={`card ${forOp ? 'p-4 lg:p-5 space-y-3' : 'p-5 space-y-3'}`}>
         {forOp ? (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Left Column: Patient Details */}
-            <div className="lg:col-span-7 space-y-3">
-              <div className="flex items-center gap-2 pb-2 border-b border-gray-100">
+            <div className="lg:col-span-7 space-y-2.5">
+              <div className="flex items-center gap-2 pb-1.5 border-b border-gray-100">
                 <User className="w-4 h-4 text-blue-600" />
                 <h2 className="font-semibold text-gray-800 text-xs tracking-wider uppercase">Patient Information</h2>
               </div>
 
-              <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-                <div className="col-span-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-x-3 gap-y-2">
+                <div className="sm:col-span-2 lg:col-span-4">
                   <label htmlFor="name" className={label}>Full Name *</label>
                   <input
                     {...register('name')}
@@ -315,11 +342,11 @@ export function PatientCreatePage() {
                     className={`${field} font-medium`}
                     placeholder="Patient's full name"
                   />
-                  {errors.name && <p className="mt-1 text-xs text-red-600">{errors.name.message}</p>}
+                  {errors.name && <p className="mt-0.5 text-xs text-red-600">{errors.name.message}</p>}
                 </div>
 
-                <div>
-                  <label htmlFor="age" className={label}>Age (years) *</label>
+                <div className="lg:col-span-1">
+                  <label htmlFor="age" className={label}>Age *</label>
                   <input
                     {...register('age')}
                     id="age"
@@ -339,24 +366,24 @@ export function PatientCreatePage() {
                       }
                     }}
                   />
-                  {errors.age && <p className="mt-1 text-xs text-red-600">{errors.age.message}</p>}
+                  {errors.age && <p className="mt-0.5 text-xs text-red-600">{errors.age.message}</p>}
                 </div>
 
-                <div>
+                <div className="lg:col-span-1">
                   <label htmlFor="gender" className={label}>Gender *</label>
                   <select {...register('gender')} id="gender" className={field}>
-                    <option value="">Select gender</option>
+                    <option value="">Select</option>
                     <option value="MALE">Male</option>
                     <option value="FEMALE">Female</option>
                     <option value="OTHER">Other</option>
                   </select>
-                  {errors.gender && <p className="mt-1 text-xs text-red-600">{errors.gender.message}</p>}
+                  {errors.gender && <p className="mt-0.5 text-xs text-red-600">{errors.gender.message}</p>}
                 </div>
 
-                <div>
+                <div className="lg:col-span-2">
                   <label htmlFor="phone" className={label}>Phone Number</label>
                   <div className="relative">
-                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
                     <input
                       {...register('phone')}
                       id="phone"
@@ -367,7 +394,7 @@ export function PatientCreatePage() {
                   </div>
                 </div>
 
-                <div>
+                <div className="lg:col-span-2">
                   <label htmlFor="alternatePhone" className={label}>Alternate Phone</label>
                   <input
                     {...register('alternatePhone')}
@@ -378,8 +405,8 @@ export function PatientCreatePage() {
                   />
                 </div>
 
-                <div>
-                  <label htmlFor="dateOfBirth" className={label}>Date of Birth (optional)</label>
+                <div className="lg:col-span-2">
+                  <label htmlFor="dateOfBirth" className={label}>Date of Birth</label>
                   <input
                     {...register('dateOfBirth')}
                     id="dateOfBirth"
@@ -401,10 +428,10 @@ export function PatientCreatePage() {
                   />
                 </div>
 
-                <div>
+                <div className="lg:col-span-2">
                   <label htmlFor="email" className={label}>Email (optional)</label>
                   <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
                     <input
                       {...register('email')}
                       id="email"
@@ -413,19 +440,19 @@ export function PatientCreatePage() {
                       placeholder="email@example.com"
                     />
                   </div>
-                  {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>}
+                  {errors.email && <p className="mt-0.5 text-xs text-red-600">{errors.email.message}</p>}
                 </div>
 
-                <div className="col-span-2">
+                <div className="sm:col-span-2 lg:col-span-4">
                   <label htmlFor="addressLine" className={label}>Address *</label>
                   <div className="relative">
-                    <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
                     <input
                       {...register('address.line')}
                       id="addressLine"
                       type="text"
                       className={`${field} pl-9`}
-                      placeholder="House / street, area, city, pincode"
+                      placeholder="House / street, area"
                     />
                   </div>
                   {(() => {
@@ -434,9 +461,54 @@ export function PatientCreatePage() {
                         ? (errors.address as { line?: { message?: string } }).line
                         : undefined;
                     return lineErr?.message ? (
-                      <p className="mt-1 text-xs text-red-600">{String(lineErr.message)}</p>
+                      <p className="mt-0.5 text-xs text-red-600">{String(lineErr.message)}</p>
                     ) : null;
                   })()}
+                </div>
+
+                <div className="lg:col-span-3">
+                  <label htmlFor="opCity" className={label}>City</label>
+                  <CityAutocomplete
+                    id="opCity"
+                    value={watch('address.city') || ''}
+                    onChange={handleCityTextChange}
+                    onSelectLocation={handleLocationSelect}
+                    className={field}
+                    placeholder="Search any Indian city / town..."
+                  />
+                </div>
+
+                <div className="lg:col-span-3">
+                  <label htmlFor="opDistrict" className={label}>District</label>
+                  <input
+                    {...register('address.district')}
+                    id="opDistrict"
+                    type="text"
+                    className={field}
+                    placeholder="Auto-filled from city"
+                  />
+                </div>
+
+                <div className="lg:col-span-4">
+                  <label htmlFor="opState" className={label}>State</label>
+                  <input
+                    {...register('address.state')}
+                    id="opState"
+                    type="text"
+                    className={field}
+                    placeholder="Auto-filled from city"
+                  />
+                </div>
+
+                <div className="lg:col-span-2">
+                  <label htmlFor="opPincode" className={label}>Pincode</label>
+                  <input
+                    {...register('address.pincode')}
+                    id="opPincode"
+                    type="text"
+                    className={field}
+                    placeholder="Auto-filled"
+                  />
                 </div>
               </div>
             </div>
@@ -761,12 +833,23 @@ export function PatientCreatePage() {
                 </div>
                 <div>
                   <label htmlFor="city" className={label}>City</label>
-                  <input
-                    {...register('address.city')}
+                  <CityAutocomplete
                     id="city"
+                    value={watch('address.city') || ''}
+                    onChange={handleCityTextChange}
+                    onSelectLocation={handleLocationSelect}
+                    className={field}
+                    placeholder="Search any Indian city / town..."
+                  />
+                </div>
+                <div>
+                  <label htmlFor="district" className={label}>District</label>
+                  <input
+                    {...register('address.district')}
+                    id="district"
                     type="text"
                     className={field}
-                    placeholder="Mumbai"
+                    placeholder="Auto-filled from city"
                   />
                 </div>
                 <div>
@@ -843,7 +926,7 @@ export function PatientCreatePage() {
           </>
         )}
 
-        <div className={`flex justify-end gap-3 ${forOp ? 'pt-4 border-t border-gray-100' : 'pt-4 border-t border-gray-200'}`}>
+        <div className={`flex justify-end gap-3 ${forOp ? 'pt-3 border-t border-gray-100' : 'pt-4 border-t border-gray-200'}`}>
           <button type="button" onClick={() => navigate(-1)} className="btn-secondary py-2 px-4 text-sm font-medium">
             <ArrowLeft className="w-4 h-4 mr-2" />
             Cancel

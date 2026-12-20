@@ -196,19 +196,44 @@ export function ClinicSetupPage() {
         </p>
       </div>
 
-      <div className="flex gap-2">
-        {['Clinic profile', 'Patient & bill IDs'].map((label, i) => (
-          <button
-            key={label}
-            type="button"
-            onClick={() => setStep(i)}
-            className={`rounded-full px-3 py-1 text-xs font-medium ${
-              step === i ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
-            }`}
-          >
-            {i + 1}. {label}
-          </button>
-        ))}
+      <div className="card p-3 flex flex-col sm:flex-row sm:items-center gap-3">
+        {[
+          { label: 'Clinic profile', hint: 'Letterhead & contact details' },
+          { label: 'Patient & bill IDs', hint: 'UHID & invoice numbering' },
+        ].map((item, i) => {
+          const active = step === i;
+          const done = step > i;
+          return (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => setStep(i)}
+              className="flex-1 flex items-center gap-3 rounded-xl px-3 py-2 text-left border transition-all"
+              style={{
+                background: active ? 'var(--primary-soft)' : 'transparent',
+                borderColor: active ? 'var(--primary)' : 'transparent',
+              }}
+            >
+              <span
+                className="tnum h-7 w-7 rounded-full inline-flex items-center justify-center text-xs font-bold shrink-0"
+                style={{
+                  background: done ? 'var(--success)' : active ? 'var(--primary)' : 'var(--surface-muted)',
+                  color: done || active ? '#fff' : 'var(--muted)',
+                }}
+              >
+                {done ? <CheckCircle className="w-4 h-4" /> : i + 1}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-xs font-semibold" style={{ color: active ? 'var(--primary-text)' : 'var(--text)' }}>
+                  {item.label}
+                </span>
+                <span className="block text-[11px] truncate" style={{ color: 'var(--muted)' }}>
+                  {item.hint}
+                </span>
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {error && (

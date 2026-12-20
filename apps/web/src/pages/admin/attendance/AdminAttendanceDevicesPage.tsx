@@ -1,11 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
-  ArrowLeft, Loader2, Smartphone, Globe, Fingerprint,
-  Search, ShieldX, CheckCircle2, Clock,
+  Loader2, Smartphone, Globe, Fingerprint,
+  ShieldX, CheckCircle2, Clock,
 } from 'lucide-react';
 import { attendanceApi } from '../../../services/attendance';
 import { formatDate } from '../../../lib/format';
+import {
+  ConfirmDialog,
+  EmptyState,
+  PageHeader,
+  SearchInput,
+  TableSkeleton,
+  toast,
+} from '../../../components/ui';
 
 function relativeTime(iso?: string | null) {
   if (!iso) return '—';
@@ -46,9 +53,9 @@ export function AdminAttendanceDevicesPage() {
   const [rows, setRows]     = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError]   = useState<string | null>(null);
-  const [msg, setMsg]       = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [revoking, setRevoking] = useState<string | null>(null);
+  const [revokeTarget, setRevokeTarget] = useState<{ id: string; name: string } | null>(null);
 
   const load = () =>
     attendanceApi
@@ -59,13 +66,14 @@ export function AdminAttendanceDevicesPage() {
 
   useEffect(() => { load(); }, []);
 
-  const revoke = async (id: string, name: string) => {
-    if (!confirm(`Revoke device for ${name}? They must register again.`)) return;
-    setRevoking(id);
+  const confirmRevoke = async () => {
+    if (!revokeTarget) return;
+    setRevoking(revokeTarget.id);
     setError(null);
     try {
-      await attendanceApi.revokeDevice(id);
-      setMsg('Device revoked.');
+      await attendanceApi.revokeDevice(revokeTarget.id);
+      toast.success(`Device revoked for ${revokeTarget.name}.`);
+      setRevokeTarget(null);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Revoke failed');
@@ -86,18 +94,23 @@ export function AdminAttendanceDevicesPage() {
 
   return (
     <div className="space-y-5">
-      {/* Header */}
-      <div className="flex items-center gap-2">
-        <Link to="/admin/attendance" className="btn-ghost p-2">
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <div>
-          <h1 className="text-xl font-bold">Attendance devices</h1>
-          <p className="text-sm text-[var(--muted)]">Registered staff devices for check-in</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Attendance devices"
+        subtitle="Registered staff devices for check-in"
+        backTo="/admin/attendance"
+      />
 
-      {msg   && <div className="flex gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700"><CheckCircle2 className="h-4 w-4 shrink-0" />{msg}</div>}
+      <ConfirmDialog
+        open={Boolean(revokeTarget)}
+        onClose={() => setRevokeTarget(null)}
+        onConfirm={confirmRevoke}
+        title="Revoke staff device?"
+        description={revokeTarget ? `Revoke device for ${revokeTarget.name}? They must register again.` : ''}
+        confirmLabel="Revoke device"
+        variant="danger"
+        loading={Boolean(revoking)}
+      />
+
       {error && <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
 
       {/* Summary */}
@@ -119,24 +132,27 @@ export function AdminAttendanceDevicesPage() {
       )}
 
       {/* Search */}
-      <div className="relative">
-        <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
-        <input
-          className="input pl-9 max-w-xs"
-          placeholder="Search by name or email…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
+      <SearchInput
+        value={search}
+        onChange={setSearch}
+        placeholder="Search by name or email…"
+        className="max-w-xs"
+      />
 
       {loading ? (
-        <div className="flex justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-[var(--primary)]" />
+        <TableSkeleton rows={5} cols={7} />
+      ) : filtered.length === 0 ? (
+        <div className="card p-6">
+          <EmptyState
+            icon={<Smartphone className="w-5 h-5" />}
+            title={search ? 'No devices match your search' : 'No devices registered'}
+            description="Staff devices appear here after employees complete device registration."
+          />
         </div>
       ) : (
         <div className="card overflow-x-auto p-0">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
+          <table className="w-full text-sm min-w-[700px]">
+            <thead className="bg-[var(--surface-muted)] text-left text-xs uppercase text-[var(--muted)]">
               <tr>
                 <th className="px-4 py-2.5">Employee</th>
                 <th className="px-4 py-2.5">Platform</th>
@@ -148,9 +164,9 @@ export function AdminAttendanceDevicesPage() {
                 <th className="px-4 py-2.5" />
               </tr>
             </thead>
-            <tbody className="divide-y">
+            <tbody className="divide-y divide-[var(--border)]">
               {filtered.map((r) => (
-                <tr key={r.id} className="hover:bg-slate-50">
+                <tr key={r.id} className="hover:bg-[var(--surface-muted)]/60">
                   <td className="px-4 py-3">
                     <p className="font-medium">{r.user?.name}</p>
                     <p className="text-xs text-[var(--muted)]">{r.user?.email}</p>
@@ -198,7 +214,7 @@ export function AdminAttendanceDevicesPage() {
                         type="button"
                         className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50 transition disabled:opacity-50"
                         disabled={revoking === r.id}
-                        onClick={() => revoke(r.id, r.user?.name || 'this user')}
+                        onClick={() => setRevokeTarget({ id: r.id, name: r.user?.name || 'this user' })}
                       >
                         {revoking === r.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <ShieldX className="h-3 w-3" />}
                         Revoke
@@ -207,13 +223,6 @@ export function AdminAttendanceDevicesPage() {
                   </td>
                 </tr>
               ))}
-              {!filtered.length && (
-                <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-[var(--muted)]">
-                    {search ? 'No devices match your search.' : 'No devices registered.'}
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
         </div>

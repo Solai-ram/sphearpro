@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { inventoryApi } from '../../services/inventory';
 import { HospitalReportQueryBar } from '../../components/reports/HospitalReportQueryBar';
+import { PageHeader } from '../../components/ui';
 import type { Product } from '../../types/inventory';
 
 function money(value?: number | string | null) {
@@ -148,47 +149,45 @@ export function InventoryStockReportPage() {
 
   return (
     <div className="space-y-4">
-      {/* 1. Header Banner */}
-      <div className="bg-[#2980b9] text-white px-4 py-2.5 rounded-lg flex items-center justify-between shadow-xs">
-        <div className="flex items-center gap-2">
-          <Package className="w-5 h-5 text-white" />
-          <h1 className="text-base font-bold tracking-wide uppercase">STOCK REPORT</h1>
-          <span className="text-xs text-blue-100 font-normal pl-2 border-l border-blue-400">
-            Real-time On-Hand Inventory & Stock Valuation
-          </span>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setFilterCollapsed((p) => !p)}
-          className="p-1 rounded hover:bg-white/10 text-white transition-colors cursor-pointer"
-          title={filterCollapsed ? 'Expand Filter Panel' : 'Collapse Filter Panel'}
-        >
-          {filterCollapsed ? <ChevronDown className="w-5 h-5" /> : <ChevronUp className="w-5 h-5" />}
-        </button>
-      </div>
+      <PageHeader
+        title="Stock Report"
+        subtitle="Real-time On-Hand Inventory & Stock Valuation"
+        icon={<Package className="w-6 h-6 text-indigo-600" />}
+        backTo="/reports"
+        className="print:hidden"
+        actions={
+          <button
+            type="button"
+            onClick={() => setFilterCollapsed((p) => !p)}
+            className="btn-secondary text-xs"
+          >
+            {filterCollapsed ? <ChevronDown className="w-4 h-4 mr-1" /> : <ChevronUp className="w-4 h-4 mr-1" />}
+            {filterCollapsed ? 'Show Filters' : 'Hide Filters'}
+          </button>
+        }
+      />
 
       {/* 2. Filter Panel (Collapsible) */}
       {!filterCollapsed && (
-        <div className="card p-4 space-y-3 bg-white border border-gray-200 rounded-lg shadow-2xs">
+        <div className="card p-4 space-y-3 print:hidden">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
             <div>
-              <label className="block text-xs text-gray-500 mb-1">Item Name / SKU</label>
+              <label className="block text-xs text-[var(--muted)] mb-1">Item Name / SKU</label>
               <input
                 type="text"
                 placeholder="Product Name or SKU"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden transition-colors"
+                className="input text-xs py-1.5"
               />
             </div>
 
             <div>
-              <label className="block text-xs text-gray-500 mb-1">Category</label>
+              <label className="block text-xs text-[var(--muted)] mb-1">Category</label>
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden text-gray-700 transition-colors"
+                className="input text-xs py-1.5"
               >
                 <option value="ALL">All Categories</option>
                 {categories.map((c) => (
@@ -200,7 +199,7 @@ export function InventoryStockReportPage() {
             </div>
 
             <div className="pb-1.5">
-              <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-gray-700">
+              <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-[var(--text)]">
                 <input
                   type="checkbox"
                   checked={lowOnly}
@@ -211,8 +210,8 @@ export function InventoryStockReportPage() {
               </label>
             </div>
 
-            <div className="flex items-end pb-1 text-xs text-gray-600">
-              <span className="font-semibold text-blue-700">
+            <div className="flex items-end pb-1 text-xs text-[var(--muted)]">
+              <span className="font-semibold text-[var(--primary)]">
                 Products: {filteredItems.length}
               </span>
             </div>

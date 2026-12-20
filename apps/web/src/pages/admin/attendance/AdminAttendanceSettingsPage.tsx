@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import {
-  ArrowLeft, Loader2, Save, Plus, MapPin, Clock,
+  Loader2, Save, Plus, MapPin, Clock,
   CheckCircle2, AlertCircle, UserCheck,
 } from 'lucide-react';
 import { attendanceApi } from '../../../services/attendance';
 import { usersApi } from '../../../services/admin';
+import { CardSkeleton, PageHeader } from '../../../components/ui';
 
 const WEEK_DAYS = [
   [0, 'Sunday'], [1, 'Monday'], [2, 'Tuesday'], [3, 'Wednesday'],
@@ -117,21 +117,16 @@ export function AdminAttendanceSettingsPage() {
 
   if (!form) {
     return (
-      <div className="flex justify-center py-16">
-        <Loader2 className="h-6 w-6 animate-spin text-[var(--primary)]" />
+      <div className="mx-auto max-w-2xl space-y-4">
+        <CardSkeleton rows={3} />
+        <CardSkeleton rows={5} />
       </div>
     );
   }
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      {/* Header */}
-      <div className="flex items-center gap-2">
-        <Link to="/admin/attendance" className="btn-ghost p-2">
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <h1 className="text-xl font-bold">Attendance settings</h1>
-      </div>
+      <PageHeader title="Attendance settings" backTo="/admin/attendance" />
 
       {msg   && <div className="flex gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />{msg}</div>}
       {error && <div className="flex gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />{error}</div>}

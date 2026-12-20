@@ -7,7 +7,6 @@ import {
   Calendar,
   FileWarning,
   Package,
-  Search,
   Target,
   Users,
 } from 'lucide-react';
@@ -15,6 +14,16 @@ import {
   dashboardApi,
   type TherapyPatientDashboardResponse,
 } from '../../services/dashboard';
+import {
+  EmptyState,
+  FilterBar,
+  PageHeader,
+  SearchInput,
+  StatCard,
+  StatGridSkeleton,
+  StatusBadge,
+  TableSkeleton,
+} from '../../components/ui';
 
 export function TherapyPatientDashboardPage() {
   const [data, setData] = useState<TherapyPatientDashboardResponse | null>(null);
@@ -49,97 +58,65 @@ export function TherapyPatientDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <Activity className="w-6 h-6 text-indigo-600" /> Therapy Patient Dashboard
-          </h1>
-          <p className="text-sm text-gray-500">
-            Treatment tracking, package utilization, attendance, goal progress, and pending SOAP reports.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Link to="/therapy/group-sessions" className="btn-secondary text-sm">
-            Group Sessions
-          </Link>
-          <Link to="/therapy" className="btn-secondary text-sm">
-            All Cases
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title="Therapy Patient Dashboard"
+        subtitle="Treatment tracking, package utilization, attendance, goal progress, and pending SOAP reports."
+        icon={<Activity className="w-6 h-6 text-indigo-600" />}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Link to="/therapy/group-sessions" className="btn-secondary text-sm">
+              Group Sessions
+            </Link>
+            <Link to="/therapy" className="btn-secondary text-sm">
+              All Cases
+            </Link>
+          </div>
+        }
+      />
 
       {error && (
-        <div className="p-4 rounded-lg bg-red-50 text-red-700 text-sm flex items-center gap-2">
+        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {k && (
+      {loading && !k ? (
+        <StatGridSkeleton count={5} />
+      ) : k ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          <div className="card p-4">
-            <div className="flex items-center justify-between text-xs text-gray-500">
-              <span>Active Cases</span>
-              <Users className="w-4 h-4 text-blue-600" />
-            </div>
-            <div className="text-2xl font-bold text-gray-900 mt-1">{k.activeCasesCount}</div>
-          </div>
-
-          <div className="card p-4">
-            <div className="flex items-center justify-between text-xs text-gray-500">
-              <span>Sessions This Week</span>
-              <Calendar className="w-4 h-4 text-indigo-600" />
-            </div>
-            <div className="text-2xl font-bold text-gray-900 mt-1">{k.sessionsThisWeekCount}</div>
-          </div>
-
-          <div className="card p-4">
-            <div className="flex items-center justify-between text-xs text-gray-500">
-              <span>Pending SOAP Notes</span>
-              <FileWarning
-                className={`w-4 h-4 ${
-                  k.pendingSoapNotesCount > 0 ? 'text-amber-600' : 'text-gray-400'
-                }`}
-              />
-            </div>
-            <div
-              className={`text-2xl font-bold mt-1 ${
-                k.pendingSoapNotesCount > 0 ? 'text-amber-700' : 'text-gray-900'
-              }`}
-            >
-              {k.pendingSoapNotesCount}
-            </div>
-          </div>
-
-          <div className="card p-4">
-            <div className="flex items-center justify-between text-xs text-gray-500">
-              <span>Expiring Packages</span>
-              <Package
-                className={`w-4 h-4 ${
-                  k.expiringPackagesCount > 0 ? 'text-rose-600' : 'text-gray-400'
-                }`}
-              />
-            </div>
-            <div
-              className={`text-2xl font-bold mt-1 ${
-                k.expiringPackagesCount > 0 ? 'text-rose-700' : 'text-gray-900'
-              }`}
-            >
-              {k.expiringPackagesCount}
-            </div>
-          </div>
-
-          <div className="card p-4">
-            <div className="flex items-center justify-between text-xs text-gray-500">
-              <span>Overall Attendance</span>
-              <Target className="w-4 h-4 text-emerald-600" />
-            </div>
-            <div className="text-2xl font-bold text-emerald-700 mt-1">
-              {k.overallAttendancePercent}%
-            </div>
-          </div>
+          <StatCard
+            label="Active Cases"
+            value={k.activeCasesCount}
+            icon={<Users className="w-4 h-4" />}
+            tone="info"
+          />
+          <StatCard
+            label="Sessions This Week"
+            value={k.sessionsThisWeekCount}
+            icon={<Calendar className="w-4 h-4" />}
+            tone="primary"
+          />
+          <StatCard
+            label="Pending SOAP Notes"
+            value={k.pendingSoapNotesCount}
+            icon={<FileWarning className="w-4 h-4" />}
+            tone={k.pendingSoapNotesCount > 0 ? 'warning' : 'neutral'}
+          />
+          <StatCard
+            label="Expiring Packages"
+            value={k.expiringPackagesCount}
+            icon={<Package className="w-4 h-4" />}
+            tone={k.expiringPackagesCount > 0 ? 'danger' : 'neutral'}
+          />
+          <StatCard
+            label="Overall Attendance"
+            value={`${k.overallAttendancePercent}%`}
+            icon={<Target className="w-4 h-4" />}
+            tone="success"
+          />
         </div>
-      )}
+      ) : null}
 
       {/* Charts */}
       {data && (
@@ -186,7 +163,7 @@ export function TherapyPatientDashboardPage() {
       )}
 
       {/* Filters */}
-      <div className="card p-4 flex flex-wrap items-center justify-between gap-3">
+      <FilterBar>
         <div className="flex flex-wrap gap-1.5">
           {(
             [
@@ -200,10 +177,10 @@ export function TherapyPatientDashboardPage() {
               key={pill.key}
               type="button"
               onClick={() => setAttentionFilter(pill.key)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium border ${
+              className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
                 attentionFilter === pill.key
-                  ? 'bg-indigo-600 text-white border-indigo-600'
-                  : 'bg-white text-gray-700 border-gray-300'
+                  ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                  : 'bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:bg-[var(--surface-muted)]'
               }`}
             >
               {pill.label}
@@ -211,19 +188,15 @@ export function TherapyPatientDashboardPage() {
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              className="input pl-9 text-sm"
-              placeholder="Search patient or case..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && load()}
-            />
-          </div>
+        <div className="flex flex-wrap items-center gap-2 ml-auto">
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search patient or case..."
+            className="w-56"
+          />
           <select
-            className="input text-sm"
+            className="input text-sm w-auto"
             value={status}
             onChange={(e) => setStatus(e.target.value)}
           >
@@ -235,12 +208,23 @@ export function TherapyPatientDashboardPage() {
             Search
           </button>
         </div>
-      </div>
+      </FilterBar>
 
       {/* Patient Treatment Table */}
       <div className="card overflow-x-auto">
+        {loading ? (
+          <div className="p-4">
+            <TableSkeleton rows={5} cols={5} />
+          </div>
+        ) : !data || data.patients.length === 0 ? (
+          <EmptyState
+            icon={<Activity className="w-5 h-5" />}
+            title="No matching therapy patients"
+            description="No therapy patients match the current status or attention filters."
+          />
+        ) : (
         <table className="min-w-full text-sm">
-          <thead className="bg-gray-50 text-xs text-gray-600 uppercase">
+          <thead className="bg-[var(--surface-muted)] text-xs text-[var(--muted)] uppercase">
             <tr>
               <th className="px-4 py-3 text-left">Patient & Case</th>
               <th className="px-4 py-3 text-left">Package Utilization</th>
@@ -249,36 +233,23 @@ export function TherapyPatientDashboardPage() {
               <th className="px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100">
-            {loading ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
-                  Loading therapy patients...
-                </td>
-              </tr>
-            ) : !data || data.patients.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
-                  No therapy patients match the current filters.
-                </td>
-              </tr>
-            ) : (
-              data.patients.map((row) => {
+          <tbody className="divide-y divide-[var(--border)]">
+              {data.patients.map((row) => {
                 const pkg = row.packageSummary;
                 const pct =
                   pkg && pkg.totalSessions > 0
                     ? Math.min(100, Math.round((pkg.usedSessions / pkg.totalSessions) * 100))
                     : 0;
                 return (
-                  <tr key={row.caseId} className="hover:bg-gray-50/60">
+                  <tr key={row.caseId} className="hover:bg-[var(--surface-muted)]/60">
                     <td className="px-4 py-3">
-                      <div className="font-semibold text-gray-900">
+                      <div className="font-semibold text-[var(--text)]">
                         {row.patient.name}{' '}
-                        <span className="text-xs font-mono text-gray-500">
+                        <span className="text-xs font-mono text-[var(--muted)]">
                           ({row.patient.patientNumber})
                         </span>
                       </div>
-                      <div className="text-xs text-gray-600">
+                      <div className="text-xs text-[var(--muted)]">
                         {row.title} • {row.therapyType}
                         {row.clinician ? ` • ${row.clinician.name}` : ''}
                       </div>
@@ -287,14 +258,14 @@ export function TherapyPatientDashboardPage() {
                       {pkg ? (
                         <div className="space-y-1">
                           <div className="flex justify-between text-xs">
-                            <span className="text-gray-700">
+                            <span className="text-[var(--text)]">
                               {pkg.usedSessions}/{pkg.totalSessions} used
                             </span>
                             <span
                               className={
                                 pkg.isExpiringSoon
                                   ? 'text-rose-700 font-semibold'
-                                  : 'text-gray-500'
+                                  : 'text-[var(--muted)]'
                               }
                             >
                               {pkg.remainingSessions} left
@@ -310,7 +281,7 @@ export function TherapyPatientDashboardPage() {
                           </div>
                         </div>
                       ) : (
-                        <span className="text-xs text-gray-400">No package</span>
+                        <span className="text-xs text-[var(--muted)]">No package</span>
                       )}
                     </td>
                     <td className="px-4 py-3 text-xs space-y-1">
@@ -327,7 +298,7 @@ export function TherapyPatientDashboardPage() {
                         </strong>{' '}
                         ({row.attendance.attended}/{row.attendance.totalFinished})
                       </div>
-                      <div className="text-gray-600">
+                      <div className="text-[var(--muted)]">
                         Goals: {row.goalsSummary.achievedStgs}/{row.goalsSummary.totalStgs} achieved
                       </div>
                     </td>
@@ -344,9 +315,9 @@ export function TherapyPatientDashboardPage() {
                           : 'Not scheduled'}
                       </div>
                       {row.pendingSoapCount > 0 && (
-                        <span className="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-medium">
+                        <StatusBadge tone="warning">
                           {row.pendingSoapCount} SOAP pending
-                        </span>
+                        </StatusBadge>
                       )}
                     </td>
                     <td className="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
@@ -367,10 +338,10 @@ export function TherapyPatientDashboardPage() {
                     </td>
                   </tr>
                 );
-              })
-            )}
+              })}
           </tbody>
         </table>
+        )}
       </div>
     </div>
   );

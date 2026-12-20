@@ -1,10 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Loader2, Sparkles } from 'lucide-react';
+import { AlertCircle, Loader2, Sparkles, Stethoscope } from 'lucide-react';
 import { therapyApi } from '../../services/therapy';
 import type { TherapyNote } from '../../types/therapy';
 import { StructuredSoapEditor } from '../../components/therapy/StructuredSoapEditor';
 import { CaseSoapGoalsPanel } from '../../components/therapy/CaseSoapGoalsPanel';
+import {
+  CardSkeleton,
+  EmptyState,
+  PageHeader,
+  StatusBadge,
+  Tabs,
+  inferStatusTone,
+  toast,
+} from '../../components/ui';
 
 type Outcome = 'COMPLETED' | 'CANCELLED' | 'ABSENT';
 type Tab = 'previous' | 'current' | 'goals';
@@ -137,19 +146,22 @@ export function DoctorSessionWorkspacePage() {
 
   if (loading) {
     return (
-      <div className="flex justify-center py-16">
-        <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
+      <div className="space-y-4 w-full max-w-6xl mx-auto">
+        <CardSkeleton rows={2} />
+        <CardSkeleton rows={6} />
       </div>
     );
   }
 
   if (!workspace) {
     return (
-      <div className="space-y-3 w-full max-w-5xl mx-auto">
-        <Link to="/doctor/sessions" className="text-sm text-blue-600 inline-flex items-center gap-1">
-          <ArrowLeft className="w-4 h-4" /> Back to my sessions
-        </Link>
-        <div className="card p-8 text-center text-red-600">{error || 'Session not found'}</div>
+      <div className="w-full max-w-5xl mx-auto">
+        <EmptyState
+          icon={<Stethoscope className="w-5 h-5" />}
+          title="Session not found"
+          description={error || 'This clinical session could not be loaded.'}
+          action={<Link to="/doctor/sessions" className="btn-secondary">Back to my sessions</Link>}
+        />
       </div>
     );
   }
@@ -161,52 +173,37 @@ export function DoctorSessionWorkspacePage() {
 
   return (
     <div className="space-y-4 w-full max-w-6xl mx-auto">
-      <Link to="/doctor/sessions" className="text-sm text-blue-600 inline-flex items-center gap-1">
-        <ArrowLeft className="w-4 h-4" /> Back to my sessions
-      </Link>
-
-      <div>
-        <h1 className="page-title">{patient?.name || 'Patient'}</h1>
-        <p className="page-subtitle">
-          <span className="font-mono text-xs">{patient?.patientNumber}</span>
-          {' · '}
-          {therapyCase.title}
-          {' · '}
-          {formatWhen(session.scheduledAt)}
-        </p>
-      </div>
+      <PageHeader
+        title={patient?.name || 'Patient'}
+        subtitle={`${patient?.patientNumber || ''} · ${therapyCase.title} · ${formatWhen(session.scheduledAt)}`}
+        backTo="/doctor/sessions"
+        actions={
+          <StatusBadge tone={inferStatusTone(session.status)}>
+            {session.status}
+          </StatusBadge>
+        }
+      />
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm flex gap-2">
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex gap-2">
           <AlertCircle className="w-5 h-5 shrink-0" /> {error}
         </div>
       )}
       {message && (
-        <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">
           {message}
         </div>
       )}
 
-      <div className="flex gap-2 border-b">
-        {(
-          [
-            { key: 'previous' as const, label: 'Previous records' },
-            { key: 'current' as const, label: 'Current session & SOAP Report' },
-            { key: 'goals' as const, label: 'Goals & Progress' },
-          ]
-        ).map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            className={`px-4 py-2 text-sm font-medium border-b-2 ${
-              tab === t.key ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500'
-            }`}
-            onClick={() => setTab(t.key)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        items={[
+          { id: 'previous', label: 'Previous records', count: priorNotes.length || undefined },
+          { id: 'current', label: 'Current session & SOAP Report' },
+          { id: 'goals', label: 'Goals & Progress' },
+        ]}
+        value={tab}
+        onChange={(k) => setTab(k as Tab)}
+      />
 
       {tab === 'previous' && (
         <div className="space-y-3">
@@ -252,7 +249,7 @@ export function DoctorSessionWorkspacePage() {
                       try {
                         await therapyApi.reviewSummary(s.id, true);
                         await load();
-                        setMessage('Summary marked as reviewed.');
+                        toast.success('Summary marked as reviewed.');
                       } catch (err) {
                         setError(err instanceof Error ? err.message : 'Failed to approve summary');
                       }

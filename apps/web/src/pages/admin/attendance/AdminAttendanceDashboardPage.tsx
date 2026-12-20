@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, AlertCircle, Pencil, RefreshCw, Settings, Smartphone, BarChart2, CalendarOff, Search } from 'lucide-react';
 import { attendanceApi } from '../../../services/attendance';
+import { PageHeader } from '../../../components/ui';
 
 const STATUS_META: Record<string, { label: string; cls: string; bg: string }> = {
   PRESENT:    { label: 'Present',    cls: 'text-emerald-700', bg: 'bg-emerald-100' },
@@ -116,19 +117,18 @@ export function AdminAttendanceDashboardPage() {
 
   return (
     <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold">Attendance dashboard</h1>
-          <p className="text-sm text-[var(--muted)]">Staff check-in status for the clinic</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to="/admin/attendance/leave"    className="btn-secondary text-sm inline-flex items-center gap-1.5"><CalendarOff className="h-3.5 w-3.5" />Leave & holidays</Link>
-          <Link to="/admin/attendance/settings" className="btn-secondary text-sm inline-flex items-center gap-1.5"><Settings className="h-3.5 w-3.5" />Settings</Link>
-          <Link to="/admin/attendance/devices"  className="btn-secondary text-sm inline-flex items-center gap-1.5"><Smartphone className="h-3.5 w-3.5" />Devices</Link>
-          <Link to="/admin/attendance/reports"  className="btn-secondary text-sm inline-flex items-center gap-1.5"><BarChart2 className="h-3.5 w-3.5" />Reports</Link>
-        </div>
-      </div>
+      <PageHeader
+        title="Attendance dashboard"
+        subtitle="Staff check-in status for the clinic"
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Link to="/admin/attendance/leave"    className="btn-secondary text-sm inline-flex items-center gap-1.5"><CalendarOff className="h-3.5 w-3.5" />Leave & holidays</Link>
+            <Link to="/admin/attendance/settings" className="btn-secondary text-sm inline-flex items-center gap-1.5"><Settings className="h-3.5 w-3.5" />Settings</Link>
+            <Link to="/admin/attendance/devices"  className="btn-secondary text-sm inline-flex items-center gap-1.5"><Smartphone className="h-3.5 w-3.5" />Devices</Link>
+            <Link to="/admin/attendance/reports"  className="btn-secondary text-sm inline-flex items-center gap-1.5"><BarChart2 className="h-3.5 w-3.5" />Reports</Link>
+          </div>
+        }
+      />
 
       {error && (
         <div className="flex gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700">

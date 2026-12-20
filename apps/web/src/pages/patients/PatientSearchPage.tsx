@@ -16,6 +16,7 @@ import {
 import { patientsApi, type PatientSearchHit } from '../../services/patients';
 import { appointmentsApi } from '../../services/appointments';
 import { ageFromDob, formatAddress } from '../../lib/age';
+import { PageHeader } from '../../components/ui';
 
 type DoctorOption = { id: string; name: string };
 
@@ -167,43 +168,33 @@ export function PatientSearchPage() {
   }, [filteredResults, currentPage, pageSize]);
 
   return (
-    <div className="space-y-5">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-rose-50 rounded-xl text-rose-600">
-            <BookOpen className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-gray-900 sm:text-2xl uppercase">
-              Patient Search
-            </h1>
-            <p className="text-xs text-gray-500">
-              Search by date range, registration number, demographics, or provider
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => handleSearch()}
-            disabled={isLoading}
-            className="inline-flex items-center px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs uppercase tracking-wider shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-          >
-            {isLoading ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Search className="w-4 h-4 mr-1.5" />}
-            Search
-          </button>
-          <button
-            type="button"
-            onClick={handleClear}
-            className="inline-flex items-center px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs uppercase tracking-wider shadow-xs transition-colors cursor-pointer"
-          >
-            <RotateCcw className="w-4 h-4 mr-1.5" />
-            Clear
-          </button>
-        </div>
-      </div>
+    <div className="max-w-7xl mx-auto space-y-4 ui-fade-in">
+      <PageHeader
+        icon={<BookOpen className="w-4 h-4" />}
+        title="Patient Search"
+        subtitle="Search by date range, registration number, demographics, or provider."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => handleSearch()}
+              disabled={isLoading}
+              className="btn-primary text-xs sm:text-sm"
+            >
+              {isLoading ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Search className="w-4 h-4 mr-1.5" />}
+              Search
+            </button>
+            <button
+              type="button"
+              onClick={handleClear}
+              className="btn-secondary text-xs sm:text-sm"
+            >
+              <RotateCcw className="w-4 h-4 mr-1.5" />
+              Clear
+            </button>
+          </>
+        }
+      />
 
       {/* Hospital Filter Panel */}
       <div className="card p-5 space-y-4 bg-white border border-gray-200/80 rounded-xl shadow-xs">

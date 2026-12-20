@@ -1,20 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, Calendar, Loader2, Search, Stethoscope, User, X } from 'lucide-react';
+import { AlertCircle, Calendar, Stethoscope, User, X } from 'lucide-react';
 import { therapyApi } from '../../services/therapy';
 import type { TherapySession } from '../../types/therapy';
 import { useAuth } from '../../auth/AuthContext';
+import {
+  CardSkeleton,
+  EmptyState,
+  FilterBar,
+  PageHeader,
+  SearchInput,
+  StatusBadge,
+  inferStatusTone,
+} from '../../components/ui';
 
 type DateQuickFilter = 'ALL' | 'TODAY' | 'TOMORROW' | 'WEEK' | 'OVERDUE';
 type SortOption = 'ASC' | 'DESC' | 'NAME';
-
-const STATUS_BADGE: Record<string, string> = {
-  SCHEDULED: 'badge-info',
-  COMPLETED: 'badge-success',
-  CANCELLED: 'badge-danger',
-  RESCHEDULED: 'badge-warning',
-  NO_SHOW: 'badge-gray',
-};
 
 function ymdLocal(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -140,27 +141,26 @@ export function DoctorSessionsPage() {
 
   return (
     <div className="space-y-4 w-full max-w-6xl mx-auto">
-      <div>
-        <h1 className="page-title">My appointment patients</h1>
-        <p className="page-subtitle">
-          Only patients assigned to you. Select one to record the session.
-        </p>
-      </div>
+      <PageHeader
+        title="My appointment patients"
+        subtitle="Only patients assigned to you. Select one to record the session."
+        icon={<Stethoscope className="w-6 h-6 text-indigo-600" />}
+      />
 
       {!user?.staffProfileId && (
-        <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-sm flex gap-2">
+        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm flex gap-2">
           <AlertCircle className="w-5 h-5 shrink-0" />
           Your login is not linked to a staff profile. Ask admin to link your user to a doctor staff record.
         </div>
       )}
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm flex gap-2">
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex gap-2">
           <AlertCircle className="w-5 h-5 shrink-0" /> {error}
         </div>
       )}
 
-      <div className="card p-3 space-y-2.5">
+      <FilterBar className="flex-col items-stretch gap-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           {([
             { id: 'ALL', label: 'All' },
@@ -180,27 +180,26 @@ export function DoctorSessionsPage() {
                 }}
                 className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
                   active
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    ? 'bg-[var(--primary)] text-white'
+                    : 'bg-[var(--surface-muted)] text-[var(--text)] hover:opacity-80'
                 }`}
               >
                 {tab.label}
               </button>
             );
           })}
-          <span className="ml-auto text-xs text-gray-500">
+          <span className="ml-auto text-xs text-[var(--muted)]">
             Showing <strong>{filtered.length}</strong> of {sessions.length}
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-          <div className="relative lg:col-span-2">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-            <input
-              className="input pl-9 text-xs py-1.5"
-              placeholder="Search patient name, ID, phone, or case..."
+          <div className="lg:col-span-2">
+            <SearchInput
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={setSearch}
+              placeholder="Search patient name, ID, phone, or case..."
+              className="w-full"
             />
           </div>
           <input
@@ -246,7 +245,7 @@ export function DoctorSessionsPage() {
 
         {caseOptions.length > 1 && (
           <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-500 shrink-0">Case:</span>
+            <span className="text-xs text-[var(--muted)] shrink-0">Case:</span>
             <select
               className="input text-xs py-1 max-w-xs"
               value={caseFilter}
@@ -259,16 +258,28 @@ export function DoctorSessionsPage() {
             </select>
           </div>
         )}
-      </div>
+      </FilterBar>
 
       {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
+        <div className="space-y-3">
+          <CardSkeleton rows={2} />
+          <CardSkeleton rows={2} />
+          <CardSkeleton rows={2} />
         </div>
       ) : filtered.length === 0 ? (
-        <div className="card p-10 text-center text-gray-500">
-          <Stethoscope className="w-8 h-8 mx-auto mb-2 text-gray-300" />
-        No upcoming appointments assigned to you.
+        <div className="card p-6">
+          <EmptyState
+            icon={<Stethoscope className="w-5 h-5" />}
+            title="No upcoming appointments assigned to you"
+            description="Only sessions assigned to you appear here. Reception assigns doctors on the appointments board."
+            action={
+              hasActiveFilters ? (
+                <button type="button" className="btn-secondary text-xs" onClick={clearFilters}>
+                  Clear filters
+                </button>
+              ) : undefined
+            }
+          />
         </div>
       ) : (
         <ul className="space-y-2">
@@ -284,23 +295,23 @@ export function DoctorSessionsPage() {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex gap-3">
-                      <div className="mt-0.5 rounded-full bg-slate-100 p-2 text-slate-600">
+                      <div className="mt-0.5 rounded-full bg-[var(--surface-muted)] p-2 text-[var(--muted)]">
                         <User className="w-4 h-4" />
                       </div>
                       <div>
-                        <p className="font-semibold text-gray-900">{patient?.name || 'Patient'}</p>
-                        <p className="text-xs text-gray-500 font-mono">{patient?.patientNumber}</p>
-                        <p className="text-sm text-gray-600 mt-1">{session.therapyCase?.title}</p>
+                        <p className="font-semibold text-[var(--text)]">{patient?.name || 'Patient'}</p>
+                        <p className="text-xs text-[var(--muted)] font-mono">{patient?.patientNumber}</p>
+                        <p className="text-sm text-[var(--muted)] mt-1">{session.therapyCase?.title}</p>
                       </div>
                     </div>
-                    <div className="text-right text-sm text-gray-600 space-y-1">
+                    <div className="text-right text-sm text-[var(--muted)] space-y-1">
                       <p className="inline-flex items-center gap-1">
                         <Calendar className="w-3.5 h-3.5" /> {when.date}
                       </p>
-                      <p className="font-medium text-gray-900">{when.time}</p>
-                      <span className={`${STATUS_BADGE[session.status] || 'badge-gray'} text-[10px]`}>
+                      <p className="font-medium text-[var(--text)]">{when.time}</p>
+                      <StatusBadge tone={inferStatusTone(session.status)}>
                         {session.status}
-                      </span>
+                      </StatusBadge>
                     </div>
                   </div>
                 </button>
@@ -310,7 +321,7 @@ export function DoctorSessionsPage() {
         </ul>
       )}
 
-      <p className="text-xs text-gray-400">
+      <p className="text-xs text-[var(--muted)]">
         Only sessions assigned to you appear here (today and overdue up to 14 days). Reception assigns doctors on the appointments board.
       </p>
     </div>

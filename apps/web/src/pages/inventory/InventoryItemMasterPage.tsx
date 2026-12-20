@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { inventoryApi } from '../../services/inventory';
 import type { Product, ProductCategory } from '../../types/inventory';
+import { PageHeader } from '../../components/ui';
 
 function money(value?: number | string | null) {
   return `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -271,14 +272,12 @@ export function InventoryItemMasterPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-start">
-        <div>
-          <h1 className="text-xl font-bold text-gray-900">Item Master</h1>
-          <p className="text-sm text-gray-500">
-            Catalog of hearing aids, styles (BTE, RIC, CIC), accessories, and inventory items.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title="Item Master"
+        subtitle="Catalog of hearing aids, styles (BTE, RIC, CIC), accessories, and inventory items."
+        icon={<Package className="w-6 h-6 text-indigo-600" />}
+        backTo="/inventory"
+      />
 
       {error && (
         <div className="p-3 rounded-lg bg-red-50 text-red-700 flex items-center justify-between text-sm">

@@ -14,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { whatsappApi, type WhatsappMonitorMessage, type WhatsappMonitorResponse } from '../../services/whatsapp';
+import { PageHeader, StatCard } from '../../components/ui';
 
 const STATUS_BADGE: Record<string, string> = {
   QUEUED: 'bg-slate-100 text-slate-700',
@@ -112,84 +113,35 @@ export function WhatsappMonitorPage() {
 
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-            <MessageSquare className="h-5 w-5" />
-          </span>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">WhatsApp Delivery Monitor</h1>
-            <p className="text-sm text-gray-500">
-              Track invoice PDFs sent to patients on WhatsApp. Resend failed messages.
-            </p>
+      <PageHeader
+        title="WhatsApp Delivery Monitor"
+        subtitle="Track invoice PDFs sent to patients on WhatsApp. Resend failed messages."
+        icon={<MessageSquare className="h-5 w-5 text-emerald-600" />}
+        actions={
+          <div className="flex items-center gap-2">
+            <Link to="/settings" className="btn-secondary px-3 py-2 text-xs">
+              WhatsApp settings
+            </Link>
+            <button
+              type="button"
+              onClick={() => load()}
+              disabled={isLoading}
+              className="btn-primary px-4 py-2 text-xs"
+            >
+              {isLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+              Refresh
+            </button>
           </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link to="/settings" className="btn-secondary px-3 py-2 text-xs">
-            WhatsApp settings
-          </Link>
-          <button
-            type="button"
-            onClick={() => load()}
-            disabled={isLoading}
-            className="btn-primary px-4 py-2 text-xs"
-          >
-            {isLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-            Refresh
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Summary cards */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <div className="card flex items-center gap-3 p-4">
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
-            <FileText className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="text-xs text-gray-500">Total messages</p>
-            <p className="text-xl font-bold text-gray-900">{summary?.total ?? 0}</p>
-          </div>
-        </div>
-        <div className="card flex items-center gap-3 p-4">
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
-            <Clock className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="text-xs text-gray-500">Queued</p>
-            <p className="text-xl font-bold text-gray-900">{summary?.queued ?? 0}</p>
-          </div>
-        </div>
-        <div className="card flex items-center gap-3 p-4">
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-            <Send className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="text-xs text-gray-500">Sent</p>
-            <p className="text-xl font-bold text-gray-900">{summary?.sent ?? 0}</p>
-          </div>
-        </div>
-        <div className="card flex items-center gap-3 p-4">
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-            <CheckCircle2 className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="text-xs text-gray-500">Delivered / Read</p>
-            <p className="text-xl font-bold text-gray-900">
-              {(summary?.delivered ?? 0) + (summary?.read ?? 0)}
-            </p>
-          </div>
-        </div>
-        <div className="card flex items-center gap-3 p-4">
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-rose-50 text-rose-600">
-            <XCircle className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="text-xs text-gray-500">Failed</p>
-            <p className="text-xl font-bold text-gray-900">{summary?.failed ?? 0}</p>
-          </div>
-        </div>
+        <StatCard label="Total messages" value={summary?.total ?? 0} icon={<FileText className="h-4 w-4" />} tone="neutral" />
+        <StatCard label="Queued" value={summary?.queued ?? 0} icon={<Clock className="h-4 w-4" />} tone="neutral" />
+        <StatCard label="Sent" value={summary?.sent ?? 0} icon={<Send className="h-4 w-4" />} tone="info" />
+        <StatCard label="Delivered / Read" value={(summary?.delivered ?? 0) + (summary?.read ?? 0)} icon={<CheckCircle2 className="h-4 w-4" />} tone="success" />
+        <StatCard label="Failed" value={summary?.failed ?? 0} icon={<XCircle className="h-4 w-4" />} tone={(summary?.failed ?? 0) > 0 ? 'danger' : 'neutral'} />
       </div>
 
       {error && (

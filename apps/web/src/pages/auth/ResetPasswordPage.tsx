@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Eye, EyeOff, Loader2, Lock, ArrowLeft, CheckCircle, AlertCircle } from 'lucide-react';
 import { AuthShell } from '../../components/AuthShell';
+import { PasswordStrength } from '../../components/ui';
 
 const resetPasswordSchema = z
   .object({
@@ -29,10 +30,12 @@ export function ResetPasswordPage() {
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors },
   } = useForm<ResetPasswordForm>({
     resolver: zodResolver(resetPasswordSchema),
   });
+  const watchedPassword = watch('password', '');
 
   useEffect(() => {
     if (!token) {
@@ -143,6 +146,7 @@ export function ResetPasswordPage() {
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
+          <PasswordStrength password={watchedPassword} />
           {errors.password && <p className="auth-field-error">{errors.password.message}</p>}
         </div>
 

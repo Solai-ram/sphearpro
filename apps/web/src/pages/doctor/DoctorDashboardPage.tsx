@@ -20,6 +20,12 @@ import {
   dashboardApi,
   type DoctorPerformanceResponse,
 } from '../../services/dashboard';
+import {
+  PageHeader,
+  StatCard,
+  StatGridSkeleton,
+  StatusBadge,
+} from '../../components/ui';
 
 export function DoctorDashboardPage() {
   const { user } = useAuth();
@@ -81,123 +87,89 @@ export function DoctorDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <Stethoscope className="w-6 h-6 text-indigo-600" />
-            {data?.doctor
-              ? `${data.doctor.name} — Performance Dashboard`
-              : 'Doctor Performance Dashboard'}
-          </h1>
-          <p className="text-sm text-gray-500">
-            {data?.doctor
-              ? [data.doctor.qualification, data.doctor.specialization, data.doctor.registrationNumber]
-                  .filter(Boolean)
-                  .join(' • ') || 'Individual clinician statistics & session queue'
-              : 'Clinic-wide doctor statistics, consultation counts, and SOAP completion'}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {isAdmin && (
-            <select
-              className="input text-sm"
-              value={selectedDoctorId}
-              onChange={(e) => setSelectedDoctorId(e.target.value)}
-            >
-              <option value="all">All Doctors (Overview)</option>
-              {doctors.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name} ({d.staffType})
-                </option>
-              ))}
-            </select>
-          )}
-          <DateRangeFilter value={range} onChange={setRange} />
-        </div>
-      </div>
+      <PageHeader
+        title={
+          data?.doctor
+            ? `${data.doctor.name} — Performance Dashboard`
+            : 'Doctor Performance Dashboard'
+        }
+        subtitle={
+          data?.doctor
+            ? [data.doctor.qualification, data.doctor.specialization, data.doctor.registrationNumber]
+                .filter(Boolean)
+                .join(' • ') || 'Individual clinician statistics & session queue'
+            : 'Clinic-wide doctor statistics, consultation counts, and SOAP completion'
+        }
+        icon={<Stethoscope className="w-6 h-6 text-indigo-600" />}
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            {isAdmin && (
+              <select
+                className="input text-sm w-auto"
+                value={selectedDoctorId}
+                onChange={(e) => setSelectedDoctorId(e.target.value)}
+              >
+                <option value="all">All Doctors (Overview)</option>
+                {doctors.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name} ({d.staffType})
+                  </option>
+                ))}
+              </select>
+            )}
+            <DateRangeFilter value={range} onChange={setRange} />
+          </div>
+        }
+      />
 
       {error && (
-        <div className="p-4 rounded-lg bg-red-50 text-red-700 text-sm flex items-center gap-2">
+        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {loading && !data ? (
-        <div className="card p-8 text-center text-sm text-gray-500">Loading doctor statistics...</div>
+        <StatGridSkeleton count={5} />
       ) : data && k ? (
         <>
           {/* KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-            <div className="card p-4">
-              <div className="flex items-center justify-between text-xs text-gray-500">
-                <span>Unique Patients</span>
-                <Users className="w-4 h-4 text-blue-600" />
-              </div>
-              <div className="text-2xl font-bold text-gray-900 mt-1">{k.uniquePatientsSeen}</div>
-              <div className="text-xs text-gray-500 mt-1">
-                {k.newPatientsCount} new • {k.repeatPatientsCount} repeat
-              </div>
-            </div>
-
-            <div className="card p-4">
-              <div className="flex items-center justify-between text-xs text-gray-500">
-                <span>OP Consultations</span>
-                <Stethoscope className="w-4 h-4 text-sky-600" />
-              </div>
-              <div className="text-2xl font-bold text-gray-900 mt-1">{k.opConsultationsCount}</div>
-              <div className="text-xs text-gray-500 mt-1">
-                {k.appointmentsCount} scheduled appts
-              </div>
-            </div>
-
-            <div className="card p-4">
-              <div className="flex items-center justify-between text-xs text-gray-500">
-                <span>Therapy Sessions</span>
-                <Activity className="w-4 h-4 text-emerald-600" />
-              </div>
-              <div className="text-2xl font-bold text-gray-900 mt-1">
-                {k.therapySessions.completed}/{k.therapySessions.total}
-              </div>
-              <div className="text-xs text-gray-500 mt-1">
-                {k.therapySessions.completionRatePercent}% completion • {k.activeTherapyCasesCount} active cases
-              </div>
-            </div>
-
-            <div className="card p-4">
-              <div className="flex items-center justify-between text-xs text-gray-500">
-                <span>Pending SOAP Sign</span>
-                <FileWarning
-                  className={`w-4 h-4 ${
-                    k.pendingSoapNotesCount > 0 ? 'text-amber-600' : 'text-gray-400'
-                  }`}
-                />
-              </div>
-              <div
-                className={`text-2xl font-bold mt-1 ${
-                  k.pendingSoapNotesCount > 0 ? 'text-amber-700' : 'text-gray-900'
-                }`}
-              >
-                {k.pendingSoapNotesCount}
-              </div>
-              <div className="text-xs text-gray-500 mt-1">
-                {k.signedSoapNotesCount} signed & locked
-              </div>
-            </div>
-
-            <div className="card p-4">
-              <div className="flex items-center justify-between text-xs text-gray-500">
-                <span>Avg Session Duration</span>
-                <Clock className="w-4 h-4 text-indigo-600" />
-              </div>
-              <div className="text-2xl font-bold text-gray-900 mt-1">
-                {k.avgActualDurationMinutes != null ? `${k.avgActualDurationMinutes} min` : '—'}
-              </div>
-              <div className="text-xs text-gray-500 mt-1">
-                Goals achieved: {data.goalOutcomes.achieved}
-              </div>
-            </div>
+            <StatCard
+              label="Unique Patients"
+              value={k.uniquePatientsSeen}
+              hint={`${k.newPatientsCount} new • ${k.repeatPatientsCount} repeat`}
+              icon={<Users className="w-4 h-4" />}
+              tone="info"
+            />
+            <StatCard
+              label="OP Consultations"
+              value={k.opConsultationsCount}
+              hint={`${k.appointmentsCount} scheduled appts`}
+              icon={<Stethoscope className="w-4 h-4" />}
+              tone="primary"
+            />
+            <StatCard
+              label="Therapy Sessions"
+              value={`${k.therapySessions.completed}/${k.therapySessions.total}`}
+              hint={`${k.therapySessions.completionRatePercent}% completion • ${k.activeTherapyCasesCount} active cases`}
+              icon={<Activity className="w-4 h-4" />}
+              tone="success"
+            />
+            <StatCard
+              label="Pending SOAP Sign"
+              value={k.pendingSoapNotesCount}
+              hint={`${k.signedSoapNotesCount} signed & locked`}
+              icon={<FileWarning className="w-4 h-4" />}
+              tone={k.pendingSoapNotesCount > 0 ? 'warning' : 'neutral'}
+            />
+            <StatCard
+              label="Avg Session Duration"
+              value={k.avgActualDurationMinutes != null ? `${k.avgActualDurationMinutes} min` : '—'}
+              hint={`Goals achieved: ${data.goalOutcomes.achieved}`}
+              icon={<Clock className="w-4 h-4" />}
+              tone="primary"
+            />
           </div>
 
           {/* Charts */}
@@ -382,13 +354,13 @@ export function DoctorDashboardPage() {
                   {data.pendingSoapSessions.map((item) => (
                     <div key={item.sessionId} className="py-2 flex items-center justify-between gap-2 text-xs">
                       <div>
-                        <p className="font-medium text-gray-900">
+                        <p className="font-medium text-[var(--text)]">
                           {item.patientName} ({item.patientNumber})
                         </p>
-                        <p className="text-gray-500">
-                          {new Date(item.scheduledAt).toLocaleDateString('en-IN')} • {item.caseTitle} •{' '}
-                          <span className="text-amber-700 font-medium">{item.noteStatus}</span>
-                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[var(--muted)] mt-0.5">
+                          <span>{new Date(item.scheduledAt).toLocaleDateString('en-IN')} • {item.caseTitle}</span>
+                          <StatusBadge tone="warning">{item.noteStatus}</StatusBadge>
+                        </div>
                       </div>
                       <Link to={`/doctor/sessions/${item.sessionId}`} className="btn-primary text-xs">
                         Sign SOAP

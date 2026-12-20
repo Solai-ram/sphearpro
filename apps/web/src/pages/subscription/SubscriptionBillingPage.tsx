@@ -12,6 +12,7 @@ import {
 import { fetchApi } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 import { PRODUCT_NAME, STANDARD_PLAN_LABEL } from '../../lib/product';
+import { PageHeader } from '../../components/ui';
 import {
   type ClinicSeatUsage,
   type ClinicSubscription,
@@ -170,25 +171,22 @@ export function SubscriptionBillingPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl py-8 px-1">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-sm font-medium text-[var(--primary-text)]">{PRODUCT_NAME}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Subscription & billing</h1>
-          <p className="mt-1 text-sm text-[var(--muted)]">
-            Manage your clinic plan, renewals, and SaaS invoices (separate from patient billing).
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn-secondary inline-flex items-center gap-2 text-sm"
-          disabled={loading || busy}
-          onClick={() => void load()}
-        >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
-      </div>
+    <div className="mx-auto max-w-3xl py-6 px-1">
+      <PageHeader
+        title="Subscription & billing"
+        subtitle={`${PRODUCT_NAME} · Manage your clinic plan, renewals, and SaaS invoices (separate from patient billing).`}
+        actions={
+          <button
+            type="button"
+            className="btn-secondary inline-flex items-center gap-2 text-sm"
+            disabled={loading || busy}
+            onClick={() => void load()}
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        }
+      />
 
       {loading && (
         <div className="mt-12 flex justify-center text-[var(--muted)]">

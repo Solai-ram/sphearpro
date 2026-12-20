@@ -1,10 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Loader2, AlertCircle, FileDown, MessageSquare } from 'lucide-react';
+import { Loader2, AlertCircle, FileDown, MessageSquare, Receipt } from 'lucide-react';
 import { billingApi } from '../../services/billing';
 import { formatDateTime } from '../../lib/format';
 import { whatsappApi } from '../../services/whatsapp';
 import type { Invoice, PaymentMethod } from '../../types/billing';
+import {
+  CardSkeleton,
+  ConfirmDialog,
+  EmptyState,
+  PageHeader,
+  StatCard,
+  StatusBadge,
+  inferStatusTone,
+  toast,
+} from '../../components/ui';
 
 function rupees(value?: number | string) {
   return `₹${Number(value || 0).toFixed(2)}`;
@@ -25,6 +35,8 @@ export function InvoiceDetailPage() {
   const payingRef = useRef(false);
   const [refunding, setRefunding] = useState(false);
   const refundingRef = useRef(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
   const reload = async () => {
     if (!id) return;
@@ -46,76 +58,94 @@ export function InvoiceDetailPage() {
     load();
   }, [id]);
 
-  if (isLoading) return <div className="p-12 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>;
-  if (!invoice) return <div className="p-8 text-gray-500">Invoice not found</div>;
+  if (isLoading) {
+    return (
+      <div className="max-w-4xl mx-auto space-y-4">
+        <CardSkeleton rows={2} />
+        <CardSkeleton rows={5} />
+      </div>
+    );
+  }
+  if (!invoice) {
+    return (
+      <div className="max-w-4xl mx-auto">
+        <EmptyState
+          icon={<Receipt className="w-5 h-5" />}
+          title="Invoice not found"
+          description="This invoice could not be loaded."
+          action={<Link to="/billing" className="btn-secondary">Back to billing</Link>}
+        />
+      </div>
+    );
+  }
 
   const outstanding = Number(invoice.outstanding || 0);
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <Link to="/billing" className="btn-ghost"><ArrowLeft className="w-4 h-4" /></Link>
-        <div>
-          <h1 className="text-2xl font-bold font-mono">{invoice.invoiceNumber}</h1>
-          <p className="text-gray-500 flex flex-wrap items-center gap-2">
-            <span>{invoice.patient?.name} · {invoice.status.replace('_', ' ')}</span>
+      <PageHeader
+        title={invoice.invoiceNumber}
+        subtitle={`${invoice.patient?.name || 'Patient'} · ${invoice.status.replace('_', ' ')}`}
+        backTo="/billing"
+        badge={<StatusBadge tone={inferStatusTone(invoice.status)}>{invoice.status.replace('_', ' ')}</StatusBadge>}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
             {invoice.patientId && (
-              <Link
-                to={`/patients/${invoice.patientId}/history`}
-                className="text-xs font-medium text-blue-600 hover:underline"
-              >
+              <Link to={`/patients/${invoice.patientId}/history`} className="btn-ghost text-xs">
                 Full history
               </Link>
             )}
-          </p>
-        </div>
-        <Link to={`/billing/${invoice.id}/print`} className="btn-secondary ml-auto">
-          <FileDown className="w-4 h-4 mr-2" /> Preview & print
-        </Link>
-        <button
-          className="btn-secondary"
-          onClick={async () => {
-            try {
-              await billingApi.downloadInvoicePdf(invoice.id, invoice.invoiceNumber);
-              setError(null);
-            } catch (err) {
-              setError(err instanceof Error ? err.message : 'PDF download failed');
-            }
-          }}
-        >
-          Download PDF
-        </button>
-        <button
-          className="btn-secondary text-emerald-700"
-          disabled={waSending}
-          onClick={async () => {
-            setWaSending(true);
-            setWaSent(null);
-            setError(null);
-            try {
-              await whatsappApi.sendInvoiceBill(invoice.id);
-              setWaSent('Invoice PDF sent on WhatsApp.');
-            } catch (err) {
-              setError(err instanceof Error ? err.message : 'WhatsApp send failed');
-            } finally {
-              setWaSending(false);
-            }
-          }}
-        >
-          <MessageSquare className="w-4 h-4 mr-1.5" />
-          {waSending ? 'Sending...' : 'Send PDF on WhatsApp'}
-        </button>
-      </div>
-      {waSent && <div className="p-3 rounded-lg bg-emerald-50 text-emerald-800 text-sm">{waSent}</div>}
-      {error && <div className="p-4 rounded-lg bg-red-50 text-red-700 flex gap-2"><AlertCircle className="w-5 h-5" />{error}</div>}
+            <Link to={`/billing/${invoice.id}/print`} className="btn-secondary">
+              <FileDown className="w-4 h-4 mr-2" /> Preview & print
+            </Link>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={async () => {
+                try {
+                  await billingApi.downloadInvoicePdf(invoice.id, invoice.invoiceNumber);
+                  setError(null);
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'PDF download failed');
+                }
+              }}
+            >
+              Download PDF
+            </button>
+            <button
+              type="button"
+              className="btn-secondary text-emerald-700"
+              disabled={waSending}
+              onClick={async () => {
+                setWaSending(true);
+                setWaSent(null);
+                setError(null);
+                try {
+                  await whatsappApi.sendInvoiceBill(invoice.id);
+                  toast.success('Invoice PDF sent on WhatsApp.');
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'WhatsApp send failed');
+                } finally {
+                  setWaSending(false);
+                }
+              }}
+            >
+              <MessageSquare className="w-4 h-4 mr-1.5" />
+              {waSending ? 'Sending...' : 'Send PDF on WhatsApp'}
+            </button>
+          </div>
+        }
+      />
+      {waSent && <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">{waSent}</div>}
+      {error && <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 flex gap-2"><AlertCircle className="w-5 h-5" />{error}</div>}
 
       <div className={`grid gap-3 sm:gap-4 ${Number(invoice.discountTotal || 0) > 0 ? 'grid-cols-2 md:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3'}`}>
-        <div className="card p-4"><p className="text-sm text-gray-500">Total</p><p className="text-xl font-semibold">{rupees(invoice.grandTotal)}</p></div>
+        <StatCard label="Total" value={rupees(invoice.grandTotal)} tone="primary" />
         {Number(invoice.discountTotal || 0) > 0 && (
-          <div className="card p-4"><p className="text-sm text-gray-500">Discount</p><p className="text-xl font-semibold text-green-700">− {rupees(invoice.discountTotal)}</p></div>
+          <StatCard label="Discount" value={`− ${rupees(invoice.discountTotal)}`} tone="success" />
         )}
-        <div className="card p-4"><p className="text-sm text-gray-500">Paid</p><p className="text-xl font-semibold">{rupees(invoice.paidAmount)}</p></div>
-        <div className="card p-4"><p className="text-sm text-gray-500">Outstanding</p><p className="text-xl font-semibold">{rupees(invoice.outstanding)}</p></div>
+        <StatCard label="Paid" value={rupees(invoice.paidAmount)} tone="info" />
+        <StatCard label="Outstanding" value={rupees(invoice.outstanding)} tone={outstanding > 0 ? 'warning' : 'neutral'} />
       </div>
 
       <div className="card overflow-x-auto">
@@ -237,20 +267,36 @@ export function InvoiceDetailPage() {
 
       {invoice.status === 'PENDING' && (
         <button
+          type="button"
           className="btn-outline"
-          onClick={async () => {
-            if (!window.confirm('Cancel this invoice? This cannot be undone.')) return;
-            try {
-              await billingApi.cancelInvoice(invoice.id);
-              await reload();
-            } catch (err) {
-              setError(err instanceof Error ? err.message : 'Cancel failed');
-            }
-          }}
+          onClick={() => setConfirmCancel(true)}
         >
           Cancel invoice
         </button>
       )}
+
+      <ConfirmDialog
+        open={confirmCancel}
+        onClose={() => setConfirmCancel(false)}
+        onConfirm={async () => {
+          setCancelling(true);
+          try {
+            await billingApi.cancelInvoice(invoice.id);
+            toast.success('Invoice cancelled.');
+            setConfirmCancel(false);
+            await reload();
+          } catch (err) {
+            setError(err instanceof Error ? err.message : 'Cancel failed');
+          } finally {
+            setCancelling(false);
+          }
+        }}
+        title="Cancel invoice?"
+        description={`Cancel invoice ${invoice.invoiceNumber}? This action cannot be undone.`}
+        confirmLabel="Cancel invoice"
+        variant="danger"
+        loading={cancelling}
+      />
     </div>
   );
 }

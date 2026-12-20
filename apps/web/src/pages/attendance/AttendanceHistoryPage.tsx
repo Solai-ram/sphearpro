@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowLeft, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { attendanceApi } from '../../services/attendance';
 import { formatMonthYear } from '../../lib/format';
+import { PageHeader } from '../../components/ui';
 
 function formatTime(iso?: string | null) {
   if (!iso) return '—';
@@ -88,13 +88,7 @@ export function AttendanceHistoryPage() {
 
   return (
     <div className="mx-auto max-w-lg space-y-4">
-      {/* Header */}
-      <div className="flex items-center gap-2">
-        <Link to="/attendance" className="btn-ghost p-2">
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <h1 className="text-xl font-bold">Attendance history</h1>
-      </div>
+      <PageHeader title="Attendance history" backTo="/attendance" />
 
       {/* Month navigator */}
       <div className="flex items-center gap-2">

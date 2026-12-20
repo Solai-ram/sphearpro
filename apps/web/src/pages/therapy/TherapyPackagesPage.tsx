@@ -1,8 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Loader2, AlertCircle, Plus, Edit2, Trash2, X, CheckCircle } from 'lucide-react';
+import { Loader2, AlertCircle, Plus, Edit2, Trash2, Package } from 'lucide-react';
 import { therapyApi } from '../../services/therapy';
 import type { TherapyPackage, TherapyType, SessionFrequency } from '../../types/therapy';
+import {
+  ConfirmDialog,
+  EmptyState,
+  Modal,
+  PageHeader,
+  StatusBadge,
+  TableSkeleton,
+  toast,
+} from '../../components/ui';
 
 const FREQUENCIES: SessionFrequency[] = [
   'WEEKLY', 'TWICE_WEEKLY', 'THREE_TIMES_WEEKLY', 'DAILY', 'EVERY_TWO_WEEKS', 'MONTHLY', 'CUSTOM',
@@ -13,7 +22,6 @@ export function TherapyPackagesPage() {
   const [types, setTypes] = useState<TherapyType[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({
     therapyTypeId: '',
@@ -73,8 +81,7 @@ export function TherapyPackagesPage() {
         validityDays: form.validityDays ? Number(form.validityDays) : undefined,
       });
       setShowForm(false);
-      setSuccessMsg(`Created package "${form.name}"`);
-      setTimeout(() => setSuccessMsg(null), 4000);
+      toast.success(`Created package "${form.name}"`);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create package');
@@ -110,8 +117,7 @@ export function TherapyPackagesPage() {
         isActive: editForm.isActive,
       });
       setEditingPkg(null);
-      setSuccessMsg(`Updated package "${editForm.name}"`);
-      setTimeout(() => setSuccessMsg(null), 4000);
+      toast.success(`Updated package "${editForm.name}"`);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update package');
@@ -127,8 +133,7 @@ export function TherapyPackagesPage() {
     try {
       await therapyApi.deletePackage(deletingPkg.id);
       setDeletingPkg(null);
-      setSuccessMsg(`Deleted package "${deletingPkg.name}"`);
-      setTimeout(() => setSuccessMsg(null), 4000);
+      toast.success(`Deleted package "${deletingPkg.name}"`);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete package');
@@ -163,8 +168,7 @@ export function TherapyPackagesPage() {
       }
       setTypeModalTarget(null);
       setNewType({ name: '', description: '' });
-      setSuccessMsg(`Added therapy type "${created.name}"`);
-      setTimeout(() => setSuccessMsg(null), 4000);
+      toast.success(`Added therapy type "${created.name}"`);
     } catch (err) {
       setTypeError(err instanceof Error ? err.message : 'Failed to add therapy type');
     } finally {
@@ -174,35 +178,27 @@ export function TherapyPackagesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Link to="/therapy" className="btn-ghost"><ArrowLeft className="w-4 h-4" /></Link>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Therapy masters</h1>
-            <p className="text-sm text-gray-500">Manage therapy packages, session counts, frequencies, and prices.</p>
+      <PageHeader
+        title="Therapy masters"
+        subtitle="Manage therapy packages, session counts, frequencies, and prices."
+        icon={<Package className="w-6 h-6 text-indigo-600" />}
+        backTo="/therapy"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to="/therapy/soap-templates" className="btn-secondary">
+              SOAP Template Masters
+            </Link>
+            <button type="button" className="btn-primary" onClick={() => setShowForm(!showForm)}>
+              <Plus className="w-4 h-4 mr-2" /> New Package
+            </button>
           </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link to="/therapy/soap-templates" className="btn-secondary">
-            SOAP Template Masters
-          </Link>
-          <button className="btn-primary" onClick={() => setShowForm(!showForm)}>
-            <Plus className="w-4 h-4 mr-2" /> New Package
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       {error && (
-        <div className="p-4 rounded-lg bg-red-50 text-red-700 flex gap-2">
+        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 flex gap-2">
           <AlertCircle className="w-5 h-5 shrink-0" />
           <span>{error}</span>
-        </div>
-      )}
-
-      {successMsg && (
-        <div className="p-3 rounded-lg bg-emerald-50 text-emerald-800 text-sm flex items-center gap-2">
-          <CheckCircle className="w-4 h-4 shrink-0 text-emerald-600" />
-          <span>{successMsg}</span>
         </div>
       )}
 
@@ -257,194 +253,180 @@ export function TherapyPackagesPage() {
       )}
 
       {/* Add Therapy Type Modal */}
-      {typeModalTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
-              <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                <Plus className="w-5 h-5 text-blue-600" /> Add Therapy Type
-              </h2>
-              <button onClick={() => setTypeModalTarget(null)} className="p-1 text-gray-400 hover:text-gray-600 rounded-lg">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={onCreateType} className="space-y-3">
-              <div>
-                <label className="label text-xs">Type Name *</label>
-                <input
-                  className="input"
-                  autoFocus
-                  placeholder="e.g. Speech Therapy"
-                  value={newType.name}
-                  onChange={(e) => setNewType({ ...newType, name: e.target.value })}
-                  required
-                />
-              </div>
-              <div>
-                <label className="label text-xs">Description</label>
-                <textarea
-                  className="input"
-                  rows={2}
-                  placeholder="Optional notes about this therapy type"
-                  value={newType.description}
-                  onChange={(e) => setNewType({ ...newType, description: e.target.value })}
-                />
-              </div>
-              {typeError && <p className="text-sm text-red-600">{typeError}</p>}
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button type="button" className="btn-secondary" onClick={() => setTypeModalTarget(null)} disabled={isCreatingType}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn-primary" disabled={isCreatingType || !newType.name.trim()}>
-                  {isCreatingType ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
-                  Save Therapy Type
-                </button>
-              </div>
-            </form>
+      <Modal
+        open={Boolean(typeModalTarget)}
+        onClose={() => setTypeModalTarget(null)}
+        title="Add Therapy Type"
+        size="md"
+      >
+        <form onSubmit={onCreateType} className="space-y-3">
+          <div>
+            <label className="label text-xs">Type Name *</label>
+            <input
+              className="input"
+              autoFocus
+              placeholder="e.g. Speech Therapy"
+              value={newType.name}
+              onChange={(e) => setNewType({ ...newType, name: e.target.value })}
+              required
+            />
           </div>
-        </div>
-      )}
+          <div>
+            <label className="label text-xs">Description</label>
+            <textarea
+              className="input"
+              rows={2}
+              placeholder="Optional notes about this therapy type"
+              value={newType.description}
+              onChange={(e) => setNewType({ ...newType, description: e.target.value })}
+            />
+          </div>
+          {typeError && <p className="text-sm text-red-600">{typeError}</p>}
+          <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border)]">
+            <button type="button" className="btn-secondary" onClick={() => setTypeModalTarget(null)} disabled={isCreatingType}>
+              Cancel
+            </button>
+            <button type="submit" className="btn-primary" disabled={isCreatingType || !newType.name.trim()}>
+              {isCreatingType ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
+              Save Therapy Type
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Edit Modal */}
-      {editingPkg && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
-              <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                <Edit2 className="w-5 h-5 text-blue-600" /> Edit Therapy Master
-              </h2>
-              <button onClick={() => setEditingPkg(null)} className="p-1 text-gray-400 hover:text-gray-600 rounded-lg">
-                <X className="w-5 h-5" />
-              </button>
+      <Modal
+        open={Boolean(editingPkg)}
+        onClose={() => setEditingPkg(null)}
+        title="Edit Therapy Master"
+        size="lg"
+      >
+        {editingPkg && (
+          <form onSubmit={onUpdate} className="space-y-3">
+            <div>
+              <label className="label text-xs">Therapy Type *</label>
+              <select
+                className="input"
+                value={editForm.therapyTypeId}
+                onChange={(e) => {
+                  if (e.target.value === '__new__') {
+                    openTypeModal('edit');
+                    return;
+                  }
+                  setEditForm({ ...editForm, therapyTypeId: e.target.value });
+                }}
+                required
+              >
+                <option value="">-- Choose therapy type --</option>
+                {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                <option value="__new__">+ Add new therapy type</option>
+              </select>
             </div>
-            <form onSubmit={onUpdate} className="space-y-3">
+            <div>
+              <label className="label text-xs">Package Name *</label>
+              <input className="input" value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} required />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="label text-xs">Therapy Type *</label>
-                <select
-                  className="input"
-                  value={editForm.therapyTypeId}
-                  onChange={(e) => {
-                    if (e.target.value === '__new__') {
-                      openTypeModal('edit');
-                      return;
-                    }
-                    setEditForm({ ...editForm, therapyTypeId: e.target.value });
-                  }}
-                  required
-                >
-                  <option value="">-- Choose therapy type --</option>
-                  {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                  <option value="__new__">+ Add new therapy type</option>
+                <label className="label text-xs">Total Sessions *</label>
+                <input className="input" type="number" min={1} placeholder="12" value={editForm.totalSessions || ''} onChange={(e) => setEditForm({ ...editForm, totalSessions: e.target.value === '' ? ('' as any) : Number(e.target.value) })} required />
+              </div>
+              <div>
+                <label className="label text-xs">Frequency</label>
+                <select className="input" value={editForm.frequency} onChange={(e) => setEditForm({ ...editForm, frequency: e.target.value as SessionFrequency })}>
+                  {FREQUENCIES.map((f) => <option key={f} value={f}>{f.replace(/_/g, ' ')}</option>)}
                 </select>
               </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="label text-xs">Package Name *</label>
-                <input className="input" value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} required />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="label text-xs">Total Sessions *</label>
-                  <input className="input" type="number" min={1} placeholder="12" value={editForm.totalSessions || ''} onChange={(e) => setEditForm({ ...editForm, totalSessions: e.target.value === '' ? ('' as any) : Number(e.target.value) })} required />
-                </div>
-                <div>
-                  <label className="label text-xs">Frequency</label>
-                  <select className="input" value={editForm.frequency} onChange={(e) => setEditForm({ ...editForm, frequency: e.target.value as SessionFrequency })}>
-                    {FREQUENCIES.map((f) => <option key={f} value={f}>{f.replace(/_/g, ' ')}</option>)}
-                  </select>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="label text-xs">Price (₹) *</label>
-                  <input className="input" type="number" min={0} step="0.01" placeholder="0.00" value={editForm.price === 0 ? '' : (editForm.price || '')} onChange={(e) => setEditForm({ ...editForm, price: e.target.value === '' ? ('' as any) : Number(e.target.value) })} required />
-                </div>
-                <div>
-                  <label className="label text-xs">Validity (Days)</label>
-                  <input className="input" type="number" min={1} placeholder="90" value={editForm.validityDays || ''} onChange={(e) => setEditForm({ ...editForm, validityDays: e.target.value === '' ? ('' as any) : Number(e.target.value) })} />
-                </div>
-              </div>
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="checkbox"
-                  id="edit-is-active"
-                  className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4"
-                  checked={editForm.isActive}
-                  onChange={(e) => setEditForm({ ...editForm, isActive: e.target.checked })}
-                />
-                <label htmlFor="edit-is-active" className="text-sm font-medium text-gray-700 cursor-pointer">
-                  Active (available for new therapy cases &amp; billing)
-                </label>
-              </div>
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button type="button" className="btn-secondary" onClick={() => setEditingPkg(null)}>Cancel</button>
-                <button type="submit" className="btn-primary" disabled={isUpdating}>
-                  {isUpdating ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
-                  Update Package
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Delete Confirmation Modal */}
-      {deletingPkg && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 space-y-4">
-            <div className="flex items-center gap-3 text-red-600">
-              <div className="p-3 bg-red-100 rounded-full">
-                <Trash2 className="w-6 h-6" />
+                <label className="label text-xs">Price (₹) *</label>
+                <input className="input" type="number" min={0} step="0.01" placeholder="0.00" value={editForm.price === 0 ? '' : (editForm.price || '')} onChange={(e) => setEditForm({ ...editForm, price: e.target.value === '' ? ('' as any) : Number(e.target.value) })} required />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-gray-900">Delete Therapy Master</h3>
-                <p className="text-xs text-gray-500">This action cannot be undone.</p>
+                <label className="label text-xs">Validity (Days)</label>
+                <input className="input" type="number" min={1} placeholder="90" value={editForm.validityDays || ''} onChange={(e) => setEditForm({ ...editForm, validityDays: e.target.value === '' ? ('' as any) : Number(e.target.value) })} />
               </div>
             </div>
-            <p className="text-sm text-gray-600">
-              Are you sure you want to delete <strong className="text-gray-900">{deletingPkg.name}</strong>?
-              If this package is already referenced in past cases or invoices, it will be safely deactivated.
-            </p>
-            <div className="flex justify-end gap-2 pt-2 border-t">
-              <button type="button" className="btn-secondary" onClick={() => setDeletingPkg(null)} disabled={isDeleting}>
-                Cancel
-              </button>
-              <button type="button" className="btn-danger bg-red-600 text-white hover:bg-red-700 px-4 py-2 rounded-lg font-medium text-sm" onClick={onDelete} disabled={isDeleting}>
-                {isDeleting ? <Loader2 className="w-4 h-4 animate-spin mr-1 inline" /> : null}
-                Confirm Delete
+            <div className="flex items-center gap-2 pt-1">
+              <input
+                type="checkbox"
+                id="edit-is-active"
+                className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-4 h-4"
+                checked={editForm.isActive}
+                onChange={(e) => setEditForm({ ...editForm, isActive: e.target.checked })}
+              />
+              <label htmlFor="edit-is-active" className="text-sm font-medium text-[var(--text)] cursor-pointer">
+                Active (available for new therapy cases &amp; billing)
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border)]">
+              <button type="button" className="btn-secondary" onClick={() => setEditingPkg(null)}>Cancel</button>
+              <button type="submit" className="btn-primary" disabled={isUpdating}>
+                {isUpdating ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
+                Update Package
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </form>
+        )}
+      </Modal>
 
-      <div className="card overflow-hidden bg-white border">
+      <ConfirmDialog
+        open={Boolean(deletingPkg)}
+        onClose={() => setDeletingPkg(null)}
+        onConfirm={onDelete}
+        title="Delete Therapy Master"
+        description={
+          deletingPkg
+            ? `Delete "${deletingPkg.name}"? If this package is already referenced in past cases or invoices, it will be safely deactivated.`
+            : ''
+        }
+        confirmLabel="Confirm Delete"
+        variant="danger"
+        loading={isDeleting}
+      />
+
+      <div className="card overflow-x-auto">
         {isLoading ? (
-          <div className="p-12 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>
+          <div className="p-4">
+            <TableSkeleton rows={6} cols={7} />
+          </div>
+        ) : packages.length === 0 ? (
+          <EmptyState
+            icon={<Package className="w-5 h-5" />}
+            title="No therapy packages yet"
+            description="Click New Package above to create your first therapy package."
+            action={
+              <button type="button" className="btn-primary" onClick={() => setShowForm(true)}>
+                <Plus className="w-4 h-4 mr-1.5" /> New Package
+              </button>
+            }
+          />
         ) : (
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b">
+          <table className="w-full min-w-[700px]">
+            <thead className="bg-[var(--surface-muted)] border-b border-[var(--border)]">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Sessions</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Frequency</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Price</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-[var(--muted)] uppercase">Name</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-[var(--muted)] uppercase">Type</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-[var(--muted)] uppercase">Sessions</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-[var(--muted)] uppercase">Frequency</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-[var(--muted)] uppercase">Price</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-[var(--muted)] uppercase">Status</th>
+                <th className="px-4 py-3 text-right text-xs font-medium text-[var(--muted)] uppercase">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y">
+            <tbody className="divide-y divide-[var(--border)]">
               {packages.map((p) => (
-                <tr key={p.id} className="hover:bg-gray-50">
-                  <td className="px-4 py-3 font-medium text-gray-900">{p.name}</td>
-                  <td className="px-4 py-3 text-sm text-gray-600">{p.therapyType?.name || '—'}</td>
-                  <td className="px-4 py-3 text-sm text-gray-600">{p.totalSessions}</td>
-                  <td className="px-4 py-3 text-sm text-gray-600">{p.frequency.replace(/_/g, ' ')}</td>
-                  <td className="px-4 py-3 text-sm font-semibold text-gray-900">₹{Number(p.price).toFixed(2)}</td>
+                <tr key={p.id} className="hover:bg-[var(--surface-muted)]/60">
+                  <td className="px-4 py-3 font-medium text-[var(--text)]">{p.name}</td>
+                  <td className="px-4 py-3 text-sm text-[var(--muted)]">{p.therapyType?.name || '—'}</td>
+                  <td className="px-4 py-3 text-sm text-[var(--muted)]">{p.totalSessions}</td>
+                  <td className="px-4 py-3 text-sm text-[var(--muted)]">{p.frequency.replace(/_/g, ' ')}</td>
+                  <td className="px-4 py-3 text-sm font-semibold text-[var(--text)]">₹{Number(p.price).toFixed(2)}</td>
                   <td className="px-4 py-3 text-sm">
-                    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${p.isActive !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
+                    <StatusBadge tone={p.isActive !== false ? 'success' : 'neutral'}>
                       {p.isActive !== false ? 'Active' : 'Inactive'}
-                    </span>
+                    </StatusBadge>
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1">
@@ -468,13 +450,6 @@ export function TherapyPackagesPage() {
                   </td>
                 </tr>
               ))}
-              {packages.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-gray-500">
-                    No therapy packages yet. Click "New Package" above to create one.
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
         )}

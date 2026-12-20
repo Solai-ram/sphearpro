@@ -18,6 +18,7 @@ import {
   type Permission,
   type Role,
 } from '../../services/admin';
+import { PageHeader, Tabs } from '../../components/ui';
 
 type Tab = 'users' | 'roles';
 
@@ -318,37 +319,22 @@ export function RolesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <Shield className="w-6 h-6 text-indigo-600" /> Access Control Panel
-          </h1>
-          <p className="text-sm text-gray-500">
-            Manage user-wise module rights (with role defaults & overrides) or configure default permissions per role.
-          </p>
-        </div>
-
-        <div className="flex gap-1 bg-gray-100 p-1 rounded-lg">
-          <button
-            type="button"
-            onClick={() => setTab('users')}
-            className={`px-3 py-1.5 rounded-md text-sm font-medium flex items-center gap-1.5 ${
-              tab === 'users' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-600'
-            }`}
-          >
-            <Users className="w-4 h-4" /> User-Wise Rights
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('roles')}
-            className={`px-3 py-1.5 rounded-md text-sm font-medium flex items-center gap-1.5 ${
-              tab === 'roles' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-600'
-            }`}
-          >
-            <Shield className="w-4 h-4" /> Role Defaults
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Access Control Panel"
+        subtitle="Manage user-wise module rights (with role defaults & overrides) or configure default permissions per role."
+        icon={<Shield className="w-6 h-6 text-indigo-600" />}
+        actions={
+          <Tabs
+            variant="pill"
+            items={[
+              { id: 'users', label: 'User-Wise Rights', icon: <Users className="w-4 h-4" /> },
+              { id: 'roles', label: 'Role Defaults', icon: <Shield className="w-4 h-4" /> },
+            ]}
+            value={tab}
+            onChange={(v) => setTab(v as Tab)}
+          />
+        }
+      />
 
       {error && (
         <div className="p-4 rounded-lg bg-red-50 text-red-700 flex gap-2 text-sm">

@@ -5,6 +5,7 @@ import {
   type ProviderScheduleRow,
   type SlotTemplate,
 } from '../../services/appointments';
+import { CardSkeleton, ConfirmDialog, PageHeader, toast } from '../../components/ui';
 
 type Doctor = { id: string; name: string; staffType?: string };
 type SlotDraft = { label: string; startTime: string; endTime: string };
@@ -37,6 +38,7 @@ export function AppointmentSlotsPage() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [permissionMessage, setPermissionMessage] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SlotTemplate | null>(null);
 
   const loadBase = async () => {
     setLoading(true);
@@ -113,16 +115,24 @@ export function AppointmentSlotsPage() {
     }
   };
 
-  const deleteSlot = async (slot: SlotTemplate) => {
-    if (!window.confirm(`Delete ${slot.label || `${slot.startTime}–${slot.endTime}`}?`)) return;
+  const deleteSlot = (slot: SlotTemplate) => {
+    setDeleteTarget(slot);
+  };
+
+  const confirmDeleteSlot = async () => {
+    if (!deleteTarget) return;
     setSaving(true);
     setError(null);
     try {
-      await appointmentsApi.deleteSlot(slot.id);
-      setSlots((current) => current.filter((row) => row.id !== slot.id));
-      if (editingId === slot.id) resetDraft();
+      await appointmentsApi.deleteSlot(deleteTarget.id);
+      setSlots((current) => current.filter((row) => row.id !== deleteTarget.id));
+      if (editingId === deleteTarget.id) resetDraft();
+      toast.success('Slot deleted', deleteTarget.label || `${deleteTarget.startTime}–${deleteTarget.endTime}`);
+      setDeleteTarget(null);
     } catch (deleteError) {
-      setError(errorMessage(deleteError, 'Failed to delete slot'));
+      const msg = errorMessage(deleteError, 'Failed to delete slot');
+      setError(msg);
+      toast.error('Delete failed', msg);
     } finally {
       setSaving(false);
     }
@@ -165,13 +175,12 @@ export function AppointmentSlotsPage() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="page-title">Slot timings</h1>
-          <p className="page-subtitle">Therapy visits only — manage clinic slots and doctor weekly hours</p>
-        </div>
-      </div>
+    <div className="max-w-5xl mx-auto space-y-4 ui-fade-in">
+      <PageHeader
+        backTo="/appointments/day"
+        title="Slot timings"
+        subtitle="Therapy visits only — manage clinic slot templates and doctor weekly hours."
+      />
 
       {error && (
         <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 flex items-center gap-2 text-sm">
@@ -190,7 +199,7 @@ export function AppointmentSlotsPage() {
       )}
 
       {loading ? (
-        <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>
+        <CardSkeleton rows={7} />
       ) : (
         <>
           <section className="card p-4 space-y-4">
@@ -341,6 +350,17 @@ export function AppointmentSlotsPage() {
           </section>
         </>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => void confirmDeleteSlot()}
+        variant="danger"
+        loading={saving}
+        title="Delete slot template?"
+        description={`Remove ${deleteTarget?.label || `${deleteTarget?.startTime || ''}–${deleteTarget?.endTime || ''}`} from clinic slot options?`}
+        confirmLabel="Delete"
+      />
     </div>
   );
 }

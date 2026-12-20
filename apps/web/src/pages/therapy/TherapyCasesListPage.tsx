@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { Plus, Search, Loader2, AlertCircle, ChevronLeft, ChevronRight, Activity, Calendar, Printer } from 'lucide-react';
+import { Plus, AlertCircle, ChevronLeft, ChevronRight, Activity, Calendar, Printer } from 'lucide-react';
 import { therapyApi } from '../../services/therapy';
 import type { TherapyCase, TherapyFilters } from '../../types/therapy';
 import { useAuth } from '../../auth/AuthContext';
-
-const STATUS_BADGE: Record<string, string> = {
-  ACTIVE: 'badge-info',
-  COMPLETED: 'badge-success',
-  DISCONTINUED: 'badge-gray',
-};
+import {
+  EmptyState,
+  FilterBar,
+  PageHeader,
+  SearchInput,
+  StatusBadge,
+  TableSkeleton,
+  inferStatusTone,
+} from '../../components/ui';
 
 function formatDaySlots(c: TherapyCase): string | null {
   const slots: string[] = c.daySlots || (
@@ -57,36 +60,35 @@ export function TherapyCasesListPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Therapy cases</h1>
-          <p className="text-gray-500">Registered therapy cases after an OP consultation</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link to="/reports/therapy" className="btn-secondary">
-            <Printer className="w-4 h-4 mr-1.5" />
-            Therapy report
-          </Link>
-          <Link to="/therapy/packages" className="btn-secondary">Therapy masters</Link>
-          <Link to="/therapy/new" className="btn-primary">
-            <Plus className="w-4 h-4 mr-2" />
-            Therapy registration
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title="Therapy cases"
+        subtitle="Registered therapy cases after an OP consultation"
+        icon={<Activity className="w-6 h-6 text-indigo-600" />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to="/reports/therapy" className="btn-secondary">
+              <Printer className="w-4 h-4 mr-1.5" />
+              Therapy report
+            </Link>
+            <Link to="/therapy/packages" className="btn-secondary">Therapy masters</Link>
+            <Link to="/therapy/new" className="btn-primary">
+              <Plus className="w-4 h-4 mr-2" />
+              Therapy registration
+            </Link>
+          </div>
+        }
+      />
 
-      <div className="card p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="relative md:col-span-2">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-          <input
-            className="input pl-10"
-            placeholder="Search by patient or case title..."
+      <FilterBar>
+        <div className="flex-1 min-w-[220px]">
+          <SearchInput
             value={filters.search || ''}
-            onChange={(e) => setFilters({ ...filters, search: e.target.value, page: 1 })}
+            onChange={(val) => setFilters({ ...filters, search: val, page: 1 })}
+            placeholder="Search by patient or case title..."
           />
         </div>
         <select
-          className="input"
+          className="input w-full sm:w-48"
           value={filters.status || ''}
           onChange={(e) => setFilters({ ...filters, status: e.target.value, page: 1 })}
         >
@@ -95,48 +97,54 @@ export function TherapyCasesListPage() {
           <option value="COMPLETED">Completed</option>
           <option value="DISCONTINUED">Discontinued</option>
         </select>
-      </div>
+      </FilterBar>
 
       {error && (
-        <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 flex items-center gap-2">
+        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 flex items-center gap-2">
           <AlertCircle className="w-5 h-5" />
           {error}
         </div>
       )}
 
-      <div className="card overflow-hidden">
+      <div className="card overflow-x-auto">
         {isLoading ? (
-          <div className="p-12 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>
+          <div className="p-4">
+            <TableSkeleton rows={6} cols={6} />
+          </div>
+        ) : cases.length === 0 ? (
+          <EmptyState
+            icon={<Activity className="w-5 h-5" />}
+            title="No therapy cases yet"
+            description="Register a new therapy case to start scheduling sessions and tracking SOAP notes."
+            action={
+              <Link to="/therapy/new" className="btn-primary">
+                <Plus className="w-4 h-4 mr-1.5" /> Therapy registration
+              </Link>
+            }
+          />
         ) : (
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b">
+          <table className="w-full min-w-[680px]">
+            <thead className="bg-[var(--surface-muted)] border-b border-[var(--border)]">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Patient</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Case</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Doctor</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Sessions</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase"></th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-[var(--muted)] uppercase">Patient</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-[var(--muted)] uppercase">Case</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-[var(--muted)] uppercase">Doctor</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-[var(--muted)] uppercase">Sessions</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-[var(--muted)] uppercase">Status</th>
+                <th className="px-4 py-3 text-right text-xs font-medium text-[var(--muted)] uppercase"></th>
               </tr>
             </thead>
-            <tbody className="divide-y">
-              {cases.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-gray-500">
-                    <Activity className="w-12 h-12 mx-auto text-gray-300 mb-3" />
-                    No therapy cases yet
-                  </td>
-                </tr>
-              ) : cases.map((c) => (
-                <tr key={c.id} className="hover:bg-gray-50">
+            <tbody className="divide-y divide-[var(--border)]">
+              {cases.map((c) => (
+                <tr key={c.id} className="hover:bg-[var(--surface-muted)]/60">
                   <td className="px-4 py-4">
-                    <p className="font-medium">{c.patient?.name}</p>
-                    <p className="text-sm text-gray-500 font-mono">{c.patient?.patientNumber}</p>
+                    <p className="font-medium text-[var(--text)]">{c.patient?.name}</p>
+                    <p className="text-sm text-[var(--muted)] font-mono">{c.patient?.patientNumber}</p>
                   </td>
                   <td className="px-4 py-4">
-                    <p className="font-medium text-gray-900">{c.title}</p>
+                    <p className="font-medium text-[var(--text)]">{c.title}</p>
                     {c.assessment && (
-                      <p className="text-xs text-gray-500 truncate max-w-xs">{c.assessment}</p>
+                      <p className="text-xs text-[var(--muted)] truncate max-w-xs">{c.assessment}</p>
                     )}
                     {formatDaySlots(c) && (
                       <p className="text-xs text-blue-700 flex items-center gap-1 mt-1 font-medium bg-blue-50/90 px-2 py-0.5 rounded border border-blue-100 w-fit">
@@ -145,11 +153,13 @@ export function TherapyCasesListPage() {
                       </p>
                     )}
                   </td>
-                  <td className="px-4 py-4 text-sm">{c.therapist?.name}</td>
-                  <td className="px-4 py-4 text-sm">{c._count?.sessions ?? 0}</td>
-                  <td className="px-4 py-4"><span className={STATUS_BADGE[c.status]}>{c.status}</span></td>
+                  <td className="px-4 py-4 text-sm text-[var(--text)]">{c.therapist?.name}</td>
+                  <td className="px-4 py-4 text-sm text-[var(--text)]">{c._count?.sessions ?? 0}</td>
                   <td className="px-4 py-4">
-                    <Link to={`/therapy/${c.id}`} className="text-blue-600 text-sm font-medium">View</Link>
+                    <StatusBadge tone={inferStatusTone(c.status)}>{c.status}</StatusBadge>
+                  </td>
+                  <td className="px-4 py-4 text-right">
+                    <Link to={`/therapy/${c.id}`} className="text-blue-600 hover:underline text-sm font-medium">View</Link>
                   </td>
                 </tr>
               ))}
@@ -157,8 +167,8 @@ export function TherapyCasesListPage() {
           </table>
         )}
         {meta.totalPages > 1 && (
-          <div className="px-4 py-3 border-t flex items-center justify-between">
-            <span className="text-sm text-gray-600">Page {meta.page} of {meta.totalPages}</span>
+          <div className="px-4 py-3 border-t border-[var(--border)] flex items-center justify-between">
+            <span className="text-sm text-[var(--muted)]">Page {meta.page} of {meta.totalPages}</span>
             <div className="flex gap-2">
               <button type="button" className="btn-secondary" disabled={meta.page === 1} onClick={() => setFilters({ ...filters, page: (filters.page || 1) - 1 })}>
                 <ChevronLeft className="w-4 h-4" />

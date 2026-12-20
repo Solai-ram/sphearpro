@@ -14,6 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { soapApi } from '../../services/soap';
+import { StatusBadge, inferStatusTone, toast } from '../ui';
 import type {
   GoalChangeAction,
   HomePracticeStatus,
@@ -332,7 +333,7 @@ export function StructuredSoapEditor({
       setShowAddendumForm(false);
       setAddendumReason('');
       setAddendumContent('');
-      setMessage('Addendum added.');
+      toast.success('Addendum added.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to add addendum');
     }
@@ -349,7 +350,7 @@ export function StructuredSoapEditor({
         noteId: activeNote?.id,
       });
       hydrateFromNote(draft);
-      setMessage('AI extracted structured SOAP draft from transcript. Review highlighted flags before signing.');
+      toast.success('AI extracted structured SOAP draft from transcript. Review highlighted flags before signing.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'AI extraction failed');
     } finally {
@@ -433,15 +434,9 @@ export function StructuredSoapEditor({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {activeNote && (
-              <span
-                className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
-                  isLocked
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-amber-100 text-amber-800'
-                }`}
-              >
+              <StatusBadge tone={inferStatusTone(activeNote.status)}>
                 {activeNote.status}
-              </span>
+              </StatusBadge>
             )}
             {activeNote && (
               <>

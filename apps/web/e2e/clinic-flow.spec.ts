@@ -32,7 +32,11 @@ test.describe('Main Clinic E2E Flow', () => {
     await page.getByPlaceholder('e.g. 45').fill('32');
     await page.locator('select[name="gender"]').selectOption('MALE');
     await page.getByPlaceholder('+91 98765 43210').fill(patientPhone);
-    await page.getByPlaceholder('House / street, area, city, pincode').fill('12 QA Street, Chennai');
+    await page.getByPlaceholder('House / street, area').fill('12 QA Street');
+    await page.locator('#opCity').fill('Chennai');
+    await expect(page.locator('#opDistrict')).toHaveValue('Chennai');
+    await expect(page.locator('#opState')).toHaveValue('Tamil Nadu');
+    await expect(page.locator('#opPincode')).toHaveValue('600001');
 
     await page.getByRole('button', { name: /Register OP/i }).click();
 

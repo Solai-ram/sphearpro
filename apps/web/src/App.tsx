@@ -1,96 +1,144 @@
+import { lazy, Suspense, type ComponentType } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Layout } from './components/Layout';
-import { LoginPage } from './pages/auth/LoginPage';
-import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
-import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
-import { ChangePasswordPage } from './pages/auth/ChangePasswordPage';
-import { DashboardPage } from './pages/dashboard/DashboardPage';
-import { DashboardBuilderPage } from './pages/dashboard/DashboardBuilderPage';
-import { PatientsListPage } from './pages/patients/PatientsListPage';
-import { PatientCreatePage } from './pages/patients/PatientCreatePage';
-import { PatientModifyPage } from './pages/patients/PatientModifyPage';
-import { PatientSearchPage } from './pages/patients/PatientSearchPage';
-import { PatientDetailPage } from './pages/patients/PatientDetailPage';
-import { PatientEditPage } from './pages/patients/PatientEditPage';
-import { PatientDocumentsPage } from './pages/patients/PatientDocumentsPage';
-import { PatientHistoryPage } from './pages/patients/PatientHistoryPage';
-import { OpVisitDetailPage } from './pages/patients/OpVisitDetailPage';
-import { ClinicalCreatePage } from './pages/clinical/ClinicalCreatePage';
-import { TherapyCasesListPage } from './pages/therapy/TherapyCasesListPage';
-import { TherapyCreatePage } from './pages/therapy/TherapyCreatePage';
-import { TherapyDetailPage } from './pages/therapy/TherapyDetailPage';
-import { TherapyPackagesPage } from './pages/therapy/TherapyPackagesPage';
-import { SoapTemplateMastersPage } from './pages/therapy/SoapTemplateMastersPage';
-import { GroupSessionsPage } from './pages/therapy/GroupSessionsPage';
-import { TherapyPatientDashboardPage } from './pages/therapy/TherapyPatientDashboardPage';
-import { DoctorSessionsPage } from './pages/doctor/DoctorSessionsPage';
-import { DoctorSessionWorkspacePage } from './pages/doctor/DoctorSessionWorkspacePage';
-import { DoctorDashboardPage } from './pages/doctor/DoctorDashboardPage';
-import { AppointmentsListPage } from './pages/appointments/AppointmentsListPage';
-import { AssignDoctorPage } from './pages/appointments/AssignDoctorPage';
-import { AppointmentsCalendarPage } from './pages/appointments/AppointmentsCalendarPage';
-import { AppointmentDaySchedulerPage } from './pages/appointments/AppointmentDaySchedulerPage';
-import { AppointmentSlotsPage } from './pages/appointments/AppointmentSlotsPage';
-import { AppointmentDetailPage } from './pages/appointments/AppointmentDetailPage';
-import { LabDashboardPage } from './pages/lab/LabDashboardPage';
-import { LabProcedureCreatePage } from './pages/lab/LabProcedureCreatePage';
-import { InvoicesListPage } from './pages/billing/InvoicesListPage';
-import { InvoiceCreatePage } from './pages/billing/InvoiceCreatePage';
-import { InvoiceDetailPage } from './pages/billing/InvoiceDetailPage';
-import { InvoicePrintPage } from './pages/billing/InvoicePrintPage';
-import { BillingReportPage } from './pages/billing/BillingReportPage';
-import { RevenueReportPage } from './pages/billing/RevenueReportPage';
-import { OpRegistrationReceiptPage } from './pages/patients/OpRegistrationReceiptPage';
-import { OpReceiptReprintPage } from './pages/patients/OpReceiptReprintPage';
-import { ServiceMasterPage } from './pages/patients/ServiceMasterPage';
-import { PaymentsPage } from './pages/billing/PaymentsPage';
-import { InventoryOverviewPage } from './pages/inventory/InventoryOverviewPage';
-import { InventoryItemMasterPage } from './pages/inventory/InventoryItemMasterPage';
-import { InventoryStockReportPage } from './pages/inventory/InventoryStockReportPage';
-import { InventorySalesReportPage } from './pages/inventory/InventorySalesReportPage';
-import { InventoryStockEntryPage } from './pages/inventory/InventoryStockEntryPage';
-import { InventoryReturnRequestsPage } from './pages/inventory/InventoryReturnRequestsPage';
-import { InventoryReturnsReportPage } from './pages/inventory/InventoryReturnsReportPage';
-// WhatsApp communication disabled in v1
-// import { CommunicationPage } from './pages/communication/CommunicationPage';
-import { ReportsPage } from './pages/reports/ReportsPage';
-import { OpReportPage } from './pages/reports/OpReportPage';
-import { DocumentsPage } from './pages/documents/DocumentsPage';
-import { AiPage } from './pages/ai/AiPage';
-import { UsersPage } from './pages/admin/UsersPage';
-import { EmployeesMasterPage } from './pages/admin/EmployeesMasterPage';
-import { RolesPage } from './pages/admin/RolesPage';
-import { AuditPage } from './pages/admin/AuditPage';
-import { SettingsPage } from './pages/admin/SettingsPage';
-import { WhatsappMonitorPage } from './pages/admin/WhatsappMonitorPage';
-import { AttendanceTodayPage } from './pages/attendance/AttendanceTodayPage';
-import { AttendanceHistoryPage } from './pages/attendance/AttendanceHistoryPage';
-import { AttendanceLeavePage } from './pages/attendance/AttendanceLeavePage';
-import { AdminAttendanceDashboardPage } from './pages/admin/attendance/AdminAttendanceDashboardPage';
-import { AdminAttendanceSettingsPage } from './pages/admin/attendance/AdminAttendanceSettingsPage';
-import { AdminAttendanceDevicesPage } from './pages/admin/attendance/AdminAttendanceDevicesPage';
-import { AdminAttendanceReportsPage } from './pages/admin/attendance/AdminAttendanceReportsPage';
-import { AdminAttendanceLeavePage } from './pages/admin/attendance/AdminAttendanceLeavePage';
-import { ClinicSetupPage } from './pages/onboarding/ClinicSetupPage';
-import { PricingPage } from './pages/subscription/PricingPage';
-import { SubscriptionBillingPage } from './pages/subscription/SubscriptionBillingPage';
-import { SubscriptionCheckoutPage } from './pages/subscription/SubscriptionCheckoutPage';
-import { SubscriptionPaymentsPage } from './pages/subscription/SubscriptionPaymentsPage';
-import { SubscriptionInvoicesPage } from './pages/subscription/SubscriptionInvoicesPage';
-import { ClinicSignupPage } from './pages/subscription/ClinicSignupPage';
-import { PlatformLayout } from './pages/platform/PlatformLayout';
-import { PlatformDashboardPage } from './pages/platform/PlatformDashboardPage';
-import { PlatformSubscriptionsPage } from './pages/platform/PlatformSubscriptionsPage';
-import { PlatformSubscriptionDetailPage } from './pages/platform/PlatformSubscriptionDetailPage';
-import { PlatformAuditPage } from './pages/platform/PlatformAuditPage';
-import {
-  PlatformPaymentsPage,
-  PlatformInvoicesPage,
-  PlatformWebhooksPage,
-} from './pages/platform/PlatformListsPages';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { useAuth } from './auth/AuthContext';
 import { resolveHomeScreen } from './auth/rbac';
+import { StatGridSkeleton, TableSkeleton } from './components/ui';
+
+/** Typed lazy loader for named page exports (enables route-level code splitting). */
+function lazyNamed<T extends Record<string, any>, K extends keyof T>(
+  loader: () => Promise<T>,
+  exportName: K,
+) {
+  return lazy(async () => {
+    const mod = await loader();
+    return { default: mod[exportName] as ComponentType<any> };
+  });
+}
+
+function RouteFallback() {
+  return (
+    <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-4 ui-fade-in" aria-busy="true" aria-label="Loading page">
+      <div className="ui-skeleton h-7 w-56 rounded-lg" />
+      <StatGridSkeleton count={4} />
+      <TableSkeleton rows={5} cols={5} />
+    </div>
+  );
+}
+
+// Auth & Public
+const LoginPage = lazyNamed(() => import('./pages/auth/LoginPage'), 'LoginPage');
+const ForgotPasswordPage = lazyNamed(() => import('./pages/auth/ForgotPasswordPage'), 'ForgotPasswordPage');
+const ResetPasswordPage = lazyNamed(() => import('./pages/auth/ResetPasswordPage'), 'ResetPasswordPage');
+const ChangePasswordPage = lazyNamed(() => import('./pages/auth/ChangePasswordPage'), 'ChangePasswordPage');
+const PricingPage = lazyNamed(() => import('./pages/subscription/PricingPage'), 'PricingPage');
+const ClinicSignupPage = lazyNamed(() => import('./pages/subscription/ClinicSignupPage'), 'ClinicSignupPage');
+const ClinicSetupPage = lazyNamed(() => import('./pages/onboarding/ClinicSetupPage'), 'ClinicSetupPage');
+
+// Dashboards
+const DashboardPage = lazyNamed(() => import('./pages/dashboard/DashboardPage'), 'DashboardPage');
+const DashboardBuilderPage = lazyNamed(() => import('./pages/dashboard/DashboardBuilderPage'), 'DashboardBuilderPage');
+
+// Patients & OP
+const PatientsListPage = lazyNamed(() => import('./pages/patients/PatientsListPage'), 'PatientsListPage');
+const PatientCreatePage = lazyNamed(() => import('./pages/patients/PatientCreatePage'), 'PatientCreatePage');
+const PatientModifyPage = lazyNamed(() => import('./pages/patients/PatientModifyPage'), 'PatientModifyPage');
+const PatientSearchPage = lazyNamed(() => import('./pages/patients/PatientSearchPage'), 'PatientSearchPage');
+const PatientDetailPage = lazyNamed(() => import('./pages/patients/PatientDetailPage'), 'PatientDetailPage');
+const PatientEditPage = lazyNamed(() => import('./pages/patients/PatientEditPage'), 'PatientEditPage');
+const PatientDocumentsPage = lazyNamed(() => import('./pages/patients/PatientDocumentsPage'), 'PatientDocumentsPage');
+const PatientHistoryPage = lazyNamed(() => import('./pages/patients/PatientHistoryPage'), 'PatientHistoryPage');
+const OpVisitDetailPage = lazyNamed(() => import('./pages/patients/OpVisitDetailPage'), 'OpVisitDetailPage');
+const OpRegistrationReceiptPage = lazyNamed(() => import('./pages/patients/OpRegistrationReceiptPage'), 'OpRegistrationReceiptPage');
+const OpReceiptReprintPage = lazyNamed(() => import('./pages/patients/OpReceiptReprintPage'), 'OpReceiptReprintPage');
+const ServiceMasterPage = lazyNamed(() => import('./pages/patients/ServiceMasterPage'), 'ServiceMasterPage');
+const ClinicalCreatePage = lazyNamed(() => import('./pages/clinical/ClinicalCreatePage'), 'ClinicalCreatePage');
+
+// Therapy
+const TherapyCasesListPage = lazyNamed(() => import('./pages/therapy/TherapyCasesListPage'), 'TherapyCasesListPage');
+const TherapyCreatePage = lazyNamed(() => import('./pages/therapy/TherapyCreatePage'), 'TherapyCreatePage');
+const TherapyDetailPage = lazyNamed(() => import('./pages/therapy/TherapyDetailPage'), 'TherapyDetailPage');
+const TherapyPackagesPage = lazyNamed(() => import('./pages/therapy/TherapyPackagesPage'), 'TherapyPackagesPage');
+const SoapTemplateMastersPage = lazyNamed(() => import('./pages/therapy/SoapTemplateMastersPage'), 'SoapTemplateMastersPage');
+const GroupSessionsPage = lazyNamed(() => import('./pages/therapy/GroupSessionsPage'), 'GroupSessionsPage');
+const TherapyPatientDashboardPage = lazyNamed(() => import('./pages/therapy/TherapyPatientDashboardPage'), 'TherapyPatientDashboardPage');
+
+// Doctor Workspace
+const DoctorSessionsPage = lazyNamed(() => import('./pages/doctor/DoctorSessionsPage'), 'DoctorSessionsPage');
+const DoctorSessionWorkspacePage = lazyNamed(() => import('./pages/doctor/DoctorSessionWorkspacePage'), 'DoctorSessionWorkspacePage');
+const DoctorDashboardPage = lazyNamed(() => import('./pages/doctor/DoctorDashboardPage'), 'DoctorDashboardPage');
+
+// Appointments
+const AppointmentsListPage = lazyNamed(() => import('./pages/appointments/AppointmentsListPage'), 'AppointmentsListPage');
+const AssignDoctorPage = lazyNamed(() => import('./pages/appointments/AssignDoctorPage'), 'AssignDoctorPage');
+const AppointmentsCalendarPage = lazyNamed(() => import('./pages/appointments/AppointmentsCalendarPage'), 'AppointmentsCalendarPage');
+const AppointmentDaySchedulerPage = lazyNamed(() => import('./pages/appointments/AppointmentDaySchedulerPage'), 'AppointmentDaySchedulerPage');
+const AppointmentSlotsPage = lazyNamed(() => import('./pages/appointments/AppointmentSlotsPage'), 'AppointmentSlotsPage');
+const AppointmentDetailPage = lazyNamed(() => import('./pages/appointments/AppointmentDetailPage'), 'AppointmentDetailPage');
+
+// Audio / Lab
+const LabDashboardPage = lazyNamed(() => import('./pages/lab/LabDashboardPage'), 'LabDashboardPage');
+const LabProcedureCreatePage = lazyNamed(() => import('./pages/lab/LabProcedureCreatePage'), 'LabProcedureCreatePage');
+
+// Billing & Cash Drawer
+const InvoicesListPage = lazyNamed(() => import('./pages/billing/InvoicesListPage'), 'InvoicesListPage');
+const InvoiceCreatePage = lazyNamed(() => import('./pages/billing/InvoiceCreatePage'), 'InvoiceCreatePage');
+const InvoiceDetailPage = lazyNamed(() => import('./pages/billing/InvoiceDetailPage'), 'InvoiceDetailPage');
+const InvoicePrintPage = lazyNamed(() => import('./pages/billing/InvoicePrintPage'), 'InvoicePrintPage');
+const BillingReportPage = lazyNamed(() => import('./pages/billing/BillingReportPage'), 'BillingReportPage');
+const RevenueReportPage = lazyNamed(() => import('./pages/billing/RevenueReportPage'), 'RevenueReportPage');
+const CashDrawerPage = lazyNamed(() => import('./pages/billing/CashDrawerPage'), 'CashDrawerPage');
+const CashDrawerPrintPage = lazyNamed(() => import('./pages/billing/CashDrawerPrintPage'), 'CashDrawerPrintPage');
+const UserCollectionReportPage = lazyNamed(() => import('./pages/billing/UserCollectionReportPage'), 'UserCollectionReportPage');
+const PaymentsPage = lazyNamed(() => import('./pages/billing/PaymentsPage'), 'PaymentsPage');
+
+// Inventory
+const InventoryOverviewPage = lazyNamed(() => import('./pages/inventory/InventoryOverviewPage'), 'InventoryOverviewPage');
+const InventoryItemMasterPage = lazyNamed(() => import('./pages/inventory/InventoryItemMasterPage'), 'InventoryItemMasterPage');
+const InventoryStockReportPage = lazyNamed(() => import('./pages/inventory/InventoryStockReportPage'), 'InventoryStockReportPage');
+const InventorySalesReportPage = lazyNamed(() => import('./pages/inventory/InventorySalesReportPage'), 'InventorySalesReportPage');
+const InventoryStockEntryPage = lazyNamed(() => import('./pages/inventory/InventoryStockEntryPage'), 'InventoryStockEntryPage');
+const InventoryReturnRequestsPage = lazyNamed(() => import('./pages/inventory/InventoryReturnRequestsPage'), 'InventoryReturnRequestsPage');
+const InventoryReturnsReportPage = lazyNamed(() => import('./pages/inventory/InventoryReturnsReportPage'), 'InventoryReturnsReportPage');
+
+// Reports, Docs, AI
+const ReportsPage = lazyNamed(() => import('./pages/reports/ReportsPage'), 'ReportsPage');
+const OpReportPage = lazyNamed(() => import('./pages/reports/OpReportPage'), 'OpReportPage');
+const DocumentsPage = lazyNamed(() => import('./pages/documents/DocumentsPage'), 'DocumentsPage');
+const AiPage = lazyNamed(() => import('./pages/ai/AiPage'), 'AiPage');
+
+// Admin
+const UsersPage = lazyNamed(() => import('./pages/admin/UsersPage'), 'UsersPage');
+const EmployeesMasterPage = lazyNamed(() => import('./pages/admin/EmployeesMasterPage'), 'EmployeesMasterPage');
+const RolesPage = lazyNamed(() => import('./pages/admin/RolesPage'), 'RolesPage');
+const AuditPage = lazyNamed(() => import('./pages/admin/AuditPage'), 'AuditPage');
+const SettingsPage = lazyNamed(() => import('./pages/admin/SettingsPage'), 'SettingsPage');
+const WhatsappMonitorPage = lazyNamed(() => import('./pages/admin/WhatsappMonitorPage'), 'WhatsappMonitorPage');
+
+// Attendance
+const AttendanceTodayPage = lazyNamed(() => import('./pages/attendance/AttendanceTodayPage'), 'AttendanceTodayPage');
+const AttendanceHistoryPage = lazyNamed(() => import('./pages/attendance/AttendanceHistoryPage'), 'AttendanceHistoryPage');
+const AttendanceLeavePage = lazyNamed(() => import('./pages/attendance/AttendanceLeavePage'), 'AttendanceLeavePage');
+const AdminAttendanceDashboardPage = lazyNamed(() => import('./pages/admin/attendance/AdminAttendanceDashboardPage'), 'AdminAttendanceDashboardPage');
+const AdminAttendanceSettingsPage = lazyNamed(() => import('./pages/admin/attendance/AdminAttendanceSettingsPage'), 'AdminAttendanceSettingsPage');
+const AdminAttendanceDevicesPage = lazyNamed(() => import('./pages/admin/attendance/AdminAttendanceDevicesPage'), 'AdminAttendanceDevicesPage');
+const AdminAttendanceReportsPage = lazyNamed(() => import('./pages/admin/attendance/AdminAttendanceReportsPage'), 'AdminAttendanceReportsPage');
+const AdminAttendanceLeavePage = lazyNamed(() => import('./pages/admin/attendance/AdminAttendanceLeavePage'), 'AdminAttendanceLeavePage');
+
+// Subscription & Platform
+const SubscriptionBillingPage = lazyNamed(() => import('./pages/subscription/SubscriptionBillingPage'), 'SubscriptionBillingPage');
+const SubscriptionCheckoutPage = lazyNamed(() => import('./pages/subscription/SubscriptionCheckoutPage'), 'SubscriptionCheckoutPage');
+const SubscriptionPaymentsPage = lazyNamed(() => import('./pages/subscription/SubscriptionPaymentsPage'), 'SubscriptionPaymentsPage');
+const SubscriptionInvoicesPage = lazyNamed(() => import('./pages/subscription/SubscriptionInvoicesPage'), 'SubscriptionInvoicesPage');
+const PlatformLayout = lazyNamed(() => import('./pages/platform/PlatformLayout'), 'PlatformLayout');
+const PlatformDashboardPage = lazyNamed(() => import('./pages/platform/PlatformDashboardPage'), 'PlatformDashboardPage');
+const PlatformSubscriptionsPage = lazyNamed(() => import('./pages/platform/PlatformSubscriptionsPage'), 'PlatformSubscriptionsPage');
+const PlatformSubscriptionDetailPage = lazyNamed(() => import('./pages/platform/PlatformSubscriptionDetailPage'), 'PlatformSubscriptionDetailPage');
+const PlatformAuditPage = lazyNamed(() => import('./pages/platform/PlatformAuditPage'), 'PlatformAuditPage');
+const PlatformPaymentsPage = lazyNamed(() => import('./pages/platform/PlatformListsPages'), 'PlatformPaymentsPage');
+const PlatformInvoicesPage = lazyNamed(() => import('./pages/platform/PlatformListsPages'), 'PlatformInvoicesPage');
+const PlatformWebhooksPage = lazyNamed(() => import('./pages/platform/PlatformListsPages'), 'PlatformWebhooksPage');
 
 function HomeRedirect() {
   const { user, ready } = useAuth();
@@ -104,7 +152,8 @@ function HomeRedirect() {
 
 function App() {
   return (
-    <Routes>
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
       {/* Public routes */}
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -135,6 +184,15 @@ function App() {
         element={
           <ProtectedRoute>
             <InvoicePrintPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/billing/cash-drawer/:id/print"
+        element={
+          <ProtectedRoute pathOverride="/billing/cash-drawer">
+            <CashDrawerPrintPage />
           </ProtectedRoute>
         }
       />
@@ -215,6 +273,8 @@ function App() {
         <Route path="/billing/new" element={<InvoiceCreatePage />} />
         <Route path="/billing/report" element={<BillingReportPage />} />
         <Route path="/billing/revenue" element={<RevenueReportPage />} />
+        <Route path="/billing/cash-drawer" element={<CashDrawerPage />} />
+        <Route path="/billing/user-collection" element={<UserCollectionReportPage />} />
         <Route path="/billing/payments" element={<PaymentsPage />} />
         <Route path="/billing/:id" element={<InvoiceDetailPage />} />
 
@@ -244,6 +304,7 @@ function App() {
         <Route path="/reports/op" element={<OpReportPage />} />
         <Route path="/reports/billing" element={<BillingReportPage />} />
         <Route path="/reports/revenue" element={<RevenueReportPage />} />
+        <Route path="/reports/user-collection" element={<UserCollectionReportPage />} />
         <Route path="/reports/stock" element={<InventoryStockReportPage />} />
         <Route path="/reports/sales" element={<InventorySalesReportPage />} />
         <Route path="/reports/returns" element={<InventoryReturnsReportPage />} />
@@ -265,7 +326,8 @@ function App() {
       {/* Redirect root/unknown to clinic default home screen */}
       <Route path="/" element={<HomeRedirect />} />
       <Route path="*" element={<HomeRedirect />} />
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }
 

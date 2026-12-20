@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
+import { AlertCircle, MessageSquare, RefreshCw } from 'lucide-react';
 import { communicationApi, type CommunicationMessage } from '../../services/communication';
-
-const STATUS_BADGE: Record<string, string> = {
-  QUEUED: 'badge-info',
-  SENT: 'badge-info',
-  DELIVERED: 'badge-success',
-  READ: 'badge-success',
-  FAILED: 'badge-danger',
-};
+import {
+  EmptyState,
+  PageHeader,
+  StatCard,
+  StatusBadge,
+  TableSkeleton,
+  Tabs,
+  inferStatusTone,
+  toast,
+} from '../../components/ui';
 
 export function CommunicationPage() {
   const [messages, setMessages] = useState<CommunicationMessage[]>([]);
@@ -38,41 +40,56 @@ export function CommunicationPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">Communication</h1>
-          <p className="text-gray-500">WhatsApp reminders, invoices, and receipts</p>
-        </div>
-        <button className="btn-secondary" onClick={load}><RefreshCw className="w-4 h-4 mr-2" /> Refresh</button>
-      </div>
+      <PageHeader
+        title="Communication"
+        subtitle="WhatsApp reminders, invoices, and receipts"
+        icon={<MessageSquare className="w-6 h-6 text-indigo-600" />}
+        actions={
+          <button type="button" className="btn-secondary" onClick={load}>
+            <RefreshCw className="w-4 h-4 mr-2" /> Refresh
+          </button>
+        }
+      />
 
       {metrics && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-          {(['waiting', 'active', 'completed', 'failed'] as const).map((key) => (
-            <div key={key} className="card p-4">
-              <p className="text-sm text-gray-500 capitalize">{key}</p>
-              <p className="text-xl font-semibold">{metrics[key]}</p>
-            </div>
-          ))}
+          <StatCard label="Waiting" value={metrics.waiting} tone="neutral" />
+          <StatCard label="Active" value={metrics.active} tone="info" />
+          <StatCard label="Completed" value={metrics.completed} tone="success" />
+          <StatCard label="Failed" value={metrics.failed} tone={metrics.failed > 0 ? 'danger' : 'neutral'} />
         </div>
       )}
 
-      {error && <div className="p-4 rounded-lg bg-red-50 text-red-700 flex gap-2"><AlertCircle className="w-5 h-5" />{error}</div>}
+      {error && <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 flex gap-2"><AlertCircle className="w-5 h-5" />{error}</div>}
 
-      <div className="flex flex-wrap gap-2">
-        {['', 'QUEUED', 'SENT', 'DELIVERED', 'READ', 'FAILED'].map((value) => (
-          <button key={value || 'all'} className={status === value ? 'btn-primary' : 'btn-secondary'} onClick={() => setStatus(value)}>
-            {value || 'All'}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        variant="pill"
+        items={[
+          { id: '', label: 'All' },
+          { id: 'QUEUED', label: 'Queued' },
+          { id: 'SENT', label: 'Sent' },
+          { id: 'DELIVERED', label: 'Delivered' },
+          { id: 'READ', label: 'Read' },
+          { id: 'FAILED', label: 'Failed' },
+        ]}
+        value={status}
+        onChange={setStatus}
+      />
 
       {isLoading ? (
-        <div className="flex justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>
+        <TableSkeleton rows={5} cols={7} />
+      ) : messages.length === 0 ? (
+        <div className="card">
+          <EmptyState
+            icon={<MessageSquare className="w-5 h-5" />}
+            title="No messages yet"
+            description="Create an invoice or trigger a clinic event to queue WhatsApp notifications."
+          />
+        </div>
       ) : (
         <div className="card overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-left text-gray-500">
+          <table className="w-full text-sm min-w-[700px]">
+            <thead className="bg-[var(--surface-muted)] text-left text-xs uppercase text-[var(--muted)] border-b border-[var(--border)]">
               <tr>
                 <th className="px-4 py-3">When</th>
                 <th className="px-4 py-3">Patient</th>
@@ -83,25 +100,36 @@ export function CommunicationPage() {
                 <th className="px-4 py-3"></th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-[var(--border)]">
               {messages.map((m) => (
-                <tr key={m.id} className="border-t align-top">
-                  <td className="px-4 py-3 whitespace-nowrap">{new Date(m.createdAt).toLocaleString('en-IN')}</td>
-                  <td className="px-4 py-3">{m.patient?.name || '—'}</td>
-                  <td className="px-4 py-3">{m.type.replace(/_/g, ' ')}</td>
-                  <td className="px-4 py-3 font-mono">{m.to}</td>
-                  <td className="px-4 py-3"><span className={STATUS_BADGE[m.status] || 'badge-gray'}>{m.status}</span></td>
-                  <td className="px-4 py-3 max-w-md whitespace-pre-wrap">{m.content}</td>
+                <tr key={m.id} className="align-top hover:bg-[var(--surface-muted)]/60">
+                  <td className="px-4 py-3 whitespace-nowrap text-[var(--muted)]">{new Date(m.createdAt).toLocaleString('en-IN')}</td>
+                  <td className="px-4 py-3 text-[var(--text)]">{m.patient?.name || '—'}</td>
+                  <td className="px-4 py-3 text-[var(--muted)]">{m.type.replace(/_/g, ' ')}</td>
+                  <td className="px-4 py-3 font-mono text-[var(--text)]">{m.to}</td>
                   <td className="px-4 py-3">
+                    <StatusBadge tone={inferStatusTone(m.status)}>{m.status}</StatusBadge>
+                  </td>
+                  <td className="px-4 py-3 max-w-md whitespace-pre-wrap text-[var(--text)]">{m.content}</td>
+                  <td className="px-4 py-3 text-right">
                     {m.status === 'FAILED' && (
-                      <button className="btn-ghost text-blue-600" onClick={async () => { await communicationApi.resend(m.id); await load(); }}>Resend</button>
+                      <button
+                        type="button"
+                        className="btn-ghost text-blue-600"
+                        onClick={async () => {
+                          await communicationApi.resend(m.id);
+                          toast.success('Message requeued.');
+                          await load();
+                        }}
+                      >
+                        Resend
+                      </button>
                     )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {messages.length === 0 && <div className="p-8 text-center text-gray-500">No messages yet. Create an invoice or trigger a clinic event to queue WhatsApp.</div>}
         </div>
       )}
     </div>

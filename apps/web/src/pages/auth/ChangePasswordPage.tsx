@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { Eye, EyeOff, Loader2, Lock, CheckCircle, AlertCircle, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { fetchApi, clearSession } from '../../lib/api';
+import { PasswordStrength } from '../../components/ui';
 
 const changePasswordSchema = z
   .object({
@@ -28,10 +29,12 @@ export function ChangePasswordPage() {
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors },
   } = useForm<ChangePasswordForm>({
     resolver: zodResolver(changePasswordSchema),
   });
+  const watchedNewPassword = watch('newPassword', '');
 
   const onSubmit = async (data: ChangePasswordForm) => {
     setIsLoading(true);
@@ -118,6 +121,7 @@ export function ChangePasswordPage() {
                   {showPasswords ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
+              <PasswordStrength password={watchedNewPassword} />
               {errors.newPassword && <p className="mt-1 text-xs text-red-600">{errors.newPassword.message}</p>}
             </div>
 

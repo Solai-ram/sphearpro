@@ -11,6 +11,7 @@ import { labApi } from '../../services/lab';
 import type { LabProcedure } from '../../types/lab';
 import type { BillingItemInput } from '../../types/clinical';
 import { formatDate } from '../../lib/format';
+import { PageHeader } from '../../components/ui';
 
 const PAY_METHODS = [
   { id: 'CASH' as const, label: 'Cash' },
@@ -362,24 +363,28 @@ export function ClinicalCreatePage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-3">
-      <div className="flex items-center gap-3">
-        <button onClick={() => navigate(-1)} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors">
-          <ArrowLeft className="w-5 h-5" />
-        </button>
-        <h1 className="text-lg font-bold text-gray-900">
-          {isReview ? 'OP review registration' : isOpRegistration ? 'New OP registration' : 'New OP Case'}
-        </h1>
-      </div>
+    <div className="max-w-7xl mx-auto space-y-3 ui-fade-in">
+      <PageHeader
+        onBack={() => navigate(-1)}
+        title={isReview ? 'OP review registration' : isOpRegistration ? 'New OP registration' : 'New OP Case'}
+        subtitle={
+          isReview
+            ? 'Check in a returning OP patient and optionally collect consultation/service billing.'
+            : 'Select a patient and configure today’s OP visit and billing.'
+        }
+      />
 
       {error && (
-        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 flex items-center gap-2.5 text-sm">
+        <div
+          className="p-3 rounded-xl border text-sm flex items-center gap-2.5"
+          style={{ background: 'var(--danger-soft)', borderColor: 'var(--danger)', color: 'var(--danger-text)' }}
+        >
           <AlertCircle className="w-4 h-4 flex-shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="card p-5 lg:p-6 space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} className="card p-4 lg:p-5 space-y-3">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Step 1: Patient Selection */}
         <section className="lg:col-span-7 space-y-3.5">

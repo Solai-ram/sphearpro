@@ -1,9 +1,19 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, Brain, CheckCircle, Loader2, Mic, Sparkles } from 'lucide-react';
+import { AlertCircle, Brain, CheckCircle, Mic, Sparkles } from 'lucide-react';
 import { aiApi, type AiRequestRow, type AiStatus } from '../../services/ai';
 import { formatDateTime } from '../../lib/format';
 import { therapyApi } from '../../services/therapy';
+import {
+  CardSkeleton,
+  EmptyState,
+  PageHeader,
+  StatCard,
+  StatusBadge,
+  Tabs,
+  inferStatusTone,
+  toast,
+} from '../../components/ui';
 
 type Tab = 'overview' | 'transcribe' | 'history';
 
@@ -92,60 +102,69 @@ export function AiPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">AI console</h1>
-        <p className="text-gray-500">Assistance only — drafts never become clinical records until a clinician approves them on the case.</p>
-      </div>
+      <PageHeader
+        title="AI console"
+        subtitle="Assistance only — drafts never become clinical records until a clinician approves them on the case."
+        icon={<Brain className="w-6 h-6 text-indigo-600" />}
+      />
 
-      <div className="p-4 rounded-lg bg-amber-50 text-amber-900 text-sm flex gap-2">
+      <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm flex gap-2">
         <AlertCircle className="w-5 h-5 flex-shrink-0" />
         Pipeline is strictly AI → draft → human review → approve. Reviewing here only flags the draft; it does not write notes, diagnoses, or summaries into the patient chart.
       </div>
 
-      {error && <div className="p-4 rounded-lg bg-red-50 text-red-700 flex gap-2"><AlertCircle className="w-5 h-5" />{error}</div>}
+      {error && <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 flex gap-2"><AlertCircle className="w-5 h-5" />{error}</div>}
 
-      <div className="flex gap-2 border-b">
-        {([
-          ['overview', 'Overview'],
-          ['transcribe', 'Transcribe & draft'],
-          ['history', 'Request history'],
-        ] as const).map(([id, label]) => (
-          <button key={id} className={`px-4 py-2 text-sm font-medium ${tab === id ? 'border-b-2 border-blue-600 text-blue-700' : 'text-gray-500'}`} onClick={() => setTab(id)}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        items={[
+          { id: 'overview', label: 'Overview' },
+          { id: 'transcribe', label: 'Transcribe & draft' },
+          { id: 'history', label: 'Request history', count: requests.length || undefined },
+        ]}
+        value={tab}
+        onChange={(v) => setTab(v as Tab)}
+      />
 
       {isLoading ? (
-        <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>
+        <div className="space-y-4">
+          <CardSkeleton rows={3} />
+          <CardSkeleton rows={4} />
+        </div>
       ) : tab === 'overview' && status ? (
         <div className="space-y-4">
           <div className="grid md:grid-cols-2 gap-4">
-            <div className="card p-4">
-              <p className="text-sm text-gray-500">Gemini (summaries / SOAP drafts)</p>
-              <p className="font-semibold">{status.gemini.configured ? 'Configured' : 'API key missing'}</p>
-              <p className="text-xs text-gray-500">{status.gemini.model}</p>
+            <div className="card p-4 flex items-center justify-between">
+              <div>
+                <p className="text-sm text-[var(--muted)]">Gemini (summaries / SOAP drafts)</p>
+                <p className="font-semibold text-[var(--text)] mt-0.5">{status.gemini.model}</p>
+              </div>
+              <StatusBadge tone={status.gemini.configured ? 'success' : 'warning'}>
+                {status.gemini.configured ? 'Configured' : 'API key missing'}
+              </StatusBadge>
             </div>
-            <div className="card p-4">
-              <p className="text-sm text-gray-500">ElevenLabs (speech-to-text)</p>
-              <p className="font-semibold">{status.elevenlabs.configured ? 'Configured' : 'API key missing'}</p>
-              <p className="text-xs text-gray-500">{status.elevenlabs.model}</p>
+            <div className="card p-4 flex items-center justify-between">
+              <div>
+                <p className="text-sm text-[var(--muted)]">ElevenLabs (speech-to-text)</p>
+                <p className="font-semibold text-[var(--text)] mt-0.5">{status.elevenlabs.model}</p>
+              </div>
+              <StatusBadge tone={status.elevenlabs.configured ? 'success' : 'warning'}>
+                {status.elevenlabs.configured ? 'Configured' : 'API key missing'}
+              </StatusBadge>
             </div>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="card p-4">
-              <p className="text-sm text-gray-500">Pending draft review</p>
-              <p className="text-2xl font-semibold">{usage?.pendingReview ?? 0}</p>
-            </div>
+            <StatCard label="Pending draft review" value={usage?.pendingReview ?? 0} tone="warning" />
             {(usage?.usage || []).slice(0, 3).map((row: any) => (
-              <div key={`${row.provider}-${row.requestType}`} className="card p-4">
-                <p className="text-sm text-gray-500">{row.provider} · {row.requestType}</p>
-                <p className="text-2xl font-semibold">{row.requests}</p>
-                <p className="text-xs text-gray-500">{row.promptTokens + row.completionTokens} tokens</p>
-              </div>
+              <StatCard
+                key={`${row.provider}-${row.requestType}`}
+                label={`${row.provider} · ${row.requestType}`}
+                value={row.requests}
+                hint={`${row.promptTokens + row.completionTokens} tokens`}
+                tone="primary"
+              />
             ))}
           </div>
-          <p className="text-sm text-gray-500">Therapy summaries are approved on the <Link className="text-blue-700" to="/therapy">therapy case</Link>, not from this console.</p>
+          <p className="text-sm text-[var(--muted)]">Therapy summaries are approved on the <Link className="text-blue-600 hover:underline" to="/therapy">therapy case</Link>, not from this console.</p>
         </div>
       ) : tab === 'transcribe' ? (
         <div className="space-y-4">
@@ -184,51 +203,62 @@ export function AiPage() {
         </div>
       ) : (
         <div className="card overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-left">
-              <tr>
-                <th className="p-3">When</th>
-                <th className="p-3">Type</th>
-                <th className="p-3">Provider</th>
-                <th className="p-3">Status</th>
-                <th className="p-3">Draft</th>
-                <th className="p-3"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {requests.map((row) => {
-                const output = row.outputs[0];
-                return (
-                  <tr key={row.id} className="border-t align-top">
-                    <td className="p-3 whitespace-nowrap">{formatDateTime(row.createdAt)}</td>
-                    <td className="p-3">{row.type}</td>
-                    <td className="p-3">{row.provider}{row.model ? ` · ${row.model}` : ''}</td>
-                    <td className="p-3">{row.status}</td>
-                    <td className="p-3 max-w-md">
-                      <p className="whitespace-pre-wrap text-gray-700 line-clamp-6">{output?.content || '—'}</p>
-                      {output && (
-                        <p className="text-xs mt-1">{output.isReviewed ? 'Reviewed (still not a chart write)' : 'Unreviewed draft'}</p>
-                      )}
-                    </td>
-                    <td className="p-3">
-                      {output && !output.isReviewed && (
-                        <button
-                          className="text-blue-700 inline-flex items-center gap-1"
-                          onClick={async () => {
-                            await aiApi.reviewOutput(output.id);
-                            await load();
-                          }}
-                        >
-                          <CheckCircle className="w-4 h-4" /> Mark reviewed
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {requests.length === 0 && <p className="p-6 text-gray-500">No AI requests yet</p>}
+          {requests.length === 0 ? (
+            <EmptyState
+              icon={<Brain className="w-5 h-5" />}
+              title="No AI requests yet"
+              description="Transcribe audio or generate a therapy summary to see request history."
+            />
+          ) : (
+            <table className="w-full text-sm min-w-[680px]">
+              <thead className="bg-[var(--surface-muted)] text-left border-b border-[var(--border)] text-xs uppercase text-[var(--muted)]">
+                <tr>
+                  <th className="p-3">When</th>
+                  <th className="p-3">Type</th>
+                  <th className="p-3">Provider</th>
+                  <th className="p-3">Status</th>
+                  <th className="p-3">Draft</th>
+                  <th className="p-3"></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border)]">
+                {requests.map((row) => {
+                  const output = row.outputs[0];
+                  return (
+                    <tr key={row.id} className="align-top hover:bg-[var(--surface-muted)]/60">
+                      <td className="p-3 whitespace-nowrap text-[var(--muted)]">{formatDateTime(row.createdAt)}</td>
+                      <td className="p-3 text-[var(--text)]">{row.type}</td>
+                      <td className="p-3 text-[var(--muted)]">{row.provider}{row.model ? ` · ${row.model}` : ''}</td>
+                      <td className="p-3">
+                        <StatusBadge tone={inferStatusTone(row.status)}>{row.status}</StatusBadge>
+                      </td>
+                      <td className="p-3 max-w-md">
+                        <p className="whitespace-pre-wrap text-[var(--text)] line-clamp-6">{output?.content || '—'}</p>
+                        {output && (
+                          <p className="text-xs mt-1 text-[var(--muted)]">{output.isReviewed ? 'Reviewed (still not a chart write)' : 'Unreviewed draft'}</p>
+                        )}
+                      </td>
+                      <td className="p-3 text-right">
+                        {output && !output.isReviewed && (
+                          <button
+                            type="button"
+                            className="text-blue-600 hover:underline inline-flex items-center gap-1"
+                            onClick={async () => {
+                              await aiApi.reviewOutput(output.id);
+                              toast.success('Draft marked reviewed.');
+                              await load();
+                            }}
+                          >
+                            <CheckCircle className="w-4 h-4" /> Mark reviewed
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
         </div>
       )}
     </div>

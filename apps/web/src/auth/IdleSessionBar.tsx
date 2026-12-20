@@ -10,6 +10,9 @@ export function IdleSessionBar() {
 
   if (!user) return null;
 
+  // Keep the viewport uncluttered during active work; surface warning pill in final 10 minutes
+  if (remainingMs > 10 * 60 * 1000) return null;
+
   const urgent = remainingMs <= 5 * 60 * 1000;
   const critical = remainingMs <= 60 * 1000;
 

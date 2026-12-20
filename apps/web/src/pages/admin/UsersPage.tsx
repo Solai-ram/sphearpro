@@ -14,6 +14,7 @@ import {
 import { rolesApi, usersApi, type AdminUser, type Role } from '../../services/admin';
 import { fetchApi } from '../../lib/api';
 import type { ClinicSeatUsage } from '../subscription/types';
+import { ConfirmDialog, PageHeader, toast } from '../../components/ui';
 
 const STAFF_TYPES = ['ADMIN', 'DOCTOR', 'RECEPTIONIST', 'BILLING', 'INVENTORY', 'OTHER'] as const;
 
@@ -85,6 +86,8 @@ export function UsersPage() {
   const [resettingUser, setResettingUser] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const [disableTarget, setDisableTarget] = useState<AdminUser | null>(null);
+  const [disabling, setDisabling] = useState(false);
 
   const clinicRoles = useMemo(
     () => roles.filter((role) => role.name !== 'SUPER_ADMIN'),
@@ -167,13 +170,18 @@ export function UsersPage() {
     }
   };
 
-  const disableUser = async (user: AdminUser) => {
-    if (!confirm(`Disable ${user.name}? They will not be able to sign in.`)) return;
+  const confirmDisableUser = async () => {
+    if (!disableTarget) return;
+    setDisabling(true);
     try {
-      await usersApi.disable(user.id);
+      await usersApi.disable(disableTarget.id);
+      toast.success(`Disabled ${disableTarget.name}.`);
+      setDisableTarget(null);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to disable user');
+    } finally {
+      setDisabling(false);
     }
   };
 
@@ -208,31 +216,43 @@ export function UsersPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-[var(--text)]">Users</h1>
-          <p className="mt-0.5 text-sm text-[var(--muted)]">Staff accounts, roles, and access</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {seats && (
-            <>
-              <SeatMeter label="Users" used={seats.usedStaffUsers} max={seats.maxStaffUsers} />
-              <SeatMeter label="Admins" used={seats.usedAdminUsers} max={seats.maxAdminUsers} />
-            </>
-          )}
-          <Link to="/employees" className="btn-secondary">
-            Employee Master
-          </Link>
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => setShowForm(true)}
-            disabled={showForm}
-          >
-            <Plus className="mr-2 h-4 w-4" /> New user
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Users"
+        subtitle="Staff accounts, roles, and access"
+        icon={<Users className="w-6 h-6 text-indigo-600" />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {seats && (
+              <>
+                <SeatMeter label="Users" used={seats.usedStaffUsers} max={seats.maxStaffUsers} />
+                <SeatMeter label="Admins" used={seats.usedAdminUsers} max={seats.maxAdminUsers} />
+              </>
+            )}
+            <Link to="/employees" className="btn-secondary">
+              Employee Master
+            </Link>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => setShowForm(true)}
+              disabled={showForm}
+            >
+              <Plus className="mr-2 h-4 w-4" /> New user
+            </button>
+          </div>
+        }
+      />
+
+      <ConfirmDialog
+        open={Boolean(disableTarget)}
+        onClose={() => setDisableTarget(null)}
+        onConfirm={confirmDisableUser}
+        title="Disable user account?"
+        description={disableTarget ? `Disable ${disableTarget.name}? They will not be able to sign in.` : ''}
+        confirmLabel="Disable"
+        variant="danger"
+        loading={disabling}
+      />
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative max-w-md flex-1">
@@ -581,7 +601,7 @@ export function UsersPage() {
                             <button
                               type="button"
                               className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
-                              onClick={() => disableUser(user)}
+                              onClick={() => setDisableTarget(user)}
                             >
                               <UserX className="h-3.5 w-3.5" /> Disable
                             </button>

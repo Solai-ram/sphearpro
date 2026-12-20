@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle, ShieldCheck } from 'lucide-react';
 import { auditApi, type AuditLog } from '../../services/admin';
 import { formatDateTime } from '../../lib/format';
+import {
+  EmptyState,
+  FilterBar,
+  PageHeader,
+  StatusBadge,
+  TableSkeleton,
+  inferStatusTone,
+} from '../../components/ui';
 
 export function AuditPage() {
   const [logs, setLogs] = useState<AuditLog[]>([]);
@@ -35,17 +43,23 @@ export function AuditPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Audit log</h1>
-        <p className="text-gray-500">{total} events recorded</p>
-      </div>
+      <PageHeader
+        title="Audit log"
+        subtitle={`${total} events recorded`}
+        icon={<ShieldCheck className="w-6 h-6 text-indigo-600" />}
+      />
 
       {topActions.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {topActions.slice(0, 8).map((item) => (
             <button
               key={item.action}
-              className={`px-3 py-1 rounded-full text-xs ${action === item.action ? 'bg-blue-600 text-white' : 'bg-gray-100'}`}
+              type="button"
+              className={`px-3 py-1 rounded-full text-xs border transition-colors ${
+                action === item.action
+                  ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                  : 'bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:bg-[var(--surface-muted)]'
+              }`}
               onClick={() => { setAction(item.action === action ? '' : item.action); setPage(1); }}
             >
               {item.action} ({item.count})
@@ -54,20 +68,28 @@ export function AuditPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        <input className="input" placeholder="Action (e.g. INVOICE_CREATED)" value={action} onChange={(e) => setAction(e.target.value)} />
-        <input className="input" placeholder="Entity type" value={entityType} onChange={(e) => setEntityType(e.target.value)} />
-        <button className="btn-primary" onClick={() => { setPage(1); load(); }}>Filter</button>
-      </div>
+      <FilterBar>
+        <input className="input flex-1 min-w-[200px]" placeholder="Action (e.g. INVOICE_CREATED)" value={action} onChange={(e) => setAction(e.target.value)} />
+        <input className="input flex-1 min-w-[180px]" placeholder="Entity type" value={entityType} onChange={(e) => setEntityType(e.target.value)} />
+        <button type="button" className="btn-primary" onClick={() => { setPage(1); load(); }}>Filter</button>
+      </FilterBar>
 
-      {error && <div className="p-4 rounded-lg bg-red-50 text-red-700 flex gap-2"><AlertCircle className="w-5 h-5" />{error}</div>}
+      {error && <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 flex gap-2"><AlertCircle className="w-5 h-5" />{error}</div>}
 
       {isLoading ? (
-        <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>
+        <TableSkeleton rows={6} cols={5} />
+      ) : logs.length === 0 ? (
+        <div className="card">
+          <EmptyState
+            icon={<ShieldCheck className="w-5 h-5" />}
+            title="No matching audit events"
+            description="Adjust the action or entity filters above."
+          />
+        </div>
       ) : (
         <div className="card overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-left">
+          <table className="w-full text-sm min-w-[640px]">
+            <thead className="bg-[var(--surface-muted)] text-left text-xs uppercase text-[var(--muted)] border-b border-[var(--border)]">
               <tr>
                 <th className="p-3">When</th>
                 <th className="p-3">Actor</th>
@@ -76,14 +98,16 @@ export function AuditPage() {
                 <th className="p-3">Result</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-[var(--border)]">
               {logs.map((log) => (
-                <tr key={log.id} className="border-t">
-                  <td className="p-3 whitespace-nowrap text-gray-600">{formatDateTime(log.createdAt)}</td>
-                  <td className="p-3">{log.actor?.name || log.actor?.email || 'System'}</td>
-                  <td className="p-3 font-medium">{log.action}</td>
-                  <td className="p-3">{[log.entityType, log.entityId].filter(Boolean).join(' / ') || '—'}</td>
-                  <td className="p-3">{log.result}</td>
+                <tr key={log.id} className="hover:bg-[var(--surface-muted)]/60">
+                  <td className="p-3 whitespace-nowrap text-[var(--muted)]">{formatDateTime(log.createdAt)}</td>
+                  <td className="p-3 text-[var(--text)]">{log.actor?.name || log.actor?.email || 'System'}</td>
+                  <td className="p-3 font-medium text-[var(--text)]">{log.action}</td>
+                  <td className="p-3 text-[var(--muted)]">{[log.entityType, log.entityId].filter(Boolean).join(' / ') || '—'}</td>
+                  <td className="p-3">
+                    <StatusBadge tone={inferStatusTone(log.result)}>{log.result}</StatusBadge>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -92,8 +116,8 @@ export function AuditPage() {
       )}
 
       <div className="flex gap-2">
-        <button className="btn-secondary" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</button>
-        <button className="btn-secondary" onClick={() => setPage((p) => p + 1)}>Next</button>
+        <button type="button" className="btn-secondary" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</button>
+        <button type="button" className="btn-secondary" onClick={() => setPage((p) => p + 1)}>Next</button>
       </div>
     </div>
   );

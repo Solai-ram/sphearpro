@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Loader2, AlertCircle, Search, User, Users, Pill, Package, Check, ChevronDown, X, Calendar, Clock, Stethoscope, UserPlus, IndianRupee, CheckCircle, Printer } from 'lucide-react';
+import { Loader2, AlertCircle, Search, User, Users, Pill, Package, Check, ChevronDown, X, Calendar, Clock, Stethoscope, UserPlus, IndianRupee, CheckCircle, Printer } from 'lucide-react';
 import { therapyApi } from '../../services/therapy';
 import { patientsApi, type PatientSearchHit } from '../../services/patients';
 import type { TherapyPackage } from '../../types/therapy';
+import { PageHeader } from '../../components/ui';
 
 type OpHit = { id: string; createdAt: string; chiefComplaint?: string | null; status?: string };
 
@@ -252,13 +253,12 @@ export function TherapyCreatePage() {
   };
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-3">
-      <div className="flex items-center gap-3">
-        <button type="button" onClick={() => navigate(-1)} className="p-2 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600">
-          <ArrowLeft className="w-5 h-5" />
-        </button>
-        <h1 className="text-xl font-bold">Therapy registration</h1>
-      </div>
+    <div className="w-full max-w-6xl mx-auto space-y-4">
+      <PageHeader
+        title="Therapy registration"
+        subtitle="Select a patient, therapy packages, doctors, and payment option"
+        backTo="/therapy"
+      />
 
       {error && (
         <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 flex items-center gap-2 text-sm">

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowLeft, Loader2, CalendarRange, CheckCircle2, XCircle, Clock } from 'lucide-react';
+import { Loader2, CalendarRange, XCircle, Clock } from 'lucide-react';
 import { attendanceApi } from '../../services/attendance';
-
-const LEAVE_STATUS: Record<string, { label: string; cls: string; dot: string }> = {
-  PENDING:   { label: 'Pending',   cls: 'bg-amber-100 text-amber-800',   dot: 'bg-amber-400' },
-  APPROVED:  { label: 'Approved',  cls: 'bg-emerald-100 text-emerald-800', dot: 'bg-emerald-500' },
-  REJECTED:  { label: 'Rejected',  cls: 'bg-red-100 text-red-800',       dot: 'bg-red-500'   },
-  CANCELLED: { label: 'Cancelled', cls: 'bg-slate-100 text-slate-500',   dot: 'bg-slate-300' },
-};
+import {
+  ConfirmDialog,
+  EmptyState,
+  PageHeader,
+  StatusBadge,
+  inferStatusTone,
+  toast,
+} from '../../components/ui';
 
 function daysBetween(start: string, end: string) {
   const s = new Date(start);
@@ -22,7 +22,7 @@ export function AttendanceLeavePage() {
   const [form, setForm]  = useState({ startDate: '', endDate: '', reason: '' });
   const [busy, setBusy]  = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [msg, setMsg]    = useState<string | null>(null);
+  const [cancelId, setCancelId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setRows(await attendanceApi.myLeave());
@@ -36,7 +36,6 @@ export function AttendanceLeavePage() {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    setMsg(null);
     try {
       await attendanceApi.requestLeave({
         startDate: form.startDate,
@@ -44,7 +43,7 @@ export function AttendanceLeavePage() {
         reason: form.reason || undefined,
       });
       setForm({ startDate: '', endDate: '', reason: '' });
-      setMsg('Leave request submitted successfully.');
+      toast.success('Leave request submitted successfully.');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Request failed');
@@ -53,13 +52,14 @@ export function AttendanceLeavePage() {
     }
   };
 
-  const cancel = async (id: string) => {
-    if (!confirm('Cancel this leave request?')) return;
+  const confirmCancel = async () => {
+    if (!cancelId) return;
     setBusy(true);
     setError(null);
     try {
-      await attendanceApi.cancelLeave(id);
-      setMsg('Request cancelled.');
+      await attendanceApi.cancelLeave(cancelId);
+      toast.success('Request cancelled.');
+      setCancelId(null);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Cancel failed');
@@ -73,19 +73,23 @@ export function AttendanceLeavePage() {
 
   return (
     <div className="mx-auto max-w-lg space-y-4">
-      {/* Header */}
-      <div className="flex items-center gap-2">
-        <Link to="/attendance" className="btn-ghost p-2">
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <div>
-          <h1 className="text-xl font-bold">Leave requests</h1>
-          <p className="text-sm text-[var(--muted)]">Request and track your leave</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Leave requests"
+        subtitle="Request and track your leave"
+        backTo="/attendance"
+      />
 
-      {/* Alerts */}
-      {msg   && <div className="flex gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />{msg}</div>}
+      <ConfirmDialog
+        open={Boolean(cancelId)}
+        onClose={() => setCancelId(null)}
+        onConfirm={confirmCancel}
+        title="Cancel leave request?"
+        description="This pending leave request will be withdrawn."
+        confirmLabel="Cancel request"
+        variant="danger"
+        loading={busy}
+      />
+
       {error && <div className="flex gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"><XCircle className="h-4 w-4 shrink-0 mt-0.5" />{error}</div>}
 
       {/* Stats */}
@@ -151,9 +155,8 @@ export function AttendanceLeavePage() {
 
       {/* Leave history list */}
       {rows.length > 0 && (
-        <div className="card divide-y p-0">
+        <div className="card divide-y divide-[var(--border)] p-0">
           {rows.map((r) => {
-            const s = LEAVE_STATUS[r.status] ?? { label: r.status, cls: 'bg-slate-100 text-slate-600', dot: 'bg-slate-300' };
             const days = daysBetween(String(r.startDate), String(r.endDate));
             return (
               <div key={r.id} className="space-y-1.5 p-4">
@@ -163,16 +166,14 @@ export function AttendanceLeavePage() {
                     {String(r.startDate).slice(0, 10)}
                     {r.endDate !== r.startDate && ` → ${String(r.endDate).slice(0, 10)}`}
                   </div>
-                  <span className={`shrink-0 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${s.cls}`}>
-                    {s.label}
-                  </span>
+                  <StatusBadge tone={inferStatusTone(r.status)}>{r.status}</StatusBadge>
                 </div>
                 <div className="flex items-center gap-3 text-xs text-[var(--muted)]">
                   <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{days} day{days !== 1 ? 's' : ''}</span>
                   {r.reason && <span>· {r.reason}</span>}
                 </div>
                 {r.reviewNote && (
-                  <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                  <p className="rounded-lg bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--muted)]">
                     Reviewer note: {r.reviewNote}
                   </p>
                 )}
@@ -181,7 +182,7 @@ export function AttendanceLeavePage() {
                     type="button"
                     className="mt-1 text-xs text-red-600 hover:underline"
                     disabled={busy}
-                    onClick={() => cancel(r.id)}
+                    onClick={() => setCancelId(r.id)}
                   >
                     Cancel request
                   </button>
@@ -193,8 +194,12 @@ export function AttendanceLeavePage() {
       )}
 
       {rows.length === 0 && !busy && (
-        <div className="card py-10 text-center text-sm text-[var(--muted)]">
-          No leave requests yet.
+        <div className="card p-4">
+          <EmptyState
+            icon={<CalendarRange className="w-5 h-5" />}
+            title="No leave requests yet"
+            description="Submit a leave request above to track approval status."
+          />
         </div>
       )}
     </div>

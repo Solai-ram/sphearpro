@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, CalendarPlus, Check, Loader2, Save } from 'lucide-react';
+import { AlertCircle, CalendarPlus, Check, Loader2, Save } from 'lucide-react';
 import { appointmentsApi, type AvailableSlot } from '../../services/appointments';
 import type { TherapySession } from '../../types/therapy';
+import { PageHeader, StatusBadge } from '../../components/ui';
 
 type Doctor = { id: string; name: string; staffType?: string };
 
@@ -341,42 +342,42 @@ export function AssignDoctorPage() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <button
-            type="button"
-            className="mb-2 inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-blue-600"
-            onClick={() => navigate('/appointments')}
-          >
-            <ArrowLeft className="w-4 h-4" /> Back to patients
-          </button>
-          <h1 className="page-title">{loading ? 'Assign doctors' : patientName}</h1>
-          <p className="page-subtitle">
-            {patientNumber
-              ? `${patientNumber} · assign a doctor and slot for each therapy visit`
-              : 'Assign a doctor and slot for each therapy visit'}
-            {focusDate
-              ? ` · showing ${new Date(`${focusDate}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}`
-              : ''}
-          </p>
-        </div>
-        {!loading && sessions.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {focusDate && (
-              <button type="button" className="btn-secondary" onClick={() => setSearchParams({})}>
-                Show all days
+    <div className="max-w-6xl mx-auto space-y-4 ui-fade-in">
+      <PageHeader
+        backTo="/appointments"
+        title={loading ? 'Assign doctors' : patientName}
+        subtitle={
+          `${patientNumber ? `${patientNumber} · ` : ''}Assign a doctor and slot for each therapy visit${
+            focusDate
+              ? ` · ${new Date(`${focusDate}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}`
+              : ''
+          }`
+        }
+        badge={
+          !loading && sessions.length > 0 ? (
+            <StatusBadge tone="primary" className="tnum">
+              {sessions.length} visit{sessions.length === 1 ? '' : 's'}
+            </StatusBadge>
+          ) : undefined
+        }
+        actions={
+          !loading && sessions.length > 0 ? (
+            <>
+              {focusDate && (
+                <button type="button" className="btn-secondary text-xs sm:text-sm" onClick={() => setSearchParams({})}>
+                  Show all days
+                </button>
+              )}
+              <button type="button" className="btn-secondary text-xs sm:text-sm" onClick={() => openAddSlot(focusDate || ymd(new Date()))}>
+                Add slot today
               </button>
-            )}
-            <button type="button" className="btn-secondary" onClick={() => openAddSlot(focusDate || ymd(new Date()))}>
-              Add slot today
-            </button>
-            <button type="button" className="btn-primary" onClick={() => openAddSlot(focusDate || undefined)}>
-              <CalendarPlus className="w-4 h-4 mr-2" /> Add slot
-            </button>
-          </div>
-        )}
-      </div>
+              <button type="button" className="btn-primary text-xs sm:text-sm" onClick={() => openAddSlot(focusDate || undefined)}>
+                <CalendarPlus className="w-4 h-4 mr-1.5" /> Add slot
+              </button>
+            </>
+          ) : undefined
+        }
+      />
 
       {error && (
         <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 flex items-center gap-2 text-sm">

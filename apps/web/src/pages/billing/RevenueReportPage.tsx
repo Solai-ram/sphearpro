@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { billingApi } from '../../services/billing';
 import { HospitalReportQueryBar, type ReportDateRange } from '../../components/reports/HospitalReportQueryBar';
+import { PageHeader } from '../../components/ui';
 
 function money(value?: number | string | null) {
   return `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -159,36 +160,35 @@ export function RevenueReportPage() {
   const totalPages = pageSize === 9999 ? 1 : Math.ceil(filteredPayments.length / pageSize) || 1;
 
   return (
-    <div className="space-y-3">
-      {/* 1. Header Banner */}
-      <div className="flex items-center justify-between px-4 py-2.5 bg-[#2980b9] text-white rounded-lg shadow-sm">
-        <div className="flex items-center gap-2">
-          <CreditCard className="w-5 h-5 text-cyan-200" />
-          <span className="font-bold text-sm tracking-wide uppercase">REVENUE REPORT</span>
-          <span className="hidden sm:inline-block px-2 py-0.5 text-[10px] bg-blue-700/60 text-cyan-100 rounded-full font-medium">
-            Real-time Report Builder
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={() => setFilterCollapsed((p) => !p)}
-          className="p-1 rounded hover:bg-white/10 text-white transition-colors cursor-pointer"
-          title={filterCollapsed ? 'Expand Filter Panel' : 'Collapse Filter Panel'}
-        >
-          {filterCollapsed ? <ChevronDown className="w-5 h-5" /> : <ChevronUp className="w-5 h-5" />}
-        </button>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title="Revenue Report"
+        subtitle="Collections by payment mode and revenue source"
+        icon={<CreditCard className="w-6 h-6 text-indigo-600" />}
+        backTo="/reports"
+        className="print:hidden"
+        actions={
+          <button
+            type="button"
+            onClick={() => setFilterCollapsed((p) => !p)}
+            className="btn-secondary text-xs"
+          >
+            {filterCollapsed ? <ChevronDown className="w-4 h-4 mr-1" /> : <ChevronUp className="w-4 h-4 mr-1" />}
+            {filterCollapsed ? 'Show Filters' : 'Hide Filters'}
+          </button>
+        }
+      />
 
       {/* 2. Filter Panel (Collapsible) */}
       {!filterCollapsed && (
-        <div className="card p-4 space-y-3 bg-white border border-gray-200 rounded-lg shadow-2xs">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-3">
+        <div className="card p-4 space-y-3 print:hidden">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs text-gray-500 mb-1">Payment Method</label>
+              <label className="block text-xs text-[var(--muted)] mb-1">Payment Method</label>
               <select
                 value={methodFilter}
                 onChange={(e) => setMethodFilter(e.target.value)}
-                className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden text-gray-700 transition-colors"
+                className="input text-xs py-1.5"
               >
                 <option value="ALL">All Payment Methods</option>
                 <option value="CASH">Cash</option>
@@ -201,19 +201,19 @@ export function RevenueReportPage() {
             </div>
 
             <div>
-              <label className="block text-xs text-gray-500 mb-1">Search Patient / Invoice</label>
+              <label className="block text-xs text-[var(--muted)] mb-1">Search Patient / Invoice</label>
               <input
                 type="text"
                 placeholder="Patient Name or INV-0001..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && loadData()}
-                className="w-full text-xs py-1.5 px-2 bg-transparent border-b-2 border-cyan-500 focus:border-cyan-600 focus:outline-hidden transition-colors"
+                className="input text-xs py-1.5"
               />
             </div>
 
-            <div className="flex items-end pb-1 text-xs text-gray-600">
-              <span className="font-semibold text-blue-700">
+            <div className="flex items-end pb-1 text-xs text-[var(--muted)]">
+              <span className="font-semibold text-[var(--primary)]">
                 Total Transactions: {data?.paymentCount || rawPayments.length}
               </span>
             </div>
@@ -459,8 +459,8 @@ export function RevenueReportPage() {
                         onClick={() => setCurrentPage(i + 1)}
                         className={`px-2.5 py-1 rounded border text-xs cursor-pointer ${
                           currentPage === i + 1
-                            ? 'bg-[#2980b9] text-white border-[#2980b9] font-bold'
-                            : 'border-gray-300 bg-white hover:bg-gray-100'
+                            ? 'bg-[var(--primary)] text-white border-[var(--primary)] font-semibold'
+                            : 'border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)]'
                         }`}
                       >
                         {i + 1}

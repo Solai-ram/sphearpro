@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Loader2, AlertCircle, Plus, Mic, Square, Calendar, Clock, Stethoscope, IndianRupee } from 'lucide-react';
+import { AlertCircle, Loader2, Plus, Mic, Square, Calendar, Clock, Stethoscope, IndianRupee } from 'lucide-react';
 import { therapyApi } from '../../services/therapy';
 import { billingApi } from '../../services/billing';
 import { formatDate as formatCalendarDate } from '../../lib/format';
@@ -8,6 +8,16 @@ import type { Invoice } from '../../types/billing';
 import type { TherapyCase, TherapyPackage, AttendanceStatus, TherapyNote } from '../../types/therapy';
 import { useAuth } from '../../auth/AuthContext';
 import { CaseSoapGoalsPanel } from '../../components/therapy/CaseSoapGoalsPanel';
+import {
+  CardSkeleton,
+  ConfirmDialog,
+  EmptyState,
+  PageHeader,
+  StatusBadge,
+  Tabs,
+  inferStatusTone,
+  toast,
+} from '../../components/ui';
 
 type Tab = 'sessions' | 'goals' | 'packages' | 'notes' | 'progress' | 'ai';
 
@@ -63,6 +73,8 @@ export function TherapyDetailPage() {
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [savingNote, setSavingNote] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<'COMPLETE' | 'DISCONTINUE' | null>(null);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
 
@@ -227,94 +239,139 @@ export function TherapyDetailPage() {
     return <Navigate to="/doctor/sessions" replace />;
   }
 
-  if (isLoading) return <div className="p-12 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>;
-  if (!therapyCase) return <div className="p-8 text-gray-500">Case not found</div>;
-
-  const tabs: { key: Tab; label: string }[] = [
-    { key: 'sessions', label: 'Sessions' },
-    { key: 'goals', label: 'Goals & Summary' },
-    { key: 'packages', label: 'Packages' },
-    { key: 'notes', label: 'Notes' },
-    { key: 'progress', label: 'Progress' },
-    { key: 'ai', label: 'AI Summary' },
-  ];
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        <CardSkeleton rows={3} />
+        <CardSkeleton rows={6} />
+      </div>
+    );
+  }
+  if (!therapyCase) {
+    return (
+      <EmptyState
+        icon={<Stethoscope className="w-5 h-5" />}
+        title="Therapy case not found"
+        description="This therapy case may have been removed or you do not have access."
+        action={<Link to="/therapy" className="btn-secondary">Back to therapy cases</Link>}
+      />
+    );
+  }
 
   const pending = therapyCase.pendingDoctorNotes || [];
 
+  const tabItems = [
+    { id: 'sessions' as const, label: 'Sessions' },
+    { id: 'goals' as const, label: 'Goals & Summary' },
+    { id: 'packages' as const, label: 'Packages' },
+    { id: 'notes' as const, label: 'Notes', count: pending.length > 0 ? pending.length : undefined },
+    { id: 'progress' as const, label: 'Progress' },
+    { id: 'ai' as const, label: 'AI Summary' },
+  ];
+
+  const handleConfirmStatus = async () => {
+    if (!id || !confirmAction) return;
+    setUpdatingStatus(true);
+    try {
+      const nextStatus = confirmAction === 'COMPLETE' ? 'COMPLETED' : 'DISCONTINUED';
+      await therapyApi.updateCase(id, { status: nextStatus });
+      toast.success(
+        confirmAction === 'COMPLETE'
+          ? 'Therapy case marked completed.'
+          : 'Therapy case discontinued.',
+      );
+      setConfirmAction(null);
+      await reload();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : confirmAction === 'COMPLETE'
+            ? 'Failed to complete case'
+            : 'Failed to discontinue case',
+      );
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between">
-        <div className="flex items-start gap-3">
-          <Link to="/therapy" className="btn-ghost mt-1"><ArrowLeft className="w-4 h-4" /></Link>
-          <div>
-            <h1 className="text-2xl font-bold">{therapyCase.title}</h1>
-            <p className="text-gray-500">
-              <Link to={`/patients/${therapyCase.patientId}`} className="text-blue-600">{therapyCase.patient?.name}</Link>
-              {' · '}
-              {doctorNames.length > 0 ? doctorNames.join(', ') : (therapyCase.therapist?.name ? doctorLabel(therapyCase.therapist.name) : 'Doctor')}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className={therapyCase.status === 'ACTIVE' ? 'badge-info' : 'badge-gray'}>{therapyCase.status}</span>
-          {therapyCase.status === 'ACTIVE' ? (
-            <>
+      <PageHeader
+        title={therapyCase.title}
+        subtitle={`${therapyCase.patient?.name || 'Patient'} · ${
+          doctorNames.length > 0
+            ? doctorNames.join(', ')
+            : therapyCase.therapist?.name
+              ? doctorLabel(therapyCase.therapist.name)
+              : 'Doctor'
+        }`}
+        backTo="/therapy"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge tone={inferStatusTone(therapyCase.status)}>
+              {therapyCase.status}
+            </StatusBadge>
+            {therapyCase.status === 'ACTIVE' ? (
+              <>
+                <button
+                  type="button"
+                  className="btn-secondary text-xs py-1.5 px-3"
+                  onClick={() => setConfirmAction('COMPLETE')}
+                >
+                  Mark completed
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost text-xs text-red-600"
+                  onClick={() => setConfirmAction('DISCONTINUE')}
+                >
+                  Discontinue
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
                 className="btn-secondary text-xs py-1.5 px-3"
                 onClick={async () => {
-                  if (!id || !window.confirm('Mark this therapy case as completed?')) return;
+                  if (!id) return;
                   try {
-                    await therapyApi.updateCase(id, { status: 'COMPLETED' });
-                    setMessage('Therapy case marked completed.');
+                    await therapyApi.updateCase(id, { status: 'ACTIVE' });
+                    toast.success('Therapy case reopened.');
                     await reload();
                   } catch (err) {
-                    setError(err instanceof Error ? err.message : 'Failed to complete case');
+                    setError(err instanceof Error ? err.message : 'Failed to reopen case');
                   }
                 }}
               >
-                Mark completed
+                Reopen case
               </button>
-              <button
-                type="button"
-                className="btn-ghost text-xs text-red-600"
-                onClick={async () => {
-                  if (!id || !window.confirm('Discontinue this therapy case?')) return;
-                  try {
-                    await therapyApi.updateCase(id, { status: 'DISCONTINUED' });
-                    setMessage('Therapy case discontinued.');
-                    await reload();
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : 'Failed to discontinue case');
-                  }
-                }}
-              >
-                Discontinue
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="btn-secondary text-xs py-1.5 px-3"
-              onClick={async () => {
-                if (!id) return;
-                try {
-                  await therapyApi.updateCase(id, { status: 'ACTIVE' });
-                  setMessage('Therapy case reopened.');
-                  await reload();
-                } catch (err) {
-                  setError(err instanceof Error ? err.message : 'Failed to reopen case');
-                }
-              }}
-            >
-              Reopen case
-            </button>
-          )}
-        </div>
-      </div>
+            )}
+          </div>
+        }
+      />
 
-      {error && <div className="p-4 rounded-lg bg-red-50 text-red-700 flex gap-2"><AlertCircle className="w-5 h-5 shrink-0" />{error}</div>}
-      {message && <div className="p-4 rounded-lg bg-emerald-50 text-emerald-800 text-sm">{message}</div>}
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={handleConfirmStatus}
+        title={
+          confirmAction === 'COMPLETE'
+            ? 'Mark therapy case completed?'
+            : 'Discontinue therapy case?'
+        }
+        description={
+          confirmAction === 'COMPLETE'
+            ? 'Mark this therapy case as completed? You can reopen it later if additional sessions are needed.'
+            : 'Discontinue this therapy case? Remaining scheduled sessions will no longer be active.'
+        }
+        confirmLabel={confirmAction === 'COMPLETE' ? 'Mark completed' : 'Discontinue'}
+        variant={confirmAction === 'DISCONTINUE' ? 'danger' : 'default'}
+        loading={updatingStatus}
+      />
+
+      {error && <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 flex gap-2"><AlertCircle className="w-5 h-5 shrink-0" />{error}</div>}
+      {message && <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">{message}</div>}
 
       {patientInvoices.length > 0 && (() => {
         const pkgIds = new Set((therapyCase.packages || []).map((p) => p.id));
@@ -417,21 +474,11 @@ export function TherapyDetailPage() {
         );
       })()}
 
-      <div className="flex gap-2 border-b">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            className={`px-4 py-2 text-sm font-medium border-b-2 ${tab === t.key ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500'}`}
-            onClick={() => selectTab(t.key)}
-          >
-            {t.label}
-            {t.key === 'notes' && pending.length > 0 && (
-              <span className="ml-2 badge-warning">{pending.length}</span>
-            )}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        items={tabItems}
+        value={tab}
+        onChange={(k) => selectTab(k as Tab)}
+      />
 
       {tab === 'packages' && (
         <div className="space-y-4">

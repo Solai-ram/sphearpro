@@ -1,9 +1,19 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, Download, FileText, Loader2, Search, Trash2, Upload } from 'lucide-react';
+import { AlertCircle, Download, FileText, Trash2, Upload } from 'lucide-react';
 import { documentsApi, type PatientDocument } from '../../services/documents';
 import { patientsApi } from '../../services/patients';
 import { formatDateTime } from '../../lib/format';
+import {
+  ConfirmDialog,
+  EmptyState,
+  FilterBar,
+  PageHeader,
+  SearchInput,
+  StatusBadge,
+  TableSkeleton,
+  toast,
+} from '../../components/ui';
 
 export function DocumentsPage() {
   const [documents, setDocuments] = useState<PatientDocument[]>([]);
@@ -18,6 +28,8 @@ export function DocumentsPage() {
   const [patientQuery, setPatientQuery] = useState('');
   const [patients, setPatients] = useState<Array<{ id: string; name: string; patientNumber: string }>>([]);
   const [upload, setUpload] = useState({ patientId: '', patientName: '', category: 'OTHER', file: null as File | null });
+  const [deleteTarget, setDeleteTarget] = useState<PatientDocument | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = async () => {
     setIsLoading(true);
@@ -57,6 +69,7 @@ export function DocumentsPage() {
     setError(null);
     try {
       await documentsApi.upload(upload.patientId, upload.file, upload.category);
+      toast.success('Document uploaded.');
       setUpload({ patientId: '', patientName: '', category: 'OTHER', file: null });
       setPatientQuery('');
       await load();
@@ -73,12 +86,13 @@ export function DocumentsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Documents</h1>
-        <p className="text-gray-500">Patient files stored outside the database; access is audited</p>
-      </div>
+      <PageHeader
+        title="Documents"
+        subtitle="Patient files stored outside the database; access is audited"
+        icon={<FileText className="w-6 h-6 text-indigo-600" />}
+      />
 
-      {error && <div className="p-4 rounded-lg bg-red-50 text-red-700 flex gap-2"><AlertCircle className="w-5 h-5" />{error}</div>}
+      {error && <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 flex gap-2"><AlertCircle className="w-5 h-5" />{error}</div>}
 
       <form className="card p-4 grid gap-3 md:grid-cols-4" onSubmit={submitUpload}>
         <div className="relative md:col-span-2">
@@ -121,59 +135,88 @@ export function DocumentsPage() {
         </div>
       </form>
 
-      <div className="flex flex-wrap gap-2">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="w-4 h-4 absolute left-3 top-3 text-gray-400" />
-          <input className="input pl-9" placeholder="Search file or patient" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <FilterBar>
+        <div className="flex-1 min-w-[220px]">
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search file or patient"
+          />
         </div>
-        <select className="input w-auto" value={category} onChange={(e) => setCategory(e.target.value)}>
+        <select className="input w-full sm:w-48" value={category} onChange={(e) => setCategory(e.target.value)}>
           <option value="">All categories</option>
           {categories.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
         </select>
-        <button className="btn-secondary" onClick={() => { setPage(1); load(); }}>Filter</button>
-      </div>
+        <button type="button" className="btn-secondary" onClick={() => { setPage(1); load(); }}>Filter</button>
+      </FilterBar>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          setDeleting(true);
+          try {
+            await documentsApi.remove(deleteTarget.id);
+            toast.success(`Deleted ${deleteTarget.fileName}.`);
+            setDeleteTarget(null);
+            await load();
+          } catch (err) {
+            setError(err instanceof Error ? err.message : 'Delete failed');
+          } finally {
+            setDeleting(false);
+          }
+        }}
+        title="Delete document?"
+        description={deleteTarget ? `Delete "${deleteTarget.fileName}"? This cannot be undone.` : ''}
+        confirmLabel="Delete"
+        variant="danger"
+        loading={deleting}
+      />
 
       {isLoading ? (
-        <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>
+        <TableSkeleton rows={5} cols={5} />
       ) : documents.length === 0 ? (
-        <div className="card py-16 text-center text-gray-500">
-          <FileText className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-          No documents yet
+        <div className="card">
+          <EmptyState
+            icon={<FileText className="w-5 h-5" />}
+            title="No documents yet"
+            description="Upload a patient document above to store it securely."
+          />
         </div>
       ) : (
         <div className="card overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-left">
+          <table className="w-full text-sm min-w-[640px]">
+            <thead className="bg-[var(--surface-muted)] text-left border-b border-[var(--border)] text-xs uppercase text-[var(--muted)]">
               <tr>
                 <th className="p-3">File</th>
                 <th className="p-3">Patient</th>
                 <th className="p-3">Category</th>
                 <th className="p-3">Uploaded</th>
-                <th className="p-3"></th>
+                <th className="p-3 text-right"></th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-[var(--border)]">
               {documents.map((doc) => (
-                <tr key={doc.id} className="border-t">
-                  <td className="p-3 font-medium">{doc.fileName}</td>
+                <tr key={doc.id} className="hover:bg-[var(--surface-muted)]/60">
+                  <td className="p-3 font-medium text-[var(--text)]">{doc.fileName}</td>
                   <td className="p-3">
                     {doc.patient ? (
-                      <Link className="text-blue-700" to={`/patients/${doc.patient.id}`}>{doc.patient.name}</Link>
+                      <Link className="text-blue-600 hover:underline" to={`/patients/${doc.patient.id}`}>{doc.patient.name}</Link>
                     ) : '—'}
                   </td>
-                  <td className="p-3">{doc.category.replace(/_/g, ' ')}</td>
-                  <td className="p-3 text-gray-600">{formatDateTime(doc.uploadedAt)}</td>
+                  <td className="p-3">
+                    <StatusBadge tone="neutral">{doc.category.replace(/_/g, ' ')}</StatusBadge>
+                  </td>
+                  <td className="p-3 text-[var(--muted)]">{formatDateTime(doc.uploadedAt)}</td>
                   <td className="p-3 text-right space-x-2 whitespace-nowrap">
-                    <button className="text-blue-700 inline-flex items-center gap-1" onClick={() => documentsApi.download(doc.id).catch((err) => setError(err.message))}>
+                    <button type="button" className="text-blue-600 hover:underline inline-flex items-center gap-1" onClick={() => documentsApi.download(doc.id).catch((err) => setError(err.message))}>
                       <Download className="w-4 h-4" /> Download
                     </button>
                     <button
-                      className="text-red-600 inline-flex items-center gap-1"
-                      onClick={async () => {
-                        if (!confirm(`Delete ${doc.fileName}?`)) return;
-                        await documentsApi.remove(doc.id);
-                        await load();
-                      }}
+                      type="button"
+                      className="text-red-600 hover:underline inline-flex items-center gap-1"
+                      onClick={() => setDeleteTarget(doc)}
                     >
                       <Trash2 className="w-4 h-4" /> Delete
                     </button>

@@ -1,0 +1,290 @@
+/* Restyle common Tailwind utilities so existing pages follow the clinic theme */
+[data-theme] .text-blue-600,
+[data-theme] .text-blue-700,
+[data-theme] .text-blue-500 {
+  color: var(--primary);
+}
+
+[data-theme] .bg-blue-50,
+[data-theme] .hover\:bg-blue-50:hover {
+  background-color: var(--primary-soft);
+}
+
+[data-theme] .bg-blue-100 {
+  background-color: var(--primary-soft);
+}
+
+[data-theme] .bg-blue-500,
+[data-theme] .bg-blue-600,
+[data-theme] .hover\:bg-blue-700:hover {
+  background-color: var(--primary);
+}
+
+[data-theme] .border-blue-200,
+[data-theme] .border-blue-400,
+[data-theme] .border-blue-500,
+[data-theme] .hover\:border-blue-400:hover {
+  border-color: var(--primary);
+}
+
+[data-theme] .bg-gray-50 {
+  background-color: var(--app-bg);
+}
+
+[data-theme] .bg-white {
+  background-color: var(--surface);
+}
+
+[data-theme] .text-gray-900,
+[data-theme] .text-gray-800 {
+  color: var(--text);
+}
+
+[data-theme] .text-gray-600,
+[data-theme] .text-gray-500,
+[data-theme] .text-gray-400 {
+  color: var(--muted);
+}
+
+[data-theme] .border-gray-200,
+[data-theme] .border-gray-100,
+[data-theme] .divide-gray-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--border);
+}
+
+[data-theme] .hover\:bg-gray-50:hover,
+[data-theme] .hover\:bg-gray-100:hover {
+  background-color: var(--surface-muted);
+}
+
+[data-theme='midnight'] .bg-red-50 {
+  background-color: rgb(127 29 29 / 0.35);
+}
+
+[data-theme='midnight'] .text-red-700,
+[data-theme='midnight'] .text-red-600 {
+  color: #fca5a5;
+}
+
+.session-idle-bar {
+  position: fixed;
+  right: 1rem;
+  bottom: 0.75rem;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 1.75rem;
+  padding: 0 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 12px rgb(15 23 42 / 0.08);
+  opacity: 0.85;
+  transition: opacity 0.15s ease;
+}
+
+.session-idle-bar:hover {
+  opacity: 1;
+}
+
+.session-idle-label {
+  opacity: 0.85;
+}
+
+.session-idle-clock {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.session-idle-bar--urgent {
+  color: #b45309;
+  background: #fffbeb;
+  border-top-color: #fcd34d;
+}
+
+.session-idle-bar--urgent .session-idle-clock {
+  color: #b45309;
+}
+
+.session-idle-bar--critical {
+  color: #fff;
+  background: var(--danger);
+  border-top-color: var(--danger);
+}
+
+.session-idle-bar--critical .session-idle-label,
+.session-idle-bar--critical .session-idle-clock {
+  color: #fff;
+}
+
+[data-theme='midnight'] .session-idle-bar--urgent {
+  background: #422006;
+  border-top-color: #d97706;
+  color: #fcd34d;
+}
+
+[data-theme='midnight'] .session-idle-bar--urgent .session-idle-clock {
+  color: #fde68a;
+}
+
+
+/* Phase 0 modern UI motion & skeleton utilities */
+@keyframes ui-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes ui-scale-in {
+  from { opacity: 0; transform: scale(0.97) translateY(4px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes ui-slide-in-right {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes ui-toast-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes ui-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.ui-fade-in {
+  animation: ui-fade-in 150ms ease-out;
+}
+
+.ui-scale-in {
+  animation: ui-scale-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ui-slide-in-right {
+  animation: ui-slide-in-right 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ui-toast-in {
+  animation: ui-toast-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ui-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--surface-muted) 25%,
+    var(--border) 50%,
+    var(--surface-muted) 75%
+  );
+  background-size: 200% 100%;
+  animation: ui-shimmer 1.4s ease-in-out infinite;
+  border-radius: 6px;
+}
+
+/* Dark-mode parity for common slate/semantic badges used across legacy screens */
+[data-theme='midnight'] .bg-slate-50,
+[data-theme='midnight'] .bg-slate-50\/50,
+[data-theme='midnight'] .bg-slate-50\/60,
+[data-theme='midnight'] .bg-slate-50\/70,
+[data-theme='midnight'] .bg-slate-100 {
+  background-color: var(--surface-muted);
+}
+
+[data-theme='midnight'] .border-slate-200,
+[data-theme='midnight'] .border-slate-100 {
+  border-color: var(--border);
+}
+
+[data-theme='midnight'] .text-slate-900,
+[data-theme='midnight'] .text-slate-800 {
+  color: var(--text);
+}
+
+[data-theme='midnight'] .text-slate-700,
+[data-theme='midnight'] .text-slate-600,
+[data-theme='midnight'] .text-slate-500,
+[data-theme='midnight'] .text-slate-400 {
+  color: var(--muted);
+}
+
+[data-theme='midnight'] .bg-gray-100 {
+  background-color: var(--surface-muted);
+}
+
+[data-theme='midnight'] .border-gray-300 {
+  border-color: var(--border);
+}
+
+[data-theme='midnight'] .bg-blue-50\/30,
+[data-theme='midnight'] .bg-blue-50\/40,
+[data-theme='midnight'] .bg-blue-50\/50 {
+  background-color: var(--primary-soft);
+}
+
+[data-theme='midnight'] .bg-violet-50,
+[data-theme='midnight'] .bg-indigo-50 {
+  background-color: var(--info-soft);
+}
+
+[data-theme='midnight'] .text-violet-700,
+[data-theme='midnight'] .text-violet-600,
+[data-theme='midnight'] .text-indigo-700,
+[data-theme='midnight'] .text-indigo-600 {
+  color: var(--info-text);
+}
+
+[data-theme='midnight'] .bg-rose-50 {
+  background-color: var(--danger-soft);
+}
+
+[data-theme='midnight'] .text-rose-600,
+[data-theme='midnight'] .text-rose-700 {
+  color: var(--danger-text);
+}
+
+[data-theme='midnight'] .bg-orange-50,
+[data-theme='midnight'] .bg-orange-50\/40 {
+  background-color: var(--warning-soft);
+}
+
+[data-theme='midnight'] .text-orange-700,
+[data-theme='midnight'] .text-orange-600,
+[data-theme='midnight'] .text-orange-800 {
+  color: var(--warning-text);
+}
+
+[data-theme='midnight'] .bg-emerald-50 {
+  background-color: var(--success-soft);
+}
+
+[data-theme='midnight'] .text-emerald-700,
+[data-theme='midnight'] .text-emerald-800 {
+  color: var(--success-text);
+}
+
+[data-theme='midnight'] .bg-amber-50 {
+  background-color: var(--warning-soft);
+}
+
+[data-theme='midnight'] .text-amber-700,
+[data-theme='midnight'] .text-amber-800 {
+  color: var(--warning-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-fade-in,
+  .ui-scale-in,
+  .ui-slide-in-right,
+  .ui-toast-in,
+  .ui-skeleton {
+    animation: none !important;
+  }
+}

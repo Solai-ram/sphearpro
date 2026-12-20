@@ -73,6 +73,12 @@ export const navigation: readonly NavItem[] = [
         roles: ['ADMIN', 'RECEPTIONIST', 'BILLING'],
       },
       {
+        name: 'Cash drawer',
+        href: '/billing/cash-drawer',
+        roles: ['RECEPTIONIST'],
+        permission: 'billing.payment.view',
+      },
+      {
         name: 'Patient search',
         href: '/patients/lookup',
         roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST', 'BILLING'],
@@ -143,6 +149,8 @@ export const navigation: readonly NavItem[] = [
       { name: 'Invoices', href: '/billing', roles: ['ADMIN', 'BILLING'] },
       { name: 'Billing report', href: '/billing/report', roles: ['ADMIN', 'BILLING'] },
       { name: 'Revenue report', href: '/billing/revenue', roles: ['ADMIN', 'BILLING'] },
+      { name: 'Cash drawer', href: '/billing/cash-drawer', roles: ['ADMIN', 'BILLING'], permission: 'billing.payment.view' },
+      { name: 'User-wise collection', href: '/billing/user-collection', roles: ['ADMIN', 'BILLING'], permission: 'billing.payment.view' },
     ],
   },
   {
@@ -215,6 +223,7 @@ export const navigation: readonly NavItem[] = [
       { name: 'Audio reports', href: '/reports/lab', roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST'] },
       { name: 'Billing reports', href: '/reports/billing', roles: ['ADMIN', 'BILLING'] },
       { name: 'Revenue reports', href: '/reports/revenue', roles: ['ADMIN', 'BILLING'] },
+      { name: 'User-wise collection', href: '/reports/user-collection', roles: ['ADMIN', 'BILLING'], permission: 'billing.payment.view' },
       { name: 'Stock reports', href: '/reports/stock', roles: ['ADMIN', 'INVENTORY'] },
       { name: 'Sales reports', href: '/reports/sales', roles: ['ADMIN', 'INVENTORY'] },
       { name: 'Item returns reports', href: '/reports/returns', roles: ['ADMIN', 'INVENTORY'] },
@@ -339,7 +348,7 @@ function extraAllowedPath(path: string, role: AppRole): boolean {
     return role === 'ADMIN';
   }
   // Billing receipt print (accessible to Receptionist after Therapy Registration too)
-  if (/^\/billing\/[^/]+\/print$/.test(path)) {
+  if (/^\/billing\/[^/]+\/print$/.test(path) || /^\/billing\/cash-drawer\/[^/]+\/print$/.test(path)) {
     return (['ADMIN', 'BILLING', 'RECEPTIONIST'] as AppRole[]).includes(role);
   }
   // Billing invoice detail
@@ -378,7 +387,7 @@ export function canAccessPath(
   if (!role) return false;
   if (role === 'ADMIN') return true;
   if (path.startsWith('/dashboard-builder')) return false;
-  if (/^\/billing\/[^/]+\/print$/.test(path)) {
+  if (/^\/billing\/[^/]+\/print$/.test(path) || /^\/billing\/cash-drawer\/[^/]+\/print$/.test(path)) {
     return (['ADMIN', 'BILLING', 'RECEPTIONIST'] as AppRole[]).includes(role);
   }
 

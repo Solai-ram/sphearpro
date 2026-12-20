@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { AlertCircle, GripVertical, Loader2, Save } from 'lucide-react';
+import { AlertCircle, GripVertical, Loader2, Save, SlidersHorizontal } from 'lucide-react';
 import {
   DndContext,
   closestCenter,
@@ -19,6 +18,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { dashboardApi, type DashboardLayoutItem } from '../../services/dashboard';
+import { CardSkeleton, PageHeader, StatusBadge, toast } from '../../components/ui';
 
 function SortableWidget({
   item,
@@ -27,24 +27,49 @@ function SortableWidget({
   item: DashboardLayoutItem;
   onToggle: (id: string) => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: item.widgetId });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.widgetId });
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`card p-3 flex items-center gap-3 ${item.isVisible ? '' : 'opacity-50'}`}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+        borderColor: isDragging ? 'var(--primary)' : 'var(--border)',
+      }}
+      className={`card px-3.5 py-3 flex items-center gap-3 transition-opacity ${item.isVisible ? '' : 'opacity-60'} ${isDragging ? 'shadow-lg z-10' : ''}`}
     >
-      <button type="button" className="text-gray-400 cursor-grab" {...attributes} {...listeners}>
-        <GripVertical className="w-5 h-5" />
+      <button
+        type="button"
+        className="p-1 rounded-md cursor-grab active:cursor-grabbing hover:bg-[var(--surface-muted)]"
+        style={{ color: 'var(--muted)' }}
+        aria-label={`Reorder ${item.title}`}
+        {...attributes}
+        {...listeners}
+      >
+        <GripVertical className="w-4 h-4" />
       </button>
-      <div className="flex-1">
-        <p className="font-medium">{item.title}</p>
-        <p className="text-xs text-gray-500">{item.category} · {item.key}</p>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2">
+          <p className="text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>{item.title}</p>
+          <StatusBadge tone="neutral">{item.category}</StatusBadge>
+        </div>
+        <p className="text-[11px] font-mono mt-0.5 truncate" style={{ color: 'var(--muted)' }}>{item.key}</p>
       </div>
-      <label className="text-sm flex items-center gap-2">
-        <input type="checkbox" checked={item.isVisible} onChange={() => onToggle(item.widgetId)} />
-        Visible
-      </label>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={item.isVisible}
+        onClick={() => onToggle(item.widgetId)}
+        className="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors"
+        style={{ background: item.isVisible ? 'var(--primary)' : 'var(--border)' }}
+        aria-label={`Toggle ${item.title} visibility`}
+      >
+        <span
+          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
+            item.isVisible ? 'translate-x-4' : 'translate-x-0'
+          }`}
+        />
+      </button>
     </div>
   );
 }
@@ -52,9 +77,9 @@ function SortableWidget({
 export function DashboardBuilderPage() {
   const [items, setItems] = useState<DashboardLayoutItem[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
   const sensors = useSensors(
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -72,7 +97,9 @@ export function DashboardBuilderPage() {
     }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+  }, []);
 
   const onDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -87,7 +114,6 @@ export function DashboardBuilderPage() {
   const save = async () => {
     setSaving(true);
     setError(null);
-    setSaved(false);
     try {
       const payload = items.map((item, index) => ({
         widgetId: item.widgetId,
@@ -95,27 +121,45 @@ export function DashboardBuilderPage() {
         positionY: Math.floor(index / 4),
         isVisible: item.isVisible,
       }));
-      const next = await dashboardApi.saveLayout(payload) as DashboardLayoutItem[];
+      const next = (await dashboardApi.saveLayout(payload)) as DashboardLayoutItem[];
       if (Array.isArray(next)) setItems(next);
-      setSaved(true);
+      toast.success('Dashboard layout saved', 'Your widget order and visibility have been updated.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save layout');
+      const msg = err instanceof Error ? err.message : 'Failed to save layout';
+      setError(msg);
+      toast.error('Could not save layout', msg);
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="space-y-6 w-full max-w-4xl mx-auto">
-      <div>
-        <h1 className="text-2xl font-bold">Dashboard builder</h1>
-        <p className="text-gray-500">Drag to reorder widgets and hide ones you do not need. This layout is saved for your user.</p>
-      </div>
-      <Link to="/dashboard" className="text-blue-700 text-sm">Back to dashboard</Link>
-      {error && <div className="p-4 rounded-lg bg-red-50 text-red-700 flex gap-2"><AlertCircle className="w-5 h-5" />{error}</div>}
-      {saved && <div className="p-4 rounded-lg bg-green-50 text-green-700">Layout saved</div>}
+    <div className="max-w-3xl mx-auto space-y-4 ui-fade-in">
+      <PageHeader
+        backTo="/dashboard"
+        icon={<SlidersHorizontal className="w-4 h-4" />}
+        title="Dashboard builder"
+        subtitle="Drag widgets to reorder and toggle visibility for your personal workspace."
+        actions={
+          <button type="button" className="btn-primary text-sm" disabled={saving || isLoading} onClick={save}>
+            {saving ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Save className="w-4 h-4 mr-1.5" />}
+            {saving ? 'Saving…' : 'Save layout'}
+          </button>
+        }
+      />
+
+      {error && (
+        <div
+          className="p-3 rounded-xl border text-sm flex items-center gap-2"
+          style={{ background: 'var(--danger-soft)', borderColor: 'var(--danger)', color: 'var(--danger-text)' }}
+        >
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
       {isLoading ? (
-        <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>
+        <CardSkeleton rows={6} />
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={items.map((item) => item.widgetId)} strategy={verticalListSortingStrategy}>
@@ -124,16 +168,19 @@ export function DashboardBuilderPage() {
                 <SortableWidget
                   key={item.widgetId}
                   item={item}
-                  onToggle={(id) => setItems((current) => current.map((row) => row.widgetId === id ? { ...row, isVisible: !row.isVisible } : row))}
+                  onToggle={(id) =>
+                    setItems((current) =>
+                      current.map((row) =>
+                        row.widgetId === id ? { ...row, isVisible: !row.isVisible } : row,
+                      ),
+                    )
+                  }
                 />
               ))}
             </div>
           </SortableContext>
         </DndContext>
       )}
-      <button className="btn-primary" disabled={saving} onClick={save}>
-        <Save className="w-4 h-4 mr-2" /> {saving ? 'Saving…' : 'Save layout'}
-      </button>
     </div>
   );
 }

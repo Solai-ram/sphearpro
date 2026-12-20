@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import {
-  ArrowLeft, Loader2, Trash2, CheckCircle2, XCircle,
+  Loader2, Trash2, CheckCircle2, XCircle,
   CalendarRange, Clock, MessageSquare,
 } from 'lucide-react';
 import { attendanceApi } from '../../../services/attendance';
+import { ConfirmDialog, Modal, PageHeader, toast } from '../../../components/ui';
 
 const LEAVE_STATUS: Record<string, { label: string; cls: string }> = {
   PENDING:   { label: 'Pending',   cls: 'bg-amber-100 text-amber-800'    },
@@ -30,6 +30,7 @@ export function AdminAttendanceLeavePage() {
   // Review modal state
   const [reviewModal, setReviewModal] = useState<{ id: string; name: string; decision: 'APPROVED' | 'REJECTED' } | null>(null);
   const [reviewNote, setReviewNote]   = useState('');
+  const [deleteHolidayTarget, setDeleteHolidayTarget] = useState<{ id: string; name: string } | null>(null);
 
   const load = useCallback(async () => {
     const [h, l] = await Promise.all([
@@ -61,11 +62,17 @@ export function AdminAttendanceLeavePage() {
   };
 
   const removeHoliday = async (id: string, name: string) => {
-    if (!confirm(`Remove holiday "${name}"?`)) return;
+    setDeleteHolidayTarget({ id, name });
+  };
+
+  const confirmRemoveHoliday = async () => {
+    if (!deleteHolidayTarget) return;
     setBusy(true);
     setError(null);
     try {
-      await attendanceApi.deleteHoliday(id);
+      await attendanceApi.deleteHoliday(deleteHolidayTarget.id);
+      toast.success(`Holiday "${deleteHolidayTarget.name}" removed.`);
+      setDeleteHolidayTarget(null);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Delete failed');
@@ -104,13 +111,18 @@ export function AdminAttendanceLeavePage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      {/* Header */}
-      <div className="flex items-center gap-2">
-        <Link to="/admin/attendance" className="btn-ghost p-2">
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <h1 className="text-xl font-bold">Leave & holidays</h1>
-      </div>
+      <PageHeader title="Leave & holidays" backTo="/admin/attendance" />
+
+      <ConfirmDialog
+        open={Boolean(deleteHolidayTarget)}
+        onClose={() => setDeleteHolidayTarget(null)}
+        onConfirm={confirmRemoveHoliday}
+        title="Remove holiday?"
+        description={deleteHolidayTarget ? `Remove holiday "${deleteHolidayTarget.name}"?` : ''}
+        confirmLabel="Remove"
+        variant="danger"
+        loading={busy}
+      />
 
       {msg   && <div className="flex gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700"><CheckCircle2 className="h-4 w-4 shrink-0" />{msg}</div>}
       {error && <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
@@ -266,16 +278,14 @@ export function AdminAttendanceLeavePage() {
       </section>
 
       {/* Review modal */}
-      {reviewModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <form
-            className="card w-full max-w-sm space-y-4 p-5"
-            onSubmit={submitReview}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 className="text-base font-semibold">
-              {reviewModal.decision === 'APPROVED' ? '✓ Approve' : '✗ Reject'} leave request
-            </h2>
+      <Modal
+        open={Boolean(reviewModal)}
+        onClose={() => setReviewModal(null)}
+        title={reviewModal ? `${reviewModal.decision === 'APPROVED' ? 'Approve' : 'Reject'} leave request` : ''}
+        size="sm"
+      >
+        {reviewModal && (
+          <form className="space-y-4" onSubmit={submitReview}>
             <p className="text-sm text-[var(--muted)]">For: <span className="font-medium text-[var(--text)]">{reviewModal.name}</span></p>
             <div>
               <label className="label">Review note (optional)</label>
@@ -292,15 +302,15 @@ export function AdminAttendanceLeavePage() {
               </button>
               <button
                 type="submit"
-                className={reviewModal.decision === 'APPROVED' ? 'btn-primary' : 'rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 transition'}
+                className={reviewModal.decision === 'APPROVED' ? 'btn-primary' : 'btn-danger'}
                 disabled={busy}
               >
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : reviewModal.decision === 'APPROVED' ? 'Approve' : 'Reject'}
               </button>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 }

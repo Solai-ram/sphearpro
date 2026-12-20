@@ -1,10 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, CheckCircle, Plus, Users } from 'lucide-react';
+import { AlertCircle, Plus, Users } from 'lucide-react';
 import { soapApi } from '../../services/soap';
 import { therapyApi } from '../../services/therapy';
 import type { GroupSessionDetail } from '../../types/soap';
 import type { TherapyCase, TherapyType } from '../../types/therapy';
+import {
+  CardSkeleton,
+  EmptyState,
+  Modal,
+  PageHeader,
+  StatusBadge,
+  inferStatusTone,
+  toast,
+} from '../../components/ui';
 
 export function GroupSessionsPage() {
   const [groups, setGroups] = useState<GroupSessionDetail[]>([]);
@@ -13,7 +22,6 @@ export function GroupSessionsPage() {
   const [selectedGroup, setSelectedGroup] = useState<GroupSessionDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
 
   const [showCreate, setShowCreate] = useState(false);
   const [title, setTitle] = useState('');
@@ -76,7 +84,7 @@ export function GroupSessionsPage() {
       setTitle('');
       setSelectedCaseIds([]);
       setSharedActivities('');
-      setMessage('Group session created with isolated per-child sessions.');
+      toast.success('Group session created with isolated per-child sessions.');
       await load();
       setSelectedGroup(created);
     } catch (err) {
@@ -94,7 +102,7 @@ export function GroupSessionsPage() {
         applyToDraftNotes,
       });
       setSelectedGroup(updated);
-      setMessage(
+      toast.success(
         applyToDraftNotes
           ? 'Shared activities updated and synced to unlocked participant drafts.'
           : 'Shared group description saved.',
@@ -106,37 +114,32 @@ export function GroupSessionsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <Users className="w-6 h-6 text-indigo-600" /> Group Therapy Sessions
-          </h1>
-          <p className="text-sm text-gray-500">
-            Shared activity description across participants, with separate isolated SOAP reports per child.
-          </p>
-        </div>
-        <button type="button" className="btn-primary" onClick={() => setShowCreate(!showCreate)}>
-          <Plus className="w-4 h-4 mr-1.5" /> New Group Session
-        </button>
-      </div>
+      <PageHeader
+        title="Group Therapy Sessions"
+        subtitle="Shared activity description across participants, with separate isolated SOAP reports per child."
+        icon={<Users className="w-6 h-6 text-indigo-600" />}
+        actions={
+          <button type="button" className="btn-primary" onClick={() => setShowCreate(true)}>
+            <Plus className="w-4 h-4 mr-1.5" /> New Group Session
+          </button>
+        }
+      />
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 text-red-700 text-sm flex items-center gap-2">
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
-      {message && (
-        <div className="p-3 rounded-lg bg-emerald-50 text-emerald-800 text-sm flex items-center gap-2">
-          <CheckCircle className="w-4 h-4 shrink-0" />
-          <span>{message}</span>
-        </div>
-      )}
 
-      {showCreate && (
-        <form onSubmit={handleCreate} className="card p-5 space-y-4 border border-indigo-200">
-          <h2 className="font-semibold text-gray-900">Create Group Session</h2>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+      <Modal
+        open={showCreate}
+        onClose={() => setShowCreate(false)}
+        title="Create Group Session"
+        size="xl"
+      >
+        <form onSubmit={handleCreate} className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <input
               required
               className="input"
@@ -181,14 +184,14 @@ export function GroupSessionsPage() {
           />
 
           <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1.5">
+            <label className="block text-xs font-medium text-[var(--muted)] mb-1.5">
               Select participating child cases ({selectedCaseIds.length} selected)
             </label>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-2 max-h-48 overflow-y-auto p-2 border rounded-lg">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-2 border border-[var(--border)] rounded-xl">
               {cases.map((c) => {
                 const checked = selectedCaseIds.includes(c.id);
                 return (
-                  <label key={c.id} className="flex items-center gap-2 text-xs p-1.5 rounded hover:bg-gray-50 cursor-pointer">
+                  <label key={c.id} className="flex items-center gap-2 text-xs p-1.5 rounded-lg hover:bg-[var(--surface-muted)] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={checked}
@@ -207,8 +210,8 @@ export function GroupSessionsPage() {
             </div>
           </div>
 
-          <div className="flex justify-end gap-2">
-            <button type="button" className="btn-ghost text-xs" onClick={() => setShowCreate(false)}>
+          <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border)]">
+            <button type="button" className="btn-secondary text-xs" onClick={() => setShowCreate(false)}>
               Cancel
             </button>
             <button type="submit" className="btn-primary text-xs">
@@ -216,27 +219,33 @@ export function GroupSessionsPage() {
             </button>
           </div>
         </form>
-      )}
+      </Modal>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold text-gray-700">Group Sessions</h3>
+          <h3 className="text-sm font-semibold text-[var(--text)]">Group Sessions</h3>
           {loading ? (
-            <div className="card p-4 text-xs text-gray-500">Loading...</div>
+            <CardSkeleton rows={3} />
           ) : groups.length === 0 ? (
-            <div className="card p-4 text-xs text-gray-500">No group sessions yet.</div>
+            <EmptyState
+              icon={<Users className="w-5 h-5" />}
+              title="No group sessions"
+              description="Create a group session to share activities across participants."
+            />
           ) : (
             groups.map((g) => (
               <button
                 key={g.id}
                 type="button"
                 onClick={() => openGroup(g.id)}
-                className={`card p-3 w-full text-left space-y-1 border ${
-                  selectedGroup?.id === g.id ? 'border-indigo-500 bg-indigo-50/40' : ''
+                className={`card p-3 w-full text-left space-y-1 border transition-colors ${
+                  selectedGroup?.id === g.id
+                    ? 'border-[var(--primary)] bg-indigo-50/40'
+                    : 'hover:bg-[var(--surface-muted)]/60'
                 }`}
               >
-                <div className="font-semibold text-sm text-gray-900">{g.title}</div>
-                <div className="text-xs text-gray-500">
+                <div className="font-semibold text-sm text-[var(--text)]">{g.title}</div>
+                <div className="text-xs text-[var(--muted)]">
                   {new Date(g.scheduledAt).toLocaleString('en-IN')} • {g.sessions.length} children
                 </div>
               </button>
@@ -246,37 +255,41 @@ export function GroupSessionsPage() {
 
         <div className="lg:col-span-2">
           {!selectedGroup ? (
-            <div className="card p-8 text-center text-sm text-gray-500">
-              Select a group session to manage shared activities and open each child's isolated SOAP report.
+            <div className="card p-8">
+              <EmptyState
+                icon={<Users className="w-5 h-5" />}
+                title="Select a group session"
+                description="Choose a group session on the left to manage shared activities and open each child's isolated SOAP report."
+              />
             </div>
           ) : (
             <div className="card p-5 space-y-4">
               <div>
-                <h3 className="text-lg font-bold text-gray-900">{selectedGroup.title}</h3>
-                <p className="text-xs text-gray-500">
+                <h3 className="text-lg font-bold text-[var(--text)]">{selectedGroup.title}</h3>
+                <p className="text-xs text-[var(--muted)]">
                   {selectedGroup.therapyType?.name || 'Group Therapy'} •{' '}
                   {new Date(selectedGroup.scheduledAt).toLocaleString('en-IN')}
                 </p>
               </div>
 
-              <div className="space-y-2 p-3 rounded-lg bg-slate-50 border border-slate-200">
-                <label className="block text-xs font-semibold text-slate-700">
+              <div className="space-y-2 p-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)]">
+                <label className="block text-xs font-semibold text-[var(--text)]">
                   Shared Group Activities & Peer Interaction
                 </label>
                 <textarea
                   rows={2}
-                  className="input w-full text-sm bg-white"
+                  className="input w-full text-sm bg-[var(--surface)]"
                   placeholder="Shared activities..."
                   value={editSharedActivities}
                   onChange={(e) => setEditSharedActivities(e.target.value)}
                 />
                 <input
-                  className="input w-full text-sm bg-white"
+                  className="input w-full text-sm bg-[var(--surface)]"
                   placeholder="Peer interaction observations..."
                   value={editPeerInteraction}
                   onChange={(e) => setEditPeerInteraction(e.target.value)}
                 />
-                <div className="flex justify-end gap-2">
+                <div className="flex flex-wrap justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => handleSyncShared(false)}
@@ -295,22 +308,24 @@ export function GroupSessionsPage() {
               </div>
 
               <div className="space-y-2">
-                <h4 className="text-sm font-semibold text-gray-900">
+                <h4 className="text-sm font-semibold text-[var(--text)]">
                   Participant Child Notes (Strictly Isolated)
                 </h4>
-                <div className="divide-y border rounded-lg">
+                <div className="divide-y divide-[var(--border)] border border-[var(--border)] rounded-xl overflow-hidden">
                   {selectedGroup.sessions.map((s) => {
                     const note = s.notes?.[0];
                     return (
-                      <div key={s.id} className="p-3 flex items-center justify-between gap-2">
+                      <div key={s.id} className="p-3 flex flex-wrap items-center justify-between gap-2">
                         <div>
-                          <p className="text-sm font-medium text-gray-900">
+                          <p className="text-sm font-medium text-[var(--text)]">
                             {s.therapyCase.patient.name} ({s.therapyCase.patient.patientNumber})
                           </p>
-                          <p className="text-xs text-gray-500">
-                            {s.therapyCase.title} • Session: {s.status} • Note:{' '}
-                            {note ? note.status : 'Not started'}
-                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted)] mt-0.5">
+                            <span>{s.therapyCase.title}</span>
+                            <span>•</span>
+                            <StatusBadge tone={inferStatusTone(s.status)}>{s.status}</StatusBadge>
+                            <span>• Note: {note ? note.status : 'Not started'}</span>
+                          </div>
                         </div>
                         <Link to={`/doctor/sessions/${s.id}`} className="btn-secondary text-xs">
                           Open Child SOAP Note

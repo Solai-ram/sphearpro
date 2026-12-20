@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { AlertCircle, Loader2, Search, UserRound } from 'lucide-react';
+import { AlertCircle, Calendar, UserRound } from 'lucide-react';
 import { appointmentsApi } from '../../services/appointments';
 import type { TherapySession } from '../../types/therapy';
 import { useAuth } from '../../auth/AuthContext';
+import { CardSkeleton, EmptyState, PageHeader, SearchInput, StatusBadge } from '../../components/ui';
 
 type PatientGroup = {
   patientId: string;
@@ -116,16 +117,24 @@ export function AppointmentsListPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="page-title">Assign Doctors</h1>
-        <p className="page-subtitle">
-          Therapy patients for {formatFilterLabel(filterDate)} — open a patient to assign doctors and slots.
-        </p>
-      </div>
+    <div className="max-w-7xl mx-auto space-y-4 ui-fade-in">
+      <PageHeader
+        icon={<UserRound className="w-4 h-4" />}
+        title="Assign Doctors"
+        subtitle={`Therapy patients for ${formatFilterLabel(filterDate)} — open a patient to assign doctors and slots.`}
+        actions={
+          <Link to="/appointments/day" className="btn-secondary text-xs sm:text-sm">
+            <Calendar className="w-3.5 h-3.5 mr-1.5" />
+            Day schedule
+          </Link>
+        }
+      />
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 flex items-center gap-2 text-sm">
+        <div
+          className="p-3 rounded-xl border flex items-center gap-2 text-sm"
+          style={{ background: 'var(--danger-soft)', borderColor: 'var(--danger)', color: 'var(--danger-text)' }}
+        >
           <AlertCircle className="w-5 h-5 shrink-0" /> {error}
         </div>
       )}
@@ -157,61 +166,76 @@ export function AppointmentsListPage() {
         {dateFilter === 'custom' && (
           <input
             type="date"
-            className="input w-auto"
+            className="input w-auto tnum"
             value={customDate}
             min={todayKey}
             onChange={(event) => setCustomDate(event.target.value || todayKey)}
           />
         )}
-        <div className="relative min-w-[14rem] flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-          <input
-            className="input pl-9"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search patient or therapy"
-          />
-        </div>
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search patient or therapy…"
+          shortcutSlash
+          className="min-w-[14rem] flex-1 max-w-md"
+        />
       </div>
 
       {loading ? (
-        <div className="card p-12 flex justify-center">
-          <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
-        </div>
+        <CardSkeleton rows={6} />
       ) : groups.length === 0 ? (
-        <div className="card p-10 text-center text-gray-500">
-          No therapy patients scheduled for {formatFilterLabel(filterDate)}.
+        <div className="card">
+          <EmptyState
+            icon={<UserRound className="w-5 h-5" />}
+            title={`No therapy patients scheduled for ${formatFilterLabel(filterDate)}`}
+            description="Try switching the date filter or opening the Day Schedule."
+            action={
+              <Link to="/appointments/day" className="btn-secondary text-xs">
+                Open day schedule
+              </Link>
+            }
+          />
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           {groups.map((group) => {
             const therapyTitles = [...new Set(group.sessions.map((session) => session.therapyCase?.title).filter(Boolean))];
+            const initials = group.name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || 'P';
             return (
               <div
                 key={group.patientId}
-                className="card flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                className="card flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:border-[var(--primary)] transition-colors"
               >
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-gray-900">{group.name}</p>
-                  <p className="text-xs text-gray-500 font-mono">{group.patientNumber}</p>
-                  <p className="text-sm text-gray-600 mt-1 truncate">{therapyTitles.join(', ')}</p>
-                  <p className="text-xs text-gray-400 mt-0.5">
-                    {group.sessions.length} session{group.sessions.length === 1 ? '' : 's'} on {formatFilterLabel(filterDate)}
-                  </p>
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <span
+                    className="h-9 w-9 rounded-full inline-flex items-center justify-center text-xs font-bold shrink-0"
+                    style={{ background: 'var(--primary-soft)', color: 'var(--primary-text)' }}
+                  >
+                    {initials}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold text-sm truncate" style={{ color: 'var(--text)' }}>{group.name}</p>
+                      <span className="text-[11px] font-mono tnum" style={{ color: 'var(--muted)' }}>{group.patientNumber}</span>
+                    </div>
+                    <p className="text-xs truncate mt-0.5" style={{ color: 'var(--muted)' }}>{therapyTitles.join(', ')}</p>
+                  </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="badge-info">{group.sessions.length}</span>
+                  <StatusBadge tone="primary" className="tnum">
+                    {group.sessions.length} session{group.sessions.length === 1 ? '' : 's'}
+                  </StatusBadge>
                   <Link
                     to={`/patients/${group.patientId}/history`}
-                    className="btn-secondary text-xs py-1.5 px-2.5 whitespace-nowrap"
+                    className="btn-secondary text-xs py-1.5 px-2.5 min-h-0 h-8 whitespace-nowrap"
                   >
-                    Full history
+                    History
                   </Link>
                   <Link
                     to={`/appointments/assign/${group.patientId}?date=${filterDate}`}
-                    className="btn-primary inline-flex items-center gap-1.5 whitespace-nowrap"
+                    className="btn-primary text-xs py-1.5 px-3 min-h-0 h-8 inline-flex items-center gap-1.5 whitespace-nowrap"
                   >
-                    <UserRound className="w-4 h-4" />
+                    <UserRound className="w-3.5 h-3.5" />
                     Assign Doctor
                   </Link>
                 </div>

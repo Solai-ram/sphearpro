@@ -52,7 +52,11 @@ test.describe('Full Patient Journey: OP -> Billing -> Multi-Doctor Therapy -> Sl
     await page.getByPlaceholder('e.g. 45').fill('29');
     await page.locator('select[name="gender"]').selectOption('FEMALE');
     await page.getByPlaceholder('+91 98765 43210').fill(patientPhone);
-    await page.getByPlaceholder('House / street, area, city, pincode').fill('42 Anna Salai, Chennai');
+    await page.getByPlaceholder('House / street, area').fill('42 Anna Salai');
+    await page.locator('#opCity').fill('Madurai');
+    await expect(page.locator('#opDistrict')).toHaveValue('Madurai');
+    await expect(page.locator('#opState')).toHaveValue('Tamil Nadu');
+    await expect(page.locator('#opPincode')).toHaveValue('625001');
 
     // Select a service in OP Registration if dropdown is present
     const serviceDropdownBtn = page.getByRole('button', { name: /Services \(/i });

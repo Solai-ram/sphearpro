@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, ChevronDown, Home, ImagePlus, Loader2, Save, Palette, Sparkles, MessageSquare, Trash2 } from 'lucide-react';
 import { settingsApi } from '../../services/admin';
+import { CardSkeleton, PageHeader } from '../../components/ui';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useAuth } from '../../auth/AuthContext';
 import { HOME_SCREEN_OPTIONS } from '../../auth/rbac';
@@ -256,8 +257,9 @@ export function SettingsPage() {
 
   if (isLoading) {
     return (
-      <div className="flex justify-center py-12">
-        <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
+      <div className="space-y-4 w-full max-w-6xl mx-auto">
+        <CardSkeleton rows={3} />
+        <CardSkeleton rows={5} />
       </div>
     );
   }
@@ -265,12 +267,15 @@ export function SettingsPage() {
   return (
     <div className="space-y-6 w-full max-w-6xl mx-auto">
       <form className="space-y-3" onSubmit={save}>
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-bold">Settings</h1>
-        <button className="btn-primary" disabled={saving} type="submit">
-          <Save className="w-4 h-4 mr-2" /> {saving ? 'Saving…' : 'Save settings'}
-        </button>
-      </div>
+      <PageHeader
+        title="Settings"
+        subtitle="Clinic letterhead, theme & appearance, default home screen, and feature toggles."
+        actions={
+          <button className="btn-primary" disabled={saving} type="submit">
+            <Save className="w-4 h-4 mr-2" /> {saving ? 'Saving…' : 'Save settings'}
+          </button>
+        }
+      />
 
       {error && (
         <div className="p-3 rounded-lg bg-red-50 text-red-700 flex gap-2 text-sm">

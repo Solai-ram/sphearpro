@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle, Truck } from 'lucide-react';
 import { inventoryApi } from '../../services/inventory';
 import type { Supplier } from '../../types/inventory';
+import { EmptyState, PageHeader, TableSkeleton, toast } from '../../components/ui';
 
 export function InventorySuppliersPage() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -23,20 +24,23 @@ export function InventorySuppliersPage() {
   useEffect(() => { load(); }, []);
 
   return (
-    <div className="space-y-3">
-      <div>
-        <h1 className="text-xl font-bold">Suppliers</h1>
-        <p className="text-sm text-gray-500">Vendors used for opening stock and purchases.</p>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title="Suppliers"
+        subtitle="Vendors used for opening stock and purchases."
+        icon={<Truck className="w-6 h-6 text-indigo-600" />}
+        backTo="/inventory"
+      />
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 text-red-700 flex gap-2 text-sm">
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 flex gap-2 text-sm">
           <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />{error}
         </div>
       )}
-      <form className="card p-3 grid grid-cols-1 md:grid-cols-4 gap-2" onSubmit={async (e) => {
+      <form className="card p-4 grid grid-cols-1 md:grid-cols-4 gap-2" onSubmit={async (e) => {
         e.preventDefault();
         try {
           await inventoryApi.createSupplier(form);
+          toast.success(`Added supplier "${form.name}".`);
           setForm({ name: '', phone: '', email: '' });
           await load();
         } catch (err) {
@@ -48,24 +52,32 @@ export function InventorySuppliersPage() {
         <input className="input" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
         <button className="btn-primary" type="submit">Add supplier</button>
       </form>
-      <div className="card overflow-hidden">
+      <div className="card overflow-x-auto">
         {isLoading ? (
-          <div className="p-10 flex justify-center"><Loader2 className="w-7 h-7 animate-spin text-blue-600" /></div>
+          <div className="p-4">
+            <TableSkeleton rows={5} cols={3} />
+          </div>
+        ) : suppliers.length === 0 ? (
+          <EmptyState
+            icon={<Truck className="w-5 h-5" />}
+            title="No suppliers yet"
+            description="Add a vendor above to link purchases and opening stock."
+          />
         ) : (
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 border-b">
+          <table className="w-full text-sm min-w-[480px]">
+            <thead className="bg-[var(--surface-muted)] border-b border-[var(--border)]">
               <tr>
-                <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
-                <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Phone</th>
-                <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Email</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-[var(--muted)] uppercase">Name</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-[var(--muted)] uppercase">Phone</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-[var(--muted)] uppercase">Email</th>
               </tr>
             </thead>
-            <tbody className="divide-y">
+            <tbody className="divide-y divide-[var(--border)]">
               {suppliers.map((s) => (
-                <tr key={s.id}>
-                  <td className="px-3 py-2 font-medium">{s.name}</td>
-                  <td className="px-3 py-2">{s.phone || '—'}</td>
-                  <td className="px-3 py-2">{s.email || '—'}</td>
+                <tr key={s.id} className="hover:bg-[var(--surface-muted)]/60">
+                  <td className="px-3 py-2 font-medium text-[var(--text)]">{s.name}</td>
+                  <td className="px-3 py-2 text-[var(--muted)]">{s.phone || '—'}</td>
+                  <td className="px-3 py-2 text-[var(--muted)]">{s.email || '—'}</td>
                 </tr>
               ))}
             </tbody>

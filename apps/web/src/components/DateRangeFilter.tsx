@@ -83,15 +83,15 @@ export function DateRangeFilter({
       {value.period === 'custom' ? (
         <div className="flex flex-wrap items-center gap-2">
           <input
-            className="input h-9 w-[9.5rem]"
+            className="input h-9 w-[9.5rem] tnum"
             type="date"
             aria-label="From date"
             value={value.startDate}
             onChange={(e) => onChange({ ...value, startDate: e.target.value })}
           />
-          <span className="text-sm text-gray-400">to</span>
+          <span className="text-xs font-medium" style={{ color: 'var(--muted)' }}>to</span>
           <input
-            className="input h-9 w-[9.5rem]"
+            className="input h-9 w-[9.5rem] tnum"
             type="date"
             aria-label="To date"
             value={value.endDate}
@@ -100,7 +100,7 @@ export function DateRangeFilter({
           />
         </div>
       ) : (
-        <p className="text-sm text-gray-500 capitalize">{caption}</p>
+        <p className="text-xs font-medium capitalize" style={{ color: 'var(--muted)' }}>{caption}</p>
       )}
     </div>
   );

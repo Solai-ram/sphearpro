@@ -5,6 +5,7 @@ import { appointmentsApi, type DayBoard, type SlotTemplate } from '../../service
 import { therapyApi } from '../../services/therapy';
 import { useAuth } from '../../auth/AuthContext';
 import type { TherapyCase, TherapySession } from '../../types/therapy';
+import { EmptyState, PageHeader, TableSkeleton } from '../../components/ui';
 
 const CARD_COLORS = [
   'bg-blue-50 border-blue-200 text-blue-950',
@@ -289,55 +290,55 @@ export function AppointmentDaySchedulerPage() {
   });
 
   return (
-    <div className="space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <h1 className="page-title">Day schedule</h1>
-          <p className="page-subtitle">
-            {canEditSchedule
-              ? 'Assign therapy patients to doctors by time slot — drag cards to reassign'
-              : 'View daily doctor schedule (read-only)'}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link to="/appointments/calendar" className="btn-secondary text-xs py-1.5 px-3">
-            <Calendar className="w-3.5 h-3.5 mr-1.5" />
-            Calendar
-          </Link>
-          {hasRole('ADMIN') && (
-            <Link to="/appointments/slots" className="btn-secondary text-xs py-1.5 px-3">
-              <Settings2 className="w-3.5 h-3.5 mr-1.5" />
-              Slot timings
+    <div className="space-y-2.5 ui-fade-in">
+      <PageHeader
+        title="Day schedule"
+        subtitle={
+          canEditSchedule
+            ? 'Assign therapy patients to doctors by time slot — drag cards to reassign.'
+            : 'View daily doctor schedule (read-only).'
+        }
+        actions={
+          <>
+            <Link to="/appointments/calendar" className="btn-secondary text-xs py-1.5 px-3 min-h-0 h-8">
+              <Calendar className="w-3.5 h-3.5 mr-1.5" />
+              Calendar
             </Link>
-          )}
-          {canEditSchedule && (
-            <button
-              type="button"
-              onClick={() => openAssignModal()}
-              className="btn-primary text-xs py-1.5 px-3"
-            >
-              <Plus className="w-3.5 h-3.5 mr-1.5" />
-              Assign Patient Slots
-            </button>
-          )}
-        </div>
-      </div>
+            {hasRole('ADMIN') && (
+              <Link to="/appointments/slots" className="btn-secondary text-xs py-1.5 px-3 min-h-0 h-8">
+                <Settings2 className="w-3.5 h-3.5 mr-1.5" />
+                Slot timings
+              </Link>
+            )}
+            {canEditSchedule && (
+              <button
+                type="button"
+                onClick={() => openAssignModal()}
+                className="btn-primary text-xs py-1.5 px-3 min-h-0 h-8"
+              >
+                <Plus className="w-3.5 h-3.5 mr-1.5" />
+                Assign Patient Slots
+              </button>
+            )}
+          </>
+        }
+      />
 
       <div className="card p-2 flex flex-wrap items-center gap-2">
-        <button type="button" className="btn-secondary text-xs py-1 px-2.5" onClick={() => setSearchParams({ date: todayKey() })}>Today</button>
-        <button type="button" className="btn-secondary py-1 px-2" onClick={() => setSearchParams({ date: moveDate(date, -1) })} aria-label="Previous day">
+        <button type="button" className="btn-secondary text-xs py-1 px-2.5 min-h-0 h-8" onClick={() => setSearchParams({ date: todayKey() })}>Today</button>
+        <button type="button" className="btn-secondary py-1 px-2 min-h-0 h-8" onClick={() => setSearchParams({ date: moveDate(date, -1) })} aria-label="Previous day">
           <ChevronLeft className="w-3.5 h-3.5" />
         </button>
-        <button type="button" className="btn-secondary py-1 px-2" onClick={() => setSearchParams({ date: moveDate(date, 1) })} aria-label="Next day">
+        <button type="button" className="btn-secondary py-1 px-2 min-h-0 h-8" onClick={() => setSearchParams({ date: moveDate(date, 1) })} aria-label="Next day">
           <ChevronRight className="w-3.5 h-3.5" />
         </button>
-        <input type="date" className="input w-auto py-1 text-xs" value={date} onChange={(event) => setSearchParams({ date: event.target.value })} />
-        <span className="text-xs sm:text-sm font-medium text-gray-800">{dateLabel}</span>
+        <input type="date" className="input w-auto py-1 min-h-0 h-8 text-xs tnum" value={date} onChange={(event) => setSearchParams({ date: event.target.value })} />
+        <span className="text-xs sm:text-sm font-medium" style={{ color: 'var(--text)' }}>{dateLabel}</span>
         {board && unassigned.length === 0 && (
-          <span className="badge-gray text-[11px] sm:ml-auto">Unassigned: 0</span>
+          <span className="badge-gray text-[11px] sm:ml-auto tnum">Unassigned: 0</span>
         )}
         <select
-          className={`input w-full sm:w-52 py-1 text-xs ${board && unassigned.length === 0 ? '' : 'sm:ml-auto'}`}
+          className={`input w-full sm:w-52 py-1 min-h-0 h-8 text-xs ${board && unassigned.length === 0 ? '' : 'sm:ml-auto'}`}
           value={doctorFilter}
           onChange={(event) => setDoctorFilter(event.target.value)}
         >
@@ -347,15 +348,20 @@ export function AppointmentDaySchedulerPage() {
       </div>
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 flex items-center gap-2 text-sm">
+        <div
+          className="p-3 rounded-xl border flex items-center gap-2 text-sm"
+          style={{ background: 'var(--danger-soft)', borderColor: 'var(--danger)', color: 'var(--danger-text)' }}
+        >
           <AlertCircle className="w-5 h-5 shrink-0" /> {error}
         </div>
       )}
 
       {loading ? (
-        <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>
+        <TableSkeleton rows={8} cols={5} />
       ) : !board ? (
-        <div className="card p-8 text-center text-gray-500">Schedule could not be loaded.</div>
+        <div className="card">
+          <EmptyState icon={<Calendar className="w-5 h-5" />} title="Schedule could not be loaded" description="Try refreshing the page or choosing another date." />
+        </div>
       ) : (
         <>
           {unassigned.length > 0 && (
@@ -393,15 +399,22 @@ export function AppointmentDaySchedulerPage() {
                   gridTemplateColumns: `4.25rem repeat(${Math.max(doctors.length, 1)}, minmax(0, 1fr))`,
                 }}
               >
-                <div className="sticky top-0 left-0 z-20 bg-gray-50 border-b border-r px-2 py-1.5 text-[11px] font-semibold text-gray-500">
+                <div
+                  className="sticky top-0 left-0 z-20 border-b border-r px-2 py-1.5 text-[11px] font-semibold"
+                  style={{ background: 'var(--surface-muted)', borderColor: 'var(--border)', color: 'var(--muted)' }}
+                >
                   Time
                 </div>
                 {doctors.map((doctor) => (
-                  <div key={doctor.id} className="sticky top-0 z-10 bg-gray-50 border-b border-r px-2 py-1.5 min-w-0">
-                    <p className="text-xs font-semibold text-gray-900 truncate leading-tight">
+                  <div
+                    key={doctor.id}
+                    className="sticky top-0 z-10 border-b border-r px-2 py-1.5 min-w-0"
+                    style={{ background: 'var(--surface-muted)', borderColor: 'var(--border)' }}
+                  >
+                    <p className="text-xs font-semibold truncate leading-tight" style={{ color: 'var(--text)' }}>
                       Dr. {doctor.name.replace(/^Dr\.?\s*/i, '')}
                     </p>
-                    <p className="text-[10px] text-gray-500 truncate leading-tight">
+                    <p className="text-[10px] truncate leading-tight" style={{ color: 'var(--muted)' }}>
                       {doctor.specialization || 'Doctor'}
                     </p>
                   </div>
@@ -410,10 +423,11 @@ export function AppointmentDaySchedulerPage() {
                 {slots.flatMap((slot) => [
                   <div
                     key={`time-${slot.id}`}
-                    className="sticky left-0 z-[5] bg-white border-b border-r px-2 py-1 h-[2.65rem] flex flex-col justify-center text-[11px] font-medium text-gray-600 leading-tight"
+                    className="sticky left-0 z-[5] border-b border-r px-2 py-1 h-[2.65rem] flex flex-col justify-center tnum text-[11px] font-medium leading-tight"
+                    style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }}
                   >
                     <span>{slot.startTime}</span>
-                    <span className="text-[9px] text-gray-400 leading-tight">{slot.endTime}</span>
+                    <span className="text-[9px] leading-tight" style={{ color: 'var(--muted)' }}>{slot.endTime}</span>
                   </div>,
                   ...doctors.map((doctor) => {
                     const cellSessions = sessionsForCell(doctor.id, slot.startTime);
@@ -423,7 +437,8 @@ export function AppointmentDaySchedulerPage() {
                     return (
                       <div
                         key={`${slot.id}-${doctor.id}`}
-                        className="h-[2.65rem] min-w-0 border-b border-r p-0.5 bg-white hover:bg-blue-50/30 group relative"
+                        className="h-[2.65rem] min-w-0 border-b border-r p-0.5 hover:bg-[var(--primary-soft)] group relative transition-colors"
+                        style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
                         onDragOver={(event) => {
                           if (!canEditSchedule) return;
                           event.preventDefault();

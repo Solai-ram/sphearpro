@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ClipboardList, Loader2, Package, Plus, ShoppingCart } from 'lucide-react';
+import { AlertCircle, ClipboardList, Package, Plus, ShoppingCart, Boxes } from 'lucide-react';
 import { inventoryApi } from '../../services/inventory';
 import type { Product } from '../../types/inventory';
+import { PageHeader, StatCard, StatGridSkeleton, StatusBadge } from '../../components/ui';
 
 function money(value?: number | string | null) {
   return `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -31,33 +32,39 @@ export function InventoryOverviewPage() {
   }, []);
 
   if (isLoading) {
-    return <div className="p-12 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>;
+    return (
+      <div className="space-y-4">
+        <StatGridSkeleton count={4} />
+      </div>
+    );
   }
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-bold">Inventory</h1>
-        <p className="text-sm text-gray-500">Item master, stock, and sales.</p>
-      </div>
+      <PageHeader
+        title="Inventory"
+        subtitle="Item master, stock levels, and sales."
+        icon={<Boxes className="w-6 h-6 text-indigo-600" />}
+      />
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 text-red-700 flex gap-2 text-sm">
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 flex gap-2 text-sm">
           <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />{error}
         </div>
       )}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {[
-          { label: 'SKUs', value: stock?.items || 0, href: '/inventory/items' },
-          { label: 'Units on hand', value: stock?.units || 0, href: '/inventory/stock' },
-          { label: 'Stock value', value: money(stock?.value), href: '/inventory/stock' },
-          { label: 'Sold today', value: `${salesToday.quantity} · ${money(salesToday.revenue)}`, href: '/inventory/sales' },
-        ].map((card) => (
-          <Link key={card.label} to={card.href} className="card p-3 hover:border-blue-200">
-            <p className="text-xs text-gray-500">{card.label}</p>
-            <p className="text-lg font-semibold leading-tight">{card.value}</p>
-          </Link>
-        ))}
+        <Link to="/inventory/items" className="block">
+          <StatCard label="SKUs" value={stock?.items || 0} tone="primary" />
+        </Link>
+        <Link to="/inventory/stock" className="block">
+          <StatCard label="Units on hand" value={stock?.units || 0} tone="info" />
+        </Link>
+        <Link to="/inventory/stock" className="block">
+          <StatCard label="Stock value" value={money(stock?.value)} tone="success" />
+        </Link>
+        <Link to="/inventory/sales" className="block">
+          <StatCard label="Sold today" value={`${salesToday.quantity} · ${money(salesToday.revenue)}`} tone="neutral" />
+        </Link>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
@@ -68,17 +75,20 @@ export function InventoryOverviewPage() {
       </div>
 
       {lowStock.length > 0 && (
-        <div className="card overflow-hidden">
-          <div className="px-3 py-2 border-b text-sm font-semibold text-amber-800 bg-amber-50">
-            Low stock ({lowStock.length})
+        <div className="card overflow-x-auto">
+          <div className="px-3 py-2 border-b border-[var(--border)] text-sm font-semibold text-amber-800 bg-amber-50 flex items-center justify-between">
+            <span>Low stock ({lowStock.length})</span>
+            <Link to="/inventory/movements" className="text-xs font-medium text-blue-700 hover:underline">Restock &rarr;</Link>
           </div>
           <table className="w-full text-sm">
-            <tbody className="divide-y">
+            <tbody className="divide-y divide-[var(--border)] tabular-nums">
               {lowStock.map((p) => (
-                <tr key={p.id}>
-                  <td className="px-3 py-2">{p.name}</td>
-                  <td className="px-3 py-2 font-mono text-xs">{p.sku}</td>
-                  <td className="px-3 py-2 text-right">{p.currentStock ?? 0} on hand</td>
+                <tr key={p.id} className="hover:bg-[var(--surface-muted)]/60">
+                  <td className="px-3 py-2 text-[var(--text)]">{p.name}</td>
+                  <td className="px-3 py-2 font-mono text-xs text-[var(--muted)]">{p.sku}</td>
+                  <td className="px-3 py-2 text-right">
+                    <StatusBadge tone="warning">{p.currentStock ?? 0} on hand</StatusBadge>
+                  </td>
                 </tr>
               ))}
             </tbody>

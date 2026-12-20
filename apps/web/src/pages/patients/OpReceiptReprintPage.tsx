@@ -17,6 +17,7 @@ import {
 import { clinicalApi } from '../../services/clinical';
 import { appointmentsApi } from '../../services/appointments';
 import type { OpCase } from '../../types/clinical';
+import { EmptyState, PageHeader, StatCard, StatusBadge, TableSkeleton } from '../../components/ui';
 
 type DoctorOption = { id: string; name: string };
 
@@ -174,67 +175,30 @@ export function OpReceiptReprintPage() {
   ].filter(Boolean).length;
 
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-            <Printer className="h-5 w-5" />
-          </span>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">OP Receipt Reprint</h1>
-            <p className="text-sm text-gray-500">
-              Find a patient and reprint the OP registration receipt. Works for new and review visits.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={fetchCases}
-            disabled={isLoading}
-            className="btn-primary px-4 py-2 text-xs"
-          >
-            {isLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-            Search
-          </button>
-          <button type="button" onClick={handleReset} className="btn-secondary px-3 py-2 text-xs">
-            <RotateCcw className="h-3.5 w-3.5" />
-            Reset
-          </button>
-        </div>
-      </div>
+    <div className="max-w-7xl mx-auto space-y-4 ui-fade-in">
+      <PageHeader
+        icon={<Printer className="h-4 w-4" />}
+        title="OP Receipt Reprint"
+        subtitle="Find a patient and reprint the OP registration receipt for new or review visits."
+        actions={
+          <>
+            <button type="button" onClick={fetchCases} disabled={isLoading} className="btn-primary px-4 text-xs sm:text-sm">
+              {isLoading ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 mr-1.5" />}
+              Search
+            </button>
+            <button type="button" onClick={handleReset} className="btn-secondary px-3 text-xs sm:text-sm">
+              <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+              Reset
+            </button>
+          </>
+        }
+      />
 
       {/* Summary cards */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="card flex items-center gap-3 p-4">
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-            <Users className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="text-xs text-gray-500">Visits found</p>
-            <p className="text-xl font-bold text-gray-900">{stats.total}</p>
-          </div>
-        </div>
-        <div className="card flex items-center gap-3 p-4">
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-            <UserPlus className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="text-xs text-gray-500">New registrations</p>
-            <p className="text-xl font-bold text-gray-900">{stats.newVisits}</p>
-          </div>
-        </div>
-        <div className="card flex items-center gap-3 p-4">
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-violet-50 text-violet-600">
-            <Repeat className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="text-xs text-gray-500">Review visits</p>
-            <p className="text-xl font-bold text-gray-900">{stats.reviewVisits}</p>
-          </div>
-        </div>
+        <StatCard label="Visits found" value={stats.total} tone="primary" icon={<Users className="h-4 w-4" />} />
+        <StatCard label="New registrations" value={stats.newVisits} tone="success" icon={<UserPlus className="h-4 w-4" />} />
+        <StatCard label="Review visits" value={stats.reviewVisits} tone="info" icon={<Repeat className="h-4 w-4" />} />
       </div>
 
       {/* Filter panel */}
@@ -361,10 +325,13 @@ export function OpReceiptReprintPage() {
       </div>
 
       {/* Results */}
+      {isLoading ? (
+        <TableSkeleton rows={6} cols={8} />
+      ) : (
       <div className="card overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-gray-100 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+        <div className="flex flex-col gap-3 border-b p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4" style={{ borderColor: 'var(--border)' }}>
           <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: 'var(--muted)' }} />
             <input
               type="text"
               placeholder="Search reg no, name, mobile or doctor..."
@@ -376,7 +343,10 @@ export function OpReceiptReprintPage() {
               className="input pl-9 text-sm"
             />
           </div>
-          <label className="inline-flex items-center gap-1.5 self-start rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs text-gray-600 sm:self-auto">
+          <label
+            className="inline-flex items-center gap-1.5 self-start rounded-lg border px-2.5 py-1.5 text-xs sm:self-auto"
+            style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--muted)' }}
+          >
             Rows
             <select
               value={pageSize}
@@ -384,7 +354,8 @@ export function OpReceiptReprintPage() {
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="bg-transparent font-semibold text-gray-800 focus:outline-none"
+              className="bg-transparent font-semibold focus:outline-none"
+              style={{ color: 'var(--text)' }}
             >
               <option value={10}>10</option>
               <option value={25}>25</option>
@@ -396,47 +367,34 @@ export function OpReceiptReprintPage() {
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <thead className="text-[11px] font-semibold uppercase tracking-wide" style={{ background: 'var(--surface-muted)', color: 'var(--muted)' }}>
               <tr>
-                <th className="whitespace-nowrap px-3 py-3">S. No</th>
-                <th className="whitespace-nowrap px-3 py-3">Reg No</th>
-                <th className="whitespace-nowrap px-3 py-3">Patient name</th>
-                <th className="whitespace-nowrap px-3 py-3">Mobile</th>
-                <th className="whitespace-nowrap px-3 py-3">Visit date</th>
-                <th className="whitespace-nowrap px-3 py-3">Visit type</th>
-                <th className="whitespace-nowrap px-3 py-3">Doctor</th>
-                <th className="sticky right-0 whitespace-nowrap bg-slate-50 px-3 py-3 text-right">Receipt</th>
+                <th className="whitespace-nowrap px-3 py-2.5">S. No</th>
+                <th className="whitespace-nowrap px-3 py-2.5">Reg No</th>
+                <th className="whitespace-nowrap px-3 py-2.5">Patient name</th>
+                <th className="whitespace-nowrap px-3 py-2.5">Mobile</th>
+                <th className="whitespace-nowrap px-3 py-2.5">Visit date</th>
+                <th className="whitespace-nowrap px-3 py-2.5">Visit type</th>
+                <th className="whitespace-nowrap px-3 py-2.5">Doctor</th>
+                <th className="sticky right-0 whitespace-nowrap px-3 py-2.5 text-right" style={{ background: 'var(--surface-muted)' }}>Receipt</th>
               </tr>
             </thead>
 
-            <tbody>
-              {isLoading ? (
-                Array.from({ length: 5 }).map((_, i) => (
-                  <tr key={`skeleton-${i}`} className="border-b border-slate-100">
-                    <td colSpan={8} className="px-3 py-3">
-                      <div className="h-4 w-full animate-pulse rounded bg-slate-100" />
-                    </td>
-                  </tr>
-                ))
-              ) : paginatedData.length === 0 ? (
+            <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>
+              {paginatedData.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-16 text-center">
-                    <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-                      <Search className="h-5 w-5" />
-                    </div>
-                    <p className="text-sm font-medium text-slate-700">No OP visits found</p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Search by reg no, name or mobile. Check the date range ({formatDateOnly(startDate)} to{' '}
-                      {formatDateOnly(endDate)}).
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handleReset}
-                      className="btn-secondary mt-4 px-3 py-1.5 text-xs"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      Clear filters
-                    </button>
+                  <td colSpan={8}>
+                    <EmptyState
+                      icon={<Search className="h-5 w-5" />}
+                      title="No OP visits found"
+                      description={`Check your search or date range (${formatDateOnly(startDate)} to ${formatDateOnly(endDate)}).`}
+                      action={
+                        <button type="button" onClick={handleReset} className="btn-secondary px-3 py-1.5 text-xs">
+                          <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                          Clear filters
+                        </button>
+                      }
+                    />
                   </td>
                 </tr>
               ) : (
@@ -444,50 +402,53 @@ export function OpReceiptReprintPage() {
                   const p = c.patient || {};
                   const review = isReviewCase(c);
                   return (
-                    <tr key={c.id} className="border-b border-slate-100 last:border-b-0 hover:bg-blue-50/40">
-                      <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-slate-400">
+                    <tr key={c.id} className="hover:bg-[var(--surface-muted)] transition-colors">
+                      <td className="whitespace-nowrap px-3 py-2.5 font-mono tnum text-xs" style={{ color: 'var(--muted)' }}>
                         {(currentPage - 1) * pageSize + index + 1}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5">
                         <Link
                           to={`/patients/${p.id}`}
-                          className="font-mono text-xs font-semibold text-blue-700 hover:underline"
+                          className="font-mono tnum text-xs font-semibold hover:underline"
+                          style={{ color: 'var(--primary)' }}
                         >
                           {p.patientNumber || '—'}
                         </Link>
                       </td>
                       <td
-                        className="max-w-[14rem] truncate whitespace-nowrap px-3 py-2.5 text-sm font-medium text-slate-900"
+                        className="max-w-[14rem] truncate whitespace-nowrap px-3 py-2.5 text-sm font-medium"
+                        style={{ color: 'var(--text)' }}
                         title={p.name || ''}
                       >
                         {p.name || '—'}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-slate-700">
+                      <td className="whitespace-nowrap px-3 py-2.5 font-mono tnum text-xs" style={{ color: 'var(--muted)' }}>
                         {p.phone || '—'}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-xs text-slate-600">
+                      <td className="whitespace-nowrap px-3 py-2.5 tnum text-xs" style={{ color: 'var(--muted)' }}>
                         {formatVisitDate(c.createdAt)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5">
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                            review ? 'bg-violet-100 text-violet-700' : 'bg-emerald-100 text-emerald-700'
-                          }`}
-                        >
+                        <StatusBadge tone={review ? 'info' : 'success'}>
                           {review ? <Repeat className="h-2.5 w-2.5" /> : <UserPlus className="h-2.5 w-2.5" />}
                           {review ? 'Review' : 'New'}
-                        </span>
+                        </StatusBadge>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-xs font-medium text-slate-800">
+                      <td className="whitespace-nowrap px-3 py-2.5 text-xs font-medium" style={{ color: 'var(--text)' }}>
                         <span className="inline-flex items-center gap-1">
-                          <Stethoscope className="h-3 w-3 text-slate-400" />
+                          <Stethoscope className="h-3 w-3 opacity-60" />
                           {doctorDisplay(c.provider?.name)}
                         </span>
                       </td>
-                      <td className="sticky right-0 whitespace-nowrap bg-white px-3 py-2.5 text-right">
+                      <td className="sticky right-0 whitespace-nowrap px-3 py-2.5 text-right" style={{ background: 'var(--surface)' }}>
                         <Link
                           to={receiptHref(c)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:border-blue-300 hover:bg-blue-100"
+                          className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors"
+                          style={{
+                            background: 'var(--primary-soft)',
+                            borderColor: 'var(--primary)',
+                            color: 'var(--primary-text)',
+                          }}
                         >
                           <Printer className="h-3.5 w-3.5" />
                           Reprint
@@ -502,32 +463,32 @@ export function OpReceiptReprintPage() {
         </div>
 
         {filteredCases.length > 0 && (
-          <div className="flex flex-col items-center justify-between gap-2 border-t border-gray-100 bg-gray-50/70 px-4 py-3 text-xs text-gray-600 sm:flex-row">
-            <span>
-              Showing{' '}
-              <strong className="text-gray-800">
-                {Math.min((currentPage - 1) * pageSize + 1, filteredCases.length)}
-              </strong>{' '}
-              to <strong className="text-gray-800">{Math.min(currentPage * pageSize, filteredCases.length)}</strong> of{' '}
-              <strong className="text-gray-800">{filteredCases.length}</strong> visits
+          <div
+            className="flex flex-col items-center justify-between gap-2 border-t px-4 py-3 text-xs sm:flex-row"
+            style={{ borderColor: 'var(--border)', background: 'var(--surface-muted)', color: 'var(--muted)' }}
+          >
+            <span className="tnum">
+              Showing <strong style={{ color: 'var(--text)' }}>{Math.min((currentPage - 1) * pageSize + 1, filteredCases.length)}</strong> to{' '}
+              <strong style={{ color: 'var(--text)' }}>{Math.min(currentPage * pageSize, filteredCases.length)}</strong> of{' '}
+              <strong style={{ color: 'var(--text)' }}>{filteredCases.length}</strong> visits
             </span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 disabled={currentPage === 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="btn-secondary px-3 py-1 text-xs disabled:opacity-40"
+                className="btn-secondary px-3 py-1 text-xs min-h-0 h-7 disabled:opacity-40"
               >
                 Previous
               </button>
-              <span className="px-1 font-medium">
+              <span className="tnum px-1 font-medium" style={{ color: 'var(--text)' }}>
                 Page {currentPage} of {totalPages}
               </span>
               <button
                 type="button"
                 disabled={currentPage === totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="btn-secondary px-3 py-1 text-xs disabled:opacity-40"
+                className="btn-secondary px-3 py-1 text-xs min-h-0 h-7 disabled:opacity-40"
               >
                 Next
               </button>
@@ -535,6 +496,7 @@ export function OpReceiptReprintPage() {
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

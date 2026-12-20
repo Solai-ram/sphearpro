@@ -20,6 +20,9 @@ import {
 import { patientsApi, type PatientSearchHit } from '../../services/patients';
 import { appointmentsApi } from '../../services/appointments';
 import { ageFromDob, dobFromAgeYears, formatAddress } from '../../lib/age';
+import { PageHeader } from '../../components/ui';
+import { CityAutocomplete } from '../../components/CityAutocomplete';
+import { findCityInfo } from '../../lib/indianCities';
 
 type DoctorOption = { id: string; name: string };
 
@@ -317,43 +320,33 @@ export function PatientModifyPage() {
   }, [filteredResults, currentPage, pageSize]);
 
   return (
-    <div className="space-y-5">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-blue-50 rounded-xl text-blue-600">
-            <UserCheck className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-gray-900 sm:text-2xl uppercase">
-              Patient Modify
-            </h1>
-            <p className="text-xs text-gray-500">
-              Search by date range or demographics, and click Modify to update details
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => handleSearch()}
-            disabled={isLoading}
-            className="inline-flex items-center px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs uppercase tracking-wider shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-          >
-            {isLoading ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Search className="w-4 h-4 mr-1.5" />}
-            Search
-          </button>
-          <button
-            type="button"
-            onClick={handleClear}
-            className="inline-flex items-center px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs uppercase tracking-wider shadow-xs transition-colors cursor-pointer"
-          >
-            <RotateCcw className="w-4 h-4 mr-1.5" />
-            Clear
-          </button>
-        </div>
-      </div>
+    <div className="max-w-7xl mx-auto space-y-4 ui-fade-in">
+      <PageHeader
+        icon={<UserCheck className="w-4 h-4" />}
+        title="Patient Modify"
+        subtitle="Search by date range or demographics, then modify patient details."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => handleSearch()}
+              disabled={isLoading}
+              className="btn-primary text-xs sm:text-sm"
+            >
+              {isLoading ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Search className="w-4 h-4 mr-1.5" />}
+              Search
+            </button>
+            <button
+              type="button"
+              onClick={handleClear}
+              className="btn-secondary text-xs sm:text-sm"
+            >
+              <RotateCcw className="w-4 h-4 mr-1.5" />
+              Clear
+            </button>
+          </>
+        }
+      />
 
       {successMessage && (
         <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-between text-xs animate-in fade-in">
@@ -1067,15 +1060,30 @@ export function PatientModifyPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="label mb-1 text-xs text-gray-700">
+                      <label className="label mb-1 text-xs">
                         City / District
                       </label>
-                      <input
-                        type="text"
-                        className="input h-9 text-xs"
-                        placeholder="City"
+                      <CityAutocomplete
+                        id="modify-city"
                         value={editForm.city}
-                        onChange={(e) => setEditForm((p) => ({ ...p, city: e.target.value }))}
+                        className="input h-9 text-xs"
+                        placeholder="Search any Indian city / town..."
+                        onChange={(val) => {
+                          const match = findCityInfo(val);
+                          setEditForm((p) => ({
+                            ...p,
+                            city: val,
+                            ...(match ? { state: match.state, pincode: match.pincode } : {}),
+                          }));
+                        }}
+                        onSelectLocation={(loc) =>
+                          setEditForm((p) => ({
+                            ...p,
+                            city: loc.city,
+                            state: loc.state || p.state,
+                            pincode: loc.pincode || p.pincode,
+                          }))
+                        }
                       />
                     </div>
                     <div>

@@ -8,7 +8,12 @@ import { AuthProvider } from './auth/AuthContext';
 import { SubscriptionAccessProvider } from './auth/SubscriptionAccess';
 import { IdleSessionBar } from './auth/IdleSessionBar';
 import { ThemeProvider } from './theme/ThemeProvider';
+import { Toaster } from './components/ui';
 import './index.css';
+import './styles/tokens.css';
+import './styles/overrides.css';
+import './styles/auth.css';
+import './styles/print.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -65,6 +70,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
               <ThemeProvider>
                 <App />
                 <IdleSessionBar />
+                <Toaster />
               </ThemeProvider>
             </SubscriptionAccessProvider>
           </AuthProvider>
