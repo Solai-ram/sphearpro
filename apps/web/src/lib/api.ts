@@ -107,6 +107,8 @@ const PUBLIC_AUTH_PATHS = [
   '/pricing',
   '/forgot-password',
   '/reset-password',
+  '/consent',
+  '/privacy-notice',
 ];
 
 function isPublicAuthPath(pathname: string): boolean {

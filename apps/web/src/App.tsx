@@ -141,6 +141,8 @@ const PlatformAuditPage = lazyNamed(() => import('./pages/platform/PlatformAudit
 const PlatformPaymentsPage = lazyNamed(() => import('./pages/platform/PlatformListsPages'), 'PlatformPaymentsPage');
 const PlatformInvoicesPage = lazyNamed(() => import('./pages/platform/PlatformListsPages'), 'PlatformInvoicesPage');
 const PlatformWebhooksPage = lazyNamed(() => import('./pages/platform/PlatformListsPages'), 'PlatformWebhooksPage');
+const PatientConsentPage = lazyNamed(() => import('./pages/public/PatientConsentPage'), 'PatientConsentPage');
+const PublicPrivacyNoticePage = lazyNamed(() => import('./pages/public/PublicPrivacyNoticePage'), 'PublicPrivacyNoticePage');
 
 function HomeRedirect() {
   const { user, ready } = useAuth();
@@ -173,6 +175,8 @@ function App() {
       <Route path="/pricing" element={<PricingPage />} />
       <Route path="/signup" element={<ClinicSignupPage />} />
       <Route path="/register" element={<ClinicSignupPage />} />
+      <Route path="/consent/:token" element={<PatientConsentPage />} />
+      <Route path="/privacy-notice/:clinicId" element={<PublicPrivacyNoticePage />} />
 
       <Route path="/platform" element={<Navigate to="/admin/platform" replace />} />
       <Route path="/platform/*" element={<Navigate to="/admin/platform" replace />} />

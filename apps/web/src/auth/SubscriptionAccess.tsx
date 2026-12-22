@@ -30,6 +30,8 @@ export const SUBSCRIPTION_OPEN_PATHS = [
   '/admin/login',
   '/forgot-password',
   '/reset-password',
+  '/consent',
+  '/privacy-notice',
   '/change-password',
   '/platform',
   '/admin/platform',

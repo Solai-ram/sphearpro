@@ -63,6 +63,9 @@ model Clinic {
   invoices                 Invoice[]
   payments                 Payment[]
   cashDrawerSessions       CashDrawerSession[]
+  consentNoticeVersions    ConsentNoticeVersion[]
+  consentOtpSessions       ConsentOtpSession[]
+  patientConsents          PatientConsent[]
   products                 Product[]
   productCategories        ProductCategory[]
   suppliers                Supplier[]
@@ -284,6 +287,8 @@ model Patient {
   patientPackages       PatientPackage[]
   therapyLongTermGoals  TherapyLongTermGoal[]
   therapyShortTermGoals TherapyShortTermGoal[]
+  consentOtpSessions    ConsentOtpSession[]
+  consents              PatientConsent[]
 
   @@unique([clinicId, patientNumber])
   @@unique([clinicId, email])
@@ -2381,4 +2386,126 @@ model TherapyNoteAddendum {
   @@index([noteId, createdAt])
   @@index([createdById])
   @@map("therapy_note_addendums")
+}
+
+// =============================================================================
+// DPDP ACT (2023) PATIENT CONSENT & PRIVACY NOTICE DOMAIN
+// =============================================================================
+
+enum ConsentPurpose {
+  HEALTHCARE_PROCESSING
+  MARKETING_PROMOTIONAL
+}
+
+enum ConsentStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+}
+
+enum ConsentCaptureMethod {
+  PATIENT_SCREEN_WHATSAPP_OTP
+  PATIENT_LINK_WHATSAPP_OTP
+  GUARDIAN_SCREEN_WHATSAPP_OTP
+}
+
+enum LawfulBasis {
+  CONSENT
+  LEGITIMATE_USE_MEDICAL
+  LEGAL_OBLIGATION
+}
+
+model ConsentNoticeVersion {
+  id                    String   @id @default(cuid())
+  clinicId              String
+  version               String   // e.g. "1.0", "1.1"
+  language              String   // "en" | "ta"
+  title                 String
+  noticeBody            String   @db.Text
+  statementText         String   @db.Text
+  lawfulBasesSummary    String?  @db.Text
+  grievanceOfficerName  String?
+  grievanceOfficerEmail String?
+  grievanceOfficerPhone String?
+  isActive              Boolean  @default(true)
+  publishedAt           DateTime @default(now())
+  createdBy             String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  clinic   Clinic           @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  consents PatientConsent[]
+
+  @@unique([clinicId, version, language])
+  @@index([clinicId, language, isActive])
+  @@map("consent_notice_versions")
+}
+
+model ConsentOtpSession {
+  id               String    @id @default(cuid())
+  clinicId         String
+  patientId        String?
+  patientName      String?
+  mobileNumber     String
+  isMinor          Boolean   @default(false)
+  guardianName     String?
+  guardianRelation String?
+  guardianMobile   String?
+  token            String    @unique
+  otpHash          String
+  channel          String    @default("WHATSAPP") // "WHATSAPP" | "SMS"
+  deliveryStatus   String    @default("SENT")
+  attempts         Int       @default(0)
+  maxAttempts      Int       @default(5)
+  expiresAt        DateTime
+  verifiedAt       DateTime?
+  consumedAt       DateTime?
+  ipAddress        String?
+  userAgent        String?
+  createdBy        String?
+  createdAt        DateTime  @default(now())
+
+  clinic   Clinic           @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  patient  Patient?         @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  consents PatientConsent[]
+
+  @@index([clinicId, mobileNumber])
+  @@index([patientId])
+  @@map("consent_otp_sessions")
+}
+
+model PatientConsent {
+  id                   String               @id @default(cuid())
+  clinicId             String
+  patientId            String
+  noticeVersionId      String
+  otpSessionId         String?
+  purposeCode          ConsentPurpose
+  lawfulBasis          LawfulBasis          @default(CONSENT)
+  status               ConsentStatus        @default(PENDING)
+  languageSelected     String               @default("en")
+  affirmativeChecked   Boolean              @default(false)
+  consentStatementText String               @db.Text
+  otpVerifiedAt        DateTime?
+  captureMethod        ConsentCaptureMethod @default(PATIENT_SCREEN_WHATSAPP_OTP)
+  guardianName         String?
+  guardianRelation     String?
+  guardianMobile       String?
+  withdrawnAt          DateTime?
+  withdrawalReason     String?
+  withdrawnByUserId    String?
+  ipAddress            String?
+  userAgent            String?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  clinic        Clinic               @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  patient       Patient              @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  noticeVersion ConsentNoticeVersion @relation(fields: [noticeVersionId], references: [id], onDelete: Restrict)
+  otpSession    ConsentOtpSession?   @relation(fields: [otpSessionId], references: [id], onDelete: SetNull)
+
+  @@index([clinicId, patientId, purposeCode])
+  @@index([patientId, createdAt])
+  @@map("patient_consents")
 }

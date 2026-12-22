@@ -179,7 +179,7 @@ export function AdminLoginPage() {
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(56,189,248,0.14),_transparent_60%)]" />
       <div className="relative w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/90 p-6 sm:p-8 shadow-2xl space-y-6">
         <div className="flex items-center justify-between gap-3">
-          <ProductLogo className="h-9 w-auto max-w-[150px]" />
+          <ProductLogo surface="dark" />
           <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-sky-300 ring-1 ring-sky-500/30">
             <ShieldCheck className="h-3.5 w-3.5" /> Master Admin + MFA
           </span>

@@ -31,7 +31,7 @@ import type { TherapyCase } from '../../types/therapy';
 import type { Invoice } from '../../types/billing';
 import type { ProductSale } from '../../types/inventory';
 
-type TabKey = 'visits' | 'therapy' | 'progress' | 'soap' | 'bills' | 'purchases' | 'documents' | 'timeline';
+type TabKey = 'visits' | 'therapy' | 'progress' | 'soap' | 'bills' | 'purchases' | 'documents' | 'consent' | 'timeline';
 
 const TAB_KEYS: TabKey[] = [
   'visits',
@@ -41,6 +41,7 @@ const TAB_KEYS: TabKey[] = [
   'bills',
   'purchases',
   'documents',
+  'consent',
   'timeline',
 ];
 
@@ -62,6 +63,8 @@ const TIMELINE_TYPES: Array<{ value: string; label: string }> = [
 import { VisitCard } from './history/VisitCard';
 import { TherapyCaseCard } from './history/TherapyCaseCard';
 import { BillTable } from './history/BillTable';
+import { PatientConsentTab } from '../../components/PatientConsentTab';
+import { ShieldCheck } from 'lucide-react';
 import { PrintHistory } from './history/PrintHistory';
 import {
   SOAP_FIELDS,
@@ -528,6 +531,7 @@ export function PatientHistoryPage() {
     { key: 'bills', label: 'Bills', count: invoices.length, icon: CreditCard },
     { key: 'purchases', label: 'Purchases', count: sales.length, icon: ShoppingCart },
     { key: 'documents', label: 'Documents', count: documents.length, icon: FileText },
+    { key: 'consent', label: 'DPDP Consent', count: 0, icon: ShieldCheck },
     { key: 'timeline', label: 'Timeline', count: timeline.length, icon: Clock },
   ];
 
@@ -1034,6 +1038,16 @@ export function PatientHistoryPage() {
               </>
             )}
           </div>
+        )}
+
+        {/* DPDP Consent */}
+        {activeTab === 'consent' && (
+          <PatientConsentTab
+            patientId={patient.id}
+            patientName={patient.name}
+            phone={patient.phone}
+            dateOfBirth={patient.dateOfBirth}
+          />
         )}
 
         {/* Timeline */}

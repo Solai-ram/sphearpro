@@ -15,6 +15,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery, ApiConsumes } from '@nestjs/swagger';
 import { PatientsService } from './patients.service';
 import { DocumentsService } from '../documents/documents.service';
+import { ConsentService } from '../consent/consent.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { multerDocumentOptions } from '../../common/upload/multer-options';
 import { Authenticated } from '../../common/decorators/auth.decorator';
@@ -27,6 +28,7 @@ export class PatientsController {
   constructor(
     private patientsService: PatientsService,
     private documentsService: DocumentsService,
+    private consentService: ConsentService,
   ) {}
 
   @Get()
@@ -237,15 +239,36 @@ export class PatientsController {
       address?: Record<string, any>;
       emergencyContact?: Record<string, any>;
       clinicId?: string;
+      consentToken?: string;
+      consentLanguage?: 'en' | 'ta';
+      marketingOptIn?: boolean;
     },
     @CurrentUser() user: { sub?: string; clinicId?: string },
   ) {
-    const { clinicId: _ignored, ...rest } = body;
-    return this.patientsService.create({
+    const {
+      clinicId: _ignored,
+      consentToken,
+      consentLanguage,
+      marketingOptIn,
+      ...rest
+    } = body;
+    const clinicId = requireClinicId(user);
+    const patient = await this.patientsService.create({
       ...rest,
       createdBy: user.sub,
-      clinicId: requireClinicId(user),
+      clinicId,
     });
+    if (consentToken) {
+      await this.consentService.linkVerifiedSessionToPatient(
+        clinicId,
+        patient.id,
+        consentToken,
+        user.sub,
+        consentLanguage || 'en',
+        Boolean(marketingOptIn),
+      );
+    }
+    return patient;
   }
 
   @Patch(':id')

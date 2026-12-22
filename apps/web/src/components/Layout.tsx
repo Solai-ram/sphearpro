@@ -263,26 +263,28 @@ export function Layout() {
   return (
     <div className="h-screen overflow-hidden" style={{ background: 'var(--app-bg)', color: 'var(--text)' }}>
       <aside
-        className={`sidebar-panel print:hidden fixed inset-y-0 left-0 z-50 border-r border-white/10 transition-all duration-300 ${
-          collapsed ? 'w-16' : 'w-60'
+        className={`sidebar-panel print:hidden fixed inset-y-0 left-0 z-50 border-r border-white/10 shadow-xl transition-all duration-300 ${
+          collapsed ? 'w-[68px]' : 'w-64'
         } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
         <div className="flex flex-col h-full">
           <div
             className={`flex items-center border-b border-white/10 px-3 ${
-              collapsed ? 'h-auto min-h-14 flex-col justify-center gap-1 py-2' : 'h-14 justify-between gap-2'
+              collapsed ? 'h-auto min-h-16 flex-col justify-center gap-1.5 py-2.5' : 'h-16 justify-between gap-2'
             }`}
           >
             {!collapsed ? (
-              <div className="flex min-w-0 items-center gap-2">
-                <ProductLogo className="h-8 w-auto max-w-[144px] shrink-0" />
-              </div>
+              <Link to="/" onClick={closeMobile} className="flex min-w-0 items-center">
+                <ProductLogo surface="dark" />
+              </Link>
             ) : (
-              <ProductLogo variant="mark" className="h-8 w-8 rounded-lg shrink-0" />
+              <Link to="/" onClick={closeMobile} className="flex items-center justify-center">
+                <ProductLogo variant="mark" surface="dark" />
+              </Link>
             )}
             <button
               onClick={() => setCollapsed(!collapsed)}
-              className="p-1.5 rounded-lg text-white/60 hover:bg-white/10 hover:text-white transition-colors"
+              className="p-1.5 rounded-lg border border-white/10 bg-white/5 text-white/70 hover:bg-white/15 hover:text-white transition-colors"
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
@@ -290,7 +292,25 @@ export function Layout() {
             </button>
           </div>
 
-          <nav className="sidebar-scroll flex-1 overflow-y-auto py-2.5 pb-6 px-2 space-y-0.5" role="navigation" aria-label="Main navigation">
+          {!collapsed && (
+            <div className="px-3 pt-3 pb-1">
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                className="w-full flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-1.5 text-xs text-white/65 hover:bg-white/[0.11] hover:text-white transition-colors"
+              >
+                <span className="inline-flex items-center gap-2 truncate">
+                  <Search className="w-3.5 h-3.5 text-white/50 shrink-0" />
+                  <span className="truncate">Quick jump…</span>
+                </span>
+                <kbd className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-mono text-white/60">
+                  ⌘K
+                </kbd>
+              </button>
+            </div>
+          )}
+
+          <nav className="sidebar-scroll flex-1 overflow-y-auto py-2.5 pb-6 px-2.5 space-y-1" role="navigation" aria-label="Main navigation">
             {filteredNav.map((item) => {
               const Icon = icons[item.icon as keyof typeof icons];
               const children = 'children' in item ? item.children : undefined;
@@ -301,11 +321,11 @@ export function Layout() {
                   <div key={item.name}>
                     <button
                       type="button"
-                      className={`relative w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors duration-200 ${
+                      className={`relative w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium transition-all duration-150 ${
                         sectionActive || branchOpen
-                          ? 'nav-link-active'
-                          : 'text-white/75 hover:text-white hover:bg-white/10'
-                      } ${collapsed ? 'justify-center' : ''}`}
+                          ? 'nav-link-active shadow-sm'
+                          : 'text-white/75 hover:text-white hover:bg-white/[0.08]'
+                      } ${collapsed ? 'justify-center px-2' : ''}`}
                       title={collapsed ? item.name : undefined}
                       aria-expanded={branchOpen}
                       onClick={() => {
@@ -319,7 +339,7 @@ export function Layout() {
                     >
                       {sectionActive && (
                         <span
-                          className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full"
+                          className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full"
                           style={{ background: 'var(--primary)' }}
                         />
                       )}
@@ -349,11 +369,11 @@ export function Layout() {
                   to={item.href}
                   onClick={closeMobile}
                   className={({ isActive }) =>
-                    `relative flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors ${
+                    `relative flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium transition-all duration-150 ${
                       isActive
-                        ? 'nav-link-active'
-                        : 'text-white/75 hover:text-white hover:bg-white/10'
-                    } ${collapsed ? 'justify-center' : ''}`
+                        ? 'nav-link-active shadow-sm'
+                        : 'text-white/75 hover:text-white hover:bg-white/[0.08]'
+                    } ${collapsed ? 'justify-center px-2' : ''}`
                   }
                   title={collapsed ? item.name : undefined}
                 >
@@ -361,7 +381,7 @@ export function Layout() {
                     <>
                       {isActive && (
                         <span
-                          className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full"
+                          className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full"
                           style={{ background: 'var(--primary)' }}
                         />
                       )}
@@ -375,23 +395,23 @@ export function Layout() {
           </nav>
 
           <div className="p-2.5 border-t border-white/10">
-            <div className={`flex items-center gap-2.5 px-1.5 py-1 rounded-lg ${collapsed ? 'justify-center' : ''}`}>
+            <div className={`flex items-center gap-2.5 p-2 rounded-xl bg-white/[0.05] border border-white/10 ${collapsed ? 'justify-center p-1.5' : ''}`}>
               <div
-                className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold text-white"
+                className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold text-white ring-2 ring-white/15"
                 style={{ background: 'var(--primary)' }}
               >
                 {initials}
               </div>
               {!collapsed && (
                 <div className="flex-1 min-w-0">
-                  <p className="text-[13px] font-medium text-white truncate">{user?.name || 'User'}</p>
-                  <p className="text-[10.5px] text-white/50 truncate uppercase tracking-wider">{roleLabel}</p>
+                  <p className="text-[13px] font-semibold text-white truncate">{user?.name || 'User'}</p>
+                  <p className="text-[10px] text-white/55 truncate uppercase tracking-wider">{roleLabel}</p>
                 </div>
               )}
               {!collapsed && (
                 <button
                   onClick={logout}
-                  className="p-1.5 rounded-lg text-white/55 hover:text-white hover:bg-white/10 transition-colors"
+                  className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors"
                   aria-label="Logout"
                   title="Sign out"
                 >
@@ -413,7 +433,7 @@ export function Layout() {
 
       <div
         className={`min-w-0 print:pl-0 transition-[padding] duration-300 ease-in-out ${
-          collapsed ? 'lg:pl-16' : 'lg:pl-60'
+          collapsed ? 'lg:pl-[68px]' : 'lg:pl-64'
         }`}
       >
         <SubscriptionBanner />

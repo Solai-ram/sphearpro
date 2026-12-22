@@ -27,6 +27,7 @@ import type { BillingItemInput } from '../../types/clinical';
 import { dobFromAgeYears } from '../../lib/age';
 import { findCityInfo, type CityLocationInfo } from '../../lib/indianCities';
 import { CityAutocomplete } from '../../components/CityAutocomplete';
+import { DpdpConsentRegistrationBox } from '../../components/DpdpConsentRegistrationBox';
 
 const PAY_METHODS = [
   { id: 'CASH' as const, label: 'Cash' },
@@ -95,6 +96,40 @@ function patientSchema(forOp: boolean) {
     discount: z.union([z.string(), z.number()]).optional(),
     paymentMethod: z.enum(['CASH', 'UPI', 'CARD']).optional(),
     paymentReference: z.string().optional(),
+  }).superRefine((val, ctx) => {
+    let ageNum: number | undefined;
+    if (typeof val.age === 'number' && !Number.isNaN(val.age)) {
+      ageNum = val.age;
+    } else if (val.dateOfBirth) {
+      const dob = new Date(val.dateOfBirth);
+      if (!Number.isNaN(dob.getTime())) {
+        ageNum = Math.floor((Date.now() - dob.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
+      }
+    }
+    if (ageNum !== undefined && ageNum < 18) {
+      if (!val.emergencyContact?.name?.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['emergencyContact', 'name'],
+          message: 'Guardian name is mandatory for patients under 18 years',
+        });
+      }
+      if (!val.emergencyContact?.relationship?.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['emergencyContact', 'relationship'],
+          message: 'Guardian relation is mandatory for patients under 18 years',
+        });
+      }
+      const gPhone = val.emergencyContact?.phone?.trim() || '';
+      if (!gPhone || !/^\+?[0-9][0-9\s-]{6,14}$/.test(gPhone)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['emergencyContact', 'phone'],
+          message: 'Valid guardian mobile number is mandatory for patients under 18 years',
+        });
+      }
+    }
   });
 }
 
@@ -116,6 +151,7 @@ export function PatientCreatePage() {
   const [customDiscount, setCustomDiscount] = useState<string>('');
   const [createdCaseId, setCreatedCaseId] = useState<string | null>(null);
   const [createdHasBill, setCreatedHasBill] = useState(false);
+  const [consentToken, setConsentToken] = useState<string | null>(null);
 
   const {
     register,
@@ -249,11 +285,11 @@ export function PatientCreatePage() {
         alternatePhone: data.alternatePhone || undefined,
         email: data.email || undefined,
         address: addressValues.length > 0 ? address : undefined,
-        emergencyContact: forOp
-          ? undefined
-          : Object.keys(data.emergencyContact || {}).length > 0
+        emergencyContact:
+          Object.values(data.emergencyContact || {}).some((v) => typeof v === 'string' && v.trim() !== '')
             ? data.emergencyContact
             : undefined,
+        ...(consentToken ? { consentToken } : {}),
       };
 
       const result = await patientsApi.create(payload);
@@ -510,6 +546,80 @@ export function PatientCreatePage() {
                     placeholder="Auto-filled"
                   />
                 </div>
+
+                {/* Guardian / Parent Details (mandatory if < 18 yrs) */}
+                {(() => {
+                  const ageRaw = watch('age');
+                  const dobRaw = watch('dateOfBirth');
+                  const parsedAge =
+                    ageRaw !== '' && ageRaw != null && !Number.isNaN(Number(ageRaw))
+                      ? Number(ageRaw)
+                      : dobRaw
+                        ? Math.floor((Date.now() - new Date(dobRaw).getTime()) / (365.25 * 24 * 60 * 60 * 1000))
+                        : undefined;
+                  const isMinorPatient = parsedAge !== undefined && !Number.isNaN(parsedAge) && parsedAge < 18;
+                  return (
+                    <div className="col-span-2 lg:col-span-6 pt-2 mt-1 border-t border-gray-100">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                          Parent / Guardian Details
+                        </span>
+                        {isMinorPatient && (
+                          <span className="text-[11px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full">
+                            Mandatory (&lt; 18 yrs)
+                          </span>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                          <label htmlFor="opGuardianName" className={label}>
+                            Guardian Name {isMinorPatient ? '*' : ''}
+                          </label>
+                          <input
+                            {...register('emergencyContact.name')}
+                            id="opGuardianName"
+                            type="text"
+                            className={field}
+                            placeholder="Parent / Guardian name"
+                          />
+                          {errors.emergencyContact?.name && (
+                            <p className="mt-1 text-xs text-red-600">{errors.emergencyContact.name.message}</p>
+                          )}
+                        </div>
+                        <div>
+                          <label htmlFor="opGuardianRelation" className={label}>
+                            Relation {isMinorPatient ? '*' : ''}
+                          </label>
+                          <input
+                            {...register('emergencyContact.relationship')}
+                            id="opGuardianRelation"
+                            type="text"
+                            className={field}
+                            placeholder="Mother / Father / Guardian"
+                          />
+                          {errors.emergencyContact?.relationship && (
+                            <p className="mt-1 text-xs text-red-600">{errors.emergencyContact.relationship.message}</p>
+                          )}
+                        </div>
+                        <div>
+                          <label htmlFor="opGuardianPhone" className={label}>
+                            Guardian Number {isMinorPatient ? '*' : ''}
+                          </label>
+                          <input
+                            {...register('emergencyContact.phone')}
+                            id="opGuardianPhone"
+                            type="tel"
+                            className={field}
+                            placeholder="+91 98765 43210"
+                          />
+                          {errors.emergencyContact?.phone && (
+                            <p className="mt-1 text-xs text-red-600">{errors.emergencyContact.phone.message}</p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 
@@ -925,6 +1035,22 @@ export function PatientCreatePage() {
             </section>
           </>
         )}
+
+        <DpdpConsentRegistrationBox
+          patientName={String(watch('name') || '')}
+          phone={String(watch('phone') || '')}
+          ageYears={
+            watch('age') !== '' && watch('age') != null
+              ? Number(watch('age'))
+              : watch('dateOfBirth')
+                ? Math.floor((Date.now() - new Date(String(watch('dateOfBirth'))).getTime()) / (365.25 * 24 * 60 * 60 * 1000))
+                : undefined
+          }
+          guardianName={String(watch('emergencyContact.name') || '')}
+          guardianRelation={String(watch('emergencyContact.relationship') || '')}
+          guardianMobile={String(watch('emergencyContact.phone') || '')}
+          onVerified={setConsentToken}
+        />
 
         <div className={`flex justify-end gap-3 ${forOp ? 'pt-3 border-t border-gray-100' : 'pt-4 border-t border-gray-200'}`}>
           <button type="button" onClick={() => navigate(-1)} className="btn-secondary py-2 px-4 text-sm font-medium">

@@ -6,6 +6,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { useAuth } from '../../auth/AuthContext';
 import { HOME_SCREEN_OPTIONS } from '../../auth/rbac';
 import { WhatsappLinkCard } from '../../components/communication/WhatsappLinkCard';
+import { AdminDpdpNoticesPanel } from '../../components/AdminDpdpNoticesPanel';
 import { DEFAULT_THEME, THEMES, isThemeId, type ThemeId } from '../../theme/themes';
 import { LetterheadMark } from '../../components/LetterheadMark';
 
@@ -746,6 +747,7 @@ export function SettingsPage() {
       </div>
     </form>
       {asBoolString(form['features.whatsappEnabled'] ?? 'true') && <WhatsappLinkCard />}
+      <AdminDpdpNoticesPanel />
     </div>
   );
 }

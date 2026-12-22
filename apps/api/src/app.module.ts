@@ -25,6 +25,7 @@ import { SettingsModule } from './modules/settings/settings.module';
 import { SubscriptionModule } from './modules/subscription/subscription.module';
 import { MailModule } from './modules/mail/mail.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
+import { ConsentModule } from './modules/consent/consent.module';
 import { PrismaModule } from './database/prisma.module';
 import { HealthModule } from './common/health/health.module';
 
@@ -79,6 +80,7 @@ import { HealthModule } from './common/health/health.module';
     SettingsModule,
     SubscriptionModule,
     AttendanceModule,
+    ConsentModule,
     AuditModule,
     HealthModule,
   ],
